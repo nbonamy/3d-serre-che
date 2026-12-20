@@ -5,10 +5,10 @@ Select the slope name above **Alpenglow** to switch mountains, then choose a mod
 | Slope        | Distance | Pick your line                                                                                                 |
 | ------------ | -------: | -------------------------------------------------------------------------------------------------------------- |
 | Col d’Ambre  |  1,020 m | Link turns through the rock chute and spruce glades. Stay left of the glacier for grip.                        |
-| Black Cape   |  1,540 m | Stay high on the fast spine or carve through the powder channels. Tuck over two rollers and pop off the third. |
-| Silver Birch |  1,180 m | Weave between stands of birch and fir. Straighten out before the frozen lake.                                  |
-| Echo Gorge   |    940 m | Ride high on the alternating banks for side jumps or follow the canyon floor.                                  |
-| Bellfall     |    860 m | Follow the lights up the roof jumps or thread the lower piste through the village.                             |
+| Black Cape   |  2,400 m | Stay high on the fast spine or carve through the powder channels. Tuck over two rollers and pop off the third. |
+| Silver Birch |  1,740 m | Weave between stands of birch and fir. Straighten out before the frozen lake.                                  |
+| Echo Gorge   |  1,920 m | Cut around sandstone fins, bank high in the bowls and dive under three natural arches.                         |
+| Bellfall     |  1,780 m | Choose a side under the lit bridges, then link roof jumps through the village.                                 |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.

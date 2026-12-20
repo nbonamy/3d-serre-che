@@ -1,4 +1,5 @@
-import { scenery, birchTree, lampSnow } from './scenery.js'
+import { sandstone } from './canyon.js'
+import { scenery, birchTree, lampSnow, footbridge } from './scenery.js'
 import { BufferGeometry, Float32BufferAttribute, DynamicDrawUsage } from 'three'
 import { iceCentre, iceWidth, glade, chute, glacier, zone, clamp, gateRadius } from './run.js'
 
@@ -17,9 +18,9 @@ function landscape(x, s, course) {
   const d = abs(u) - w
   const edge = height(centre(s) + side * w, s)
   if (id === 'cape') return edge - d * (0.95 + 0.3 * sin(s * 0.07 + side))
-  if (id === 'gorge') return edge + Math.min(d, 18) * (0.72 + 0.3 * sin(s * 0.095 + side))
+  if (id === 'gorge') return edge + Math.min(d, 14) * (0.26 + 0.23 * sin(s * 0.095 + side))
   if (id === 'bell') return edge + 0.12 * d + 0.5 * sin(d * 0.57)
-  if (id === 'birch') return edge + (1 - zone(s, 1000, 1300, 90)) * (0.12 * d + sin(d * 0.36) * 0.6)
+  if (id === 'birch') return edge + (1 - zone(s, 1540, 2000, 90)) * (0.12 * d + sin(d * 0.36) * 0.6)
   const ridge = 0.65 + 0.4 * sin(s * 0.041 + side * 2) + 0.32 * sin(s * 0.094)
   const skirt = Math.min(d, 20)
   return (
@@ -99,7 +100,7 @@ export function mountain(b, stripIndices, course) {
           const d2 = (x - h.x) ** 2 + (s - h.s) ** 2
           ambient *= 1 - 0.63 * clamp(1 - d2 / 7) ** 2
         }
-        const surface = (icy && i > 24 && i <= 48) || (id === 'birch' && s > 1100) ? ice : snow
+        const surface = (icy && i > 24 && i <= 48) || (id === 'birch' && course.icy(x, s)) ? ice : snow
         const lit = id === 'bell' ? lampSnow(u, s) : surface
         const v = vertex(
           x,
@@ -313,13 +314,7 @@ export function mountain(b, stripIndices, course) {
         az = random() * 6.28
       const tone = 0.74 + random() * 0.42
       const rock =
-        id === 'gorge'
-          ? [1.32, 0.385, 0.159, 31]
-          : id === 'cape'
-            ? [0.19, 0.2, 0.234, 31]
-            : frozen
-              ? [0.54, 0.63, 0.66, 27]
-              : [0.73, 0.74, 0.74, 31]
+        id === 'cape' ? [0.19, 0.2, 0.234, 31] : frozen ? [0.54, 0.63, 0.66, 27] : [0.73, 0.74, 0.74, 31]
       const sides = w > 2 ? 17 : 12
       const ridges = Array.from({ length: sides }, () => 0.68 + 0.46 * random())
       const tilt = (random() - 0.5) * 0.62
@@ -463,19 +458,25 @@ export function mountain(b, stripIndices, course) {
           }
         }
       }
-    for (const { x, s, type, top } of hazards) {
+    for (const { x, s, type, top, radius } of hazards) {
       if (s < base || s >= base + step) continue
       const from = total + idx.length
       if (type === 'tree') {
         if (id === 'birch') birchTree(x, height(x, s), s, top, { random, vertex, quad, pillow })
         else fir(x, s, top, true)
+      } else if (type === 'pier') {
+        footbridge(course, { vertex, quad }, x, s)
+      } else if (id === 'gorge') {
+        sandstone({ vertex, quad, ground: height }, x, s, radius, top, 0.74)
+      } else if (type === 'fin') {
+        crag(x, s, radius * 0.89, top, false)
       } else if (type !== 'log') {
         crag(x, s, 1.3, top, type === 'ice')
         crag(x - 0.83, s - 0.28, 0.59, 0.56, type === 'ice')
         crag(x + 1, s + 0.26, 0.47, 0.42, type === 'ice')
       }
       if (type !== 'log')
-        obstacles.push({ x, s, from, to: total + idx.length, radius: type === 'tree' ? 2.1 : 1.55 })
+        obstacles.push({ x, s, from, to: total + idx.length, radius: type === 'tree' ? 2.1 : radius + 0.25 })
     }
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
@@ -613,7 +614,8 @@ function markers(b, course) {
     y = height(x, finish),
     span = Math.max(16, width(finish) + 1)
   for (const sign of [-1, 1]) {
-    b.box(x + sign * span, y + 3, -finish, 0.55, 9, 0.55, carbon)
+    const bottom = Math.min(y - 1.5, landscape(x + sign * span, finish, course) - 0.8)
+    b.box(x + sign * span, (bottom + y + 7.5) / 2, -finish, 0.55, y + 7.5 - bottom, 0.55, carbon)
     b.box(x + sign * span, y + 2, -finish, 0.78, 5, 0.78, red)
   }
   b.box(x, y + 6.8, -finish, 2 * span, 1.2, 0.35, carbon)

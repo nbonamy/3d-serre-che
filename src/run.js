@@ -125,7 +125,7 @@ export function canPop(r) {
   if (r.air) return false
   if (lipTiming(r) > 0) return true
   const h = r.course.hazards[r.hazard]
-  if (!h || h.type === 'tree') return false
+  if (!h || h.top >= 5) return false
   const time = (h.s - r.s) / (r.speed * cos(r.heading))
   return time > 0 && time < 0.65 && abs(r.x + time * r.speed * sin(r.heading) - h.x) < h.radius + 0.5
 }
@@ -222,7 +222,10 @@ function carve(r, bank, brake) {
     r.edgeTime = r.time
     r.edge = Math.sign(r.board)
   }
-  const plough = (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
+  // Crossing a deep shoulder costs speed. Aim back into the turn early
+  // to ride out cleanly instead of letting the course boundary steer.
+  const scrub = r.course.id === 'ambre' ? 0 : bank ** 2 * r.speed * 0.72
+  const plough = scrub + (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
   const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.course.drag + 0.0016 * depth) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   r.speed = clamp(r.speed + dt * (along - drag - plough - stop), r.finished ? 0 : 4, r.course.limit)

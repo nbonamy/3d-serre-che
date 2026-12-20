@@ -1,3 +1,4 @@
+import { canyonWall, arch } from './canyon.js'
 // Geometry in each 20 m slice is streamed with the surrounding snow.
 // Scenery helpers take positive downhill station s, while vertices use -Z.
 import { zone } from './courses.js'
@@ -195,7 +196,7 @@ function village(course, base, mesh) {
   beam(mesh, post, high, mid, 0.33, 0.59, 0.33, bulb)
   beam(mesh, post, high + 0.34, mid, 0.58, 0.14, 0.58, frame)
   for (const sign of [-1, 1]) {
-    const town = mid > 510 || mid < 140 || zone(mid, 198, 390, 40) > 0.6
+    const town = mid < 140 || (mid > 220 && mid < 380) || (mid > 510 && mid < 1160) || mid > 1320
     const clock = mid === finish + 30 && sign === 1
     if (town || clock) {
       const s = mid + random() * 6
@@ -259,7 +260,7 @@ export function scenery(course, base, mesh) {
       }
       crag(centre(s) + sign * (width(s) + 3.5), s, 2.8, 4.6, false)
     } else if (id === 'birch') {
-      const lake = zone(base + 10, 990, 1370, 100)
+      const lake = zone(base + 10, 1540, 2000, 100)
       for (let i = 0; i < 26; i++) {
         const s = base + random() * 20
         const x = centre(s) + sign * (width(s) + 1.6 + 31 * lake + random() ** 1.5 * 39)
@@ -268,13 +269,35 @@ export function scenery(course, base, mesh) {
         else fir(x, s, h)
       }
     } else if (id === 'gorge') {
-      for (let i = 0; i < 10; i++) {
-        const s = base + random() * 20
-        const w = 3 + random() * 6
-        const x = centre(s) + sign * (width(s) + w * 1.45 + random() * 6)
-        const tower = 0.5 + 0.5 * sin(s * 0.045 + sign * 1.56)
-        crag(x, s, w, w * (0.63 + tower * (1.38 + random() * 2.28)), false)
-      }
+      canyonWall(course, base, sign, mesh)
     }
+  }
+  if (id === 'gorge' && [380, 1040, 1440].includes(base)) arch(course, base + 10, mesh)
+}
+
+// A covered crossing divides the street. The two openings are clear
+// from bank to pier and the warm lanterns mark the solid centre support.
+export function footbridge(course, mesh, x, s) {
+  const mid = course.centre(s)
+  const span = course.width(s) + 4
+  const y = course.height(mid, s) + 10.5
+  for (const post of [x, mid - span, mid + span]) {
+    beam(mesh, post, y - 6, s, 2.7, 12, 2.2, wood)
+    beam(mesh, post, y - 10, s, 3.2, 5, 2.6, frame)
+    for (const side of [-1, 1]) {
+      beam(mesh, post + side * 1.12, y - 5, s - 1.22, 0.27, 10, 0.34, frame)
+      beam(mesh, post + side * 1.48, y - 6.4, s - 1.52, 0.28, 1.3, 0.32, bulb)
+      if (post === x || side * (post - mid) < 0)
+        beam(mesh, post + side * 2.7, y - 1.7, s, 0.48, 5, 1.4, wood, -side * 0.83)
+    }
+    beam(mesh, post, y - 7.5, s - 1.4, 3.5, 0.26, 3.2, snow)
+  }
+  beam(mesh, mid, y, s, 2 * span + 3, 0.8, 3.8, wood)
+  beam(mesh, mid, y + 2.6, s, 2 * span + 4, 0.42, 4, frame)
+  beam(mesh, mid, y + 2.97, s, 2 * span + 4.4, 0.48, 4.2, snow)
+  for (let i = -6; i <= 6; i++) {
+    const u = mid + (i * span) / 6
+    beam(mesh, u, y + 1.4, s - 1.4, 0.24, 2.4, 0.28, wood)
+    beam(mesh, u, y - 0.4, s - 2, 0.18, 0.18, 0.18, bulb)
   }
 }

@@ -55,7 +55,9 @@ function change(next) {
   if (state === 'finished') {
     const park = r.mode === 'freestyle'
     const format = park ? points : clock
-    const key = r.course.id + '-best-' + r.mode
+    // Preserve the original alpine records. The longer routes have separate times and scores.
+    const route = r.course.id === 'ambre' ? 'ambre' : r.course.id + '-v2'
+    const key = route + '-best-' + r.mode
     let best = score(r)
     try {
       const previous = Number(localStorage.getItem(key))

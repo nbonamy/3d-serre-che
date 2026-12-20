@@ -1,6 +1,80 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, coast, clamp, canPop, score, slopes } from '../src/run.js'
+import { canyonWall } from '../src/canyon.js'
+import { start, advance, coast, clamp, canPop, score, slopes, gateRadius } from '../src/run.js'
+
+// Reference lines for the splits. Each pair is a landmark and how many
+// metres left or right to aim on approach. Only steering inputs move the rider.
+const lines = {
+  freeride: {
+    cape: [
+      [857, 5],
+      [1458, 7],
+      [1648, -5],
+      [1780, 5],
+    ],
+    birch: [
+      [128, 5],
+      [333, -5],
+      [417, 5],
+      [493, -5],
+      [696, 5],
+      [793, 5],
+      [1192, -7],
+      [1375, 5],
+      [1543, -9],
+    ],
+    gorge: [
+      [211, -5],
+      [295, -5],
+      [570, -5],
+      [774, 5],
+      [1168, -5],
+      [1407, 7],
+      [1814, -5],
+    ],
+    bell: [
+      [155, 5],
+      [242, -5],
+      [308, -5],
+      [373, -5],
+      [598, -5],
+      [901, -5],
+      [995, -5],
+      [1286, -5],
+      [1500, -5],
+    ],
+  },
+  race: {
+    cape: [
+      [433, 5],
+      [1177, 7],
+      [1522, -5],
+      [1630, 3],
+      [1780, 2],
+    ],
+    birch: [
+      [139, 5],
+      [417, 5],
+      [788, -5],
+    ],
+    gorge: [
+      [641, -3],
+      [704, -5],
+      [1168, -3],
+      [1322, -5],
+      [1474, 3],
+    ],
+    bell: [[1500, 5]],
+  },
+  freestyle: { birch: [[845, -5]], gorge: [[774, 5]] },
+}
+function steer(r, target) {
+  const approach = r.mode === 'race' ? 51 : 34
+  const choice = lines[r.mode][r.course.id]?.find(([s]) => s - r.s < approach && s - r.s > -3)
+  const aim = target + (choice?.[1] ?? 0)
+  return clamp((aim - r.x - r.heading * r.speed * 0.62) * 0.19, -1, 1)
+}
 
 test('each descent has its own distance, line and records', () => {
   const starts = Object.keys(slopes).map((id) => start('freeride', id))
@@ -15,6 +89,7 @@ for (const id of ['cape', 'birch', 'gorge', 'bell']) {
     for (const mode of ['freeride', 'freestyle', 'race']) {
       const r = start(mode, id)
       const { finish, centre, width, height, jumps, gates, hazards } = r.course
+      for (const g of gates) assert.ok(Math.abs(g.x - centre(g.s)) + gateRadius <= width(g.s))
       for (const h of hazards)
         assert.ok(Math.abs(h.x - centre(h.s)) + h.radius < width(h.s), JSON.stringify(h))
       for (const j of jumps) {
@@ -22,21 +97,31 @@ for (const id of ['cape', 'birch', 'gorge', 'bell']) {
         assert.ok(height(j.x, j.s) - height(j.x, j.s + 3) > 1)
       }
       let flight = 0
-      while (!r.finished && r.time < 115) {
+      while (!r.finished && r.time < 135) {
         const gate = gates[r.next]
         const target = gate ? gate.x : centre(r.s + 12)
-        advance(r, { turn: clamp((target - r.x - r.heading * r.speed * 0.62) * 0.19, -1, 1) })
+        advance(r, { turn: steer(r, target) })
         assert.ok(Math.abs(r.x - centre(r.s)) <= width(r.s) + 1e-6)
         assert.ok(r.y >= height(r.x, r.s) - 1e-6)
         flight = Math.max(flight, r.air)
       }
       assert.equal(r.s, finish)
+      const widths = Array.from({ length: finish }, (_, s) => width(s))
+      assert.ok(Math.max(...widths) > 2 * Math.min(...widths))
       if (mode === 'race') {
-        assert.ok(gates.length >= 10)
+        assert.ok(gates.length >= 25)
+        assert.equal(r.collisions, 0)
         assert.equal(r.hits, gates.length)
       }
       if (mode === 'freestyle') assert.ok(flight > 1)
-      if (mode === 'freeride') assert.equal(r.collisions, 0)
+      if (mode === 'freeride') {
+        assert.equal(r.collisions, 0)
+        assert.ok(r.time > 70)
+        const straight = start(mode, id)
+        while (!straight.finished && straight.time < 180) advance(straight, { tuck: true })
+        assert.ok(straight.finished && straight.collisions >= 2)
+        assert.ok(straight.time > r.time + 10)
+      }
       const result = score(r)
       for (let i = 0; i < 600; i++) coast(r)
       assert.equal(score(r), result)
@@ -67,8 +152,8 @@ test('Black Cape lets a tucked rider skim two rollers and launch from the third'
 
 test('the forest opens onto slippery ice, while the gorge has alternating high banks', () => {
   const { icy, depth, centre } = slopes.birch.modes.freeride
-  assert.ok(depth(0, 360) > 0.7)
-  assert.ok(!icy(centre(600), 600) && icy(centre(1140), 1140))
+  assert.ok(depth(centre(360), 360) > 0.7)
+  assert.ok(!icy(centre(600), 600) && icy(centre(1680), 1680))
   const gorge = slopes.gorge.modes.freeride
   const difference = (s) => gorge.height(gorge.centre(s) + 10, s) - gorge.height(gorge.centre(s) - 10, s)
   assert.ok(difference(175) > 2 && difference(245) < -2)
@@ -77,13 +162,13 @@ test('the forest opens onto slippery ice, while the gorge has alternating high b
 test('all four new parks have a line for combining tricks without collisions', () => {
   for (const id of ['cape', 'birch', 'gorge', 'bell']) {
     const r = start('freestyle', id)
-    while (!r.finished && r.time < 100) {
+    while (!r.finished && r.time < 135) {
       const lip = r.course.jumps.find((j) => j.s > r.s)
       const remaining = lip ? lip.s - r.s : Infinity
       const aim = remaining < 46 ? lip.x : r.course.centre(r.s + 12)
       const jump = remaining < 3 && canPop(r)
       advance(r, {
-        turn: clamp((aim - r.x - r.heading * r.speed * 0.62) * 0.19, -1, 1),
+        turn: steer(r, aim),
         jump,
         tuck: remaining < 14 && !jump,
         spin: !r.spins && r.air ? 1 : 0,
@@ -92,7 +177,33 @@ test('all four new parks have a line for combining tricks without collisions', (
     }
     assert.ok(r.finished)
     assert.equal(r.collisions, 0, id)
-    assert.ok(r.landings >= 8 && r.points > 4000, id)
+    assert.ok(r.landings >= 12 && r.points > 7000, id)
     assert.match(r.bestTrick.name, /360 \+ Grab/)
+  }
+})
+
+test('the canyon walls join at each seam and stay outside the playable snow', () => {
+  const c = slopes.gorge.modes.freeride
+  for (const side of [-1, 1]) {
+    let previous
+    for (let base = 0; base < c.finish; base += 20) {
+      const first = [],
+        last = []
+      let index = 0
+      canyonWall(c, base, side, {
+        ground: c.height,
+        vertex(x, y, z) {
+          const s = -z
+          assert.ok(side * (x - c.centre(s)) >= c.width(s) + 0.7)
+          if (s === base) first.push([x, y])
+          if (s === base + 20) last.push([x, y])
+          return index++
+        },
+        quad() {},
+      })
+      assert.ok(first.length && last.length)
+      if (previous) assert.deepEqual(first, previous)
+      previous = last
+    }
   }
 })

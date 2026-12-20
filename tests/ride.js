@@ -258,10 +258,10 @@ try {
   // Switch courses while paused and keep the selected mode through
   // loading, takeoff and restart. The current route opens preselected.
   for (const [id, label, distance] of [
-    ['cape', 'Black Cape', '1,540 m'],
-    ['birch', 'Silver Birch', '1,180 m'],
-    ['gorge', 'Echo Gorge', '940 m'],
-    ['bell', 'Bellfall', '860 m'],
+    ['cape', 'Black Cape', '2,400 m'],
+    ['birch', 'Silver Birch', '1,740 m'],
+    ['gorge', 'Echo Gorge', '1,920 m'],
+    ['bell', 'Bellfall', '1,780 m'],
   ]) {
     await phone.tap('#slope')
     assert.equal(await phone.locator('#routes [aria-pressed=true]').count(), 1)

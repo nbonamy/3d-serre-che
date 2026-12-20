@@ -120,7 +120,7 @@ async function loadCourse(engine, course, onProgress) {
       cutout: 'conifers.webp',
       snow: 'powder.webp',
       stone: 'rock.webp',
-      cliff: 'cliff.webp',
+      cliff: id === 'gorge' ? 'sandstone.webp' : 'cliff.webp',
       nylon: 'nylon.webp',
       ice: 'ice.webp',
     },
@@ -136,7 +136,7 @@ async function loadCourse(engine, course, onProgress) {
         ],
       },
       snow: { tileSize: 6.8, relief: 2.65 },
-      cliff: { tileSize: 6.1, relief: 1.85 },
+      cliff: id === 'gorge' ? { tileSize: 10, relief: 1.25 } : { tileSize: 6.1, relief: 1.85 },
       ice: { tileSize: 9, relief: 2.1 },
       groundShadow: { size: [0.57, 1.95], opacity: 0.78 },
       sprites: { sharp: true, capacity: 1800, color: [1.28, 1.44, 1.65] },
@@ -180,7 +180,10 @@ async function loadCourse(engine, course, onProgress) {
     scene.setShadowCenter?.(r.x, r.y - 3, -r.s - 10)
     const speed = r.time ? clamp(r.speed / 31) : 0.18
     rush = approach(rush, r.boost, 12, delta)
-    pan = approach(pan, r.heading * 0.57, 5, delta)
+    const lead = 0.88 * r.speed
+    const bend = Math.atan2(course.centre(r.s + lead) - course.centre(r.s), lead)
+    const look = id === 'ambre' ? 0 : 0.37 * clamp(r.time) * bend
+    pan = approach(pan, r.heading * 0.57 + look, 5, delta)
     tilt = approach(tilt, r.lean * 0.067 + r.stumble * 0.085 * Math.sin(42 * t), 5, delta)
     lift = approach(lift, (r.y - height(r.x, r.s)) * 0.22, 7, delta)
     const portrait = clamp((1.1 - camera.aspect) * 1.6)
