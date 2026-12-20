@@ -28,6 +28,10 @@ try {
     await route.continue()
   })
   await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('#slopes[open]')
+  assert.equal(await state(), 'welcome')
+  await capture('welcome')
+  await page.click('#start')
   const loading = page.getByRole('progressbar', { name: /Col d’Ambre/i })
   await loading.waitFor({ timeout: 5000 })
   await page.waitForFunction(() => document.querySelector('#loading progress').value > 0)
@@ -36,7 +40,7 @@ try {
   await capture('loading')
   releaseTexture()
   await page.waitForSelector('body[data-mode]')
-  assert.equal(await state(), 'ready')
+  assert.equal(await state(), 'riding')
   assert.equal(await page.locator('#loading progress').evaluate((bar) => bar.position), 1)
   assert.equal(await page.locator('#loading').isVisible(), false)
   console.log('Renderer', await page.getAttribute('body', 'data-mode'))
@@ -49,8 +53,8 @@ try {
       p.on('pageerror', (e) => errors.push(e.message))
       await p.goto(url)
       await p.click('button[data-run=' + mode + ']')
-      await p.waitForSelector('body[data-run=' + mode + ']')
-      await p.click('#go')
+      await p.click('#start')
+      await p.waitForSelector('body[data-state=riding][data-run=' + mode + ']')
       if (mode === 'freestyle') {
         await p.waitForFunction(
           () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.031,
@@ -108,7 +112,7 @@ try {
   )
   otherModes.catch((e) => errors.push(e.message))
 
-  await page.click('#go')
+  await key.press('r')
   await key.down('ArrowRight')
   await page.waitForTimeout(730)
   await capture('right')
@@ -157,6 +161,14 @@ try {
   await key.press('Escape')
   assert.equal(await state(), 'paused')
   const paused = await page.textContent('time')
+  await page.click('#slope')
+  await page.click('button[data-weather=snow]')
+  await page.click('#night')
+  await key.press('Escape')
+  await page.waitForSelector('#slopes[open]', { state: 'hidden' })
+  assert.equal(await state(), 'paused')
+  assert.equal(await page.getAttribute('body', 'data-weather'), 'sunny')
+  assert.equal(await page.getAttribute('body', 'data-night'), 'false')
   await page.waitForTimeout(150)
   assert.equal(await page.textContent('time'), paused)
   await page.click('#go')
@@ -227,11 +239,11 @@ try {
   })
   phone.on('pageerror', (e) => errors.push(e.message))
   await phone.goto(url)
-  await phone.waitForSelector('body[data-mode]')
+  await phone.waitForSelector('#slopes[open]')
   await phone.screenshot({ path: '.check/phone.jpg' })
   await phone.tap('button[data-run=freestyle]')
-  await phone.waitForSelector('body[data-run=freestyle]')
-  await phone.tap('#go')
+  await phone.tap('#start')
+  await phone.waitForSelector('body[data-state=riding][data-run=freestyle]')
   const touch = await phone.context().newCDPSession(phone)
   const { x, y } = await phone.locator('#jump').boundingBox()
   await touch.send('Input.dispatchTouchEvent', {
@@ -257,19 +269,23 @@ try {
   await phone.keyboard.press('Escape')
   // Switch courses while paused and keep the selected mode through
   // loading, takeoff and restart. The current route opens preselected.
-  for (const [id, label, distance] of [
-    ['cape', 'Black Cape', '2,400 m'],
-    ['birch', 'Silver Birch', '1,740 m'],
-    ['gorge', 'Echo Gorge', '1,920 m'],
-    ['bell', 'Bellfall', '1,780 m'],
+  for (const [id, label, distance, weather, night] of [
+    ['cape', 'Black Cape', '2,400 m', 'sunny', true],
+    ['birch', 'Silver Birch', '1,740 m', 'snow', true],
+    ['gorge', 'Echo Gorge', '1,920 m', 'fog', false],
+    ['bell', 'Bellfall', '1,780 m', 'snow', false],
   ]) {
     await phone.tap('#slope')
     assert.equal(await phone.locator('#routes [aria-pressed=true]').count(), 1)
     await phone.getByRole('button', { name: new RegExp(label) }).tap()
-    await phone.waitForSelector('body[data-state=ready][data-slope=' + id + ']')
+    await phone.tap('button[data-weather=' + weather + ']')
+    if ((await phone.getAttribute('#night', 'aria-pressed')) !== String(night)) await phone.tap('#night')
+    await phone.tap('#start')
+    await phone.waitForSelector('body[data-state=riding][data-slope=' + id + ']')
+    assert.equal(await phone.getAttribute('body', 'data-weather'), weather)
+    assert.equal(await phone.getAttribute('body', 'data-night'), String(night))
     assert.equal(await phone.textContent('#distance'), distance)
     assert.equal(await phone.getAttribute('body', 'data-run'), 'freestyle')
-    await phone.tap('#go')
     await phone.waitForFunction(
       () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.015,
     )

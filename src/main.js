@@ -23,7 +23,7 @@ const body = document.body,
 let r = start('freeride'),
   draw,
   grab = false,
-  state = 'loading',
+  state = 'welcome',
   pointer,
   preload,
   spin = 0,
@@ -36,6 +36,14 @@ const pad = (n) => String(n).padStart(2, '0')
 const clock = (t) => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + pad(Math.floor(t * 100) % 100)
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
+const recordKey = (id, mode) => (id === 'ambre' ? id : id + '-v2') + '-best-' + mode
+function bestFor(id, mode) {
+  try {
+    return Number(localStorage.getItem(recordKey(id, mode)))
+  } catch {
+    return 0
+  }
+}
 
 function change(next) {
   state = body.dataset.state = next
@@ -56,11 +64,10 @@ function change(next) {
     const park = r.mode === 'freestyle'
     const format = park ? points : clock
     // Preserve the original alpine records. The longer routes have separate times and scores.
-    const route = r.course.id === 'ambre' ? 'ambre' : r.course.id + '-v2'
-    const key = route + '-best-' + r.mode
+    const key = recordKey(r.course.id, r.mode)
     let best = score(r)
     try {
-      const previous = Number(localStorage.getItem(key))
+      const previous = bestFor(r.course.id, r.mode)
       if (previous > 0) best = park ? Math.max(best, previous) : Math.min(best, previous)
       localStorage.setItem(key, best)
     } catch {
@@ -250,44 +257,79 @@ canvas.onlostpointercapture = (e) => {
   if (pointer?.id === e.pointerId) pointer = null
 }
 
-const load = createView(canvas)
+let load
 const loading = $('#load-progress')
-const modes = document.querySelectorAll('#modes button')
 const picker = $('#slopes')
 const distance = (m) => m.toLocaleString('en-US') + ' m'
-$('#slope').onclick = () => {
+let current = { slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
+let pending
+function setup() {
+  pending = { ...current }
+  $('#close').hidden = !draw
+  refresh()
   picker.showModal()
-  picker.querySelector('[aria-pressed=true]').focus()
+  $('#start').focus({ preventScroll: true })
 }
+$('#slope').onclick = setup
 $('#close').onclick = () => picker.close()
-picker.onclick = (e) => {
-  if (e.target === picker) picker.close()
+picker.oncancel = (e) => {
+  if (!draw) e.preventDefault()
 }
 for (const slope of Object.values(slopes)) {
   const button = document.createElement('button')
   button.dataset.slope = slope.id
-  button.style.backgroundImage = 'url(' + (slope.id === 'ambre' ? 'peaks' : slope.id) + '.webp)'
-  button.innerHTML =
-    '<b>' + slope.name + '</b><small>' + slope.terrain + ' · ' + distance(slope.finish) + '</small>'
-  button.onclick = () => {
-    picker.close()
-    choose(r.mode, slope.id)
-  }
+  button.textContent = slope.name
+  const length = document.createElement('small')
+  length.textContent = distance(slope.finish)
+  button.append(length)
   $('#routes').append(button)
 }
-async function choose(mode, id = r.course.id) {
-  if (draw && (state === 'loading' || (mode === r.mode && id === r.course.id))) return
+function refresh() {
+  const { slope, run, weather, night } = pending
+  $('#terrain-title').style.backgroundImage = 'url(' + (slope === 'ambre' ? 'peaks' : slope) + '.webp)'
+  $('#mode-title').style.backgroundImage = 'url(setup/' + run + '.webp)'
+  $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
+  $('#weather span').textContent = night ? 'Clear' : 'Sunny'
+  $('#night').setAttribute('aria-pressed', String(night))
+  for (const button of picker.querySelectorAll(
+    '.choices button[data-slope],.choices button[data-weather],.choices button[data-run]',
+  )) {
+    const field = Object.keys(button.dataset)[0]
+    button.setAttribute('aria-pressed', String(button.dataset[field] === pending[field]))
+  }
+  const best = bestFor(slope, run)
+  $('#record').textContent =
+    best > 0 ? (run === 'freestyle' ? points : clock)(best) : run === 'freestyle' ? '— pts' : '–:––.––'
+}
+$('.choices').onclick = (e) => {
+  const button = e.target.closest('button')
+  if (!button) return
+  if (button.id === 'night') pending.night = !pending.night
+  else Object.assign(pending, button.dataset)
+  refresh()
+}
+$('#start').onclick = async () => {
+  picker.close()
+  audio.wake()
+  if (draw && Object.keys(current).every((k) => current[k] === pending[k])) return ride(true)
+  const { run: mode, slope: id, weather, night } = pending
   change('loading')
   loading.value = 0
   const next = start(mode, id)
   const slope = slopes[id]
   $('#loading span').textContent = slope.name
   try {
-    draw = await load(next.course, ({ completed, total }) => {
-      // Reserve two steps for course geometry and the first frame.
-      loading.max = total + 2
-      loading.value = completed
-    })
+    load ??= createView(canvas)
+    draw = await load(
+      next.course,
+      ({ completed, total }) => {
+        // Reserve two steps for course geometry and the first frame.
+        loading.max = total + 2
+        loading.value = completed
+      },
+      weather,
+      night,
+    )
     loading.value = loading.max - 1
     await new Promise(requestAnimationFrame)
     const renderer = draw(next, elapsed, 0, false)
@@ -299,10 +341,13 @@ async function choose(mode, id = r.course.id) {
     body.dataset.slope = id
     $('#slope b').textContent = slope.name
     $('#distance').textContent = distance(slope.finish)
-    for (const button of picker.querySelectorAll('[data-slope]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.slope === id))
-    }
-    for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.run === mode))
+    current = pending
+    body.dataset.weather = weather
+    body.dataset.night = String(night)
+    $('#conditions').textContent =
+      mode + ' · ' + (night ? 'Night' + (weather === 'sunny' ? '' : ' · ' + weather) : weather)
+    document.title = 'Alpenglow · ' + slope.name
+    canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
       freeride: {
         ambre: 'Link carves and close calls for speed.',
@@ -316,19 +361,17 @@ async function choose(mode, id = r.course.id) {
         : 'In air, ← → spin, ↑ ↓ flip. Mix tricks to score more.',
       race: 'Miss a gate and add two seconds.',
     }[mode]
-    change('ready')
-    // After picking a slope, Space and Enter should start the new descent.
-    if (document.activeElement === $('#slope')) $('#go').focus({ preventScroll: true })
+    accumulator = 0
+    change('riding')
   } catch (error) {
     console.error(error)
     $('#loading').hidden = true
     $('#error').hidden = false
   }
 }
-for (const button of modes) button.onclick = () => choose(button.dataset.run)
 function run() {
   function frame(now) {
-    if (state === 'loading') return requestAnimationFrame(frame)
+    if (picker.open || state === 'loading') return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
     const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
@@ -371,4 +414,5 @@ function run() {
   requestAnimationFrame(frame)
 }
 
-choose(r.mode).then(run)
+setup()
+run()

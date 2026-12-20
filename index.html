@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#122339" />
-    <title>Alpenglow · Col d’Ambre</title>
+    <title>Alpenglow</title>
     <link rel="icon" href="/peak.svg" />
   </head>
-  <body data-state="loading">
+  <body data-state="welcome">
     <canvas aria-label="Snowboard descent on Col d’Ambre"></canvas>
     <div id="loading">
       <label for="load-progress"><img src="/peak.svg" alt="" /><span>Col d’Ambre</span></label>
@@ -30,23 +30,84 @@
       </button>
     </nav>
     <dialog id="slopes" aria-labelledby="slopes-title">
-      <header>
-        <h2 id="slopes-title">Choose slope</h2>
-        <button id="close" aria-label="Close">
-          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
-        </button>
-      </header>
-      <div id="routes"></div>
+      <section id="setup">
+        <header>
+          <img src="/peak.svg" alt="" />
+          <h2 id="slopes-title">Alpenglow</h2>
+          <button id="close" aria-label="Back">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          </button>
+        </header>
+        <div class="choices">
+          <section role="group" aria-labelledby="terrain-title">
+            <h3 id="terrain-title"><span>01</span> Terrain</h3>
+            <div id="routes"></div>
+          </section>
+          <section role="group" aria-labelledby="mode-title">
+            <h3 id="mode-title"><span>02</span> Mode</h3>
+            <div id="modes">
+              <button data-run="freeride">Freeride<small>Speed &amp; flow</small></button>
+              <button data-run="freestyle">Freestyle<small>Tricks &amp; jumps</small></button>
+              <button data-run="race">Race<small>Timed gates</small></button>
+            </div>
+          </section>
+          <section role="group" aria-labelledby="weather-title">
+            <h3 id="weather-title"><span>03</span> Weather</h3>
+            <div id="weather">
+              <button data-weather="sunny">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4.5" />
+                  <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" /></svg
+                ><span>Sunny</span>
+              </button>
+              <button data-weather="fog">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M4 11a4 4 0 0 1 3-6 6 6 0 0 1 11 2 4 4 0 0 1 3 4M2 14h13m3 0h4M5 18h16M2 22h13"
+                  /></svg
+                >Fog
+              </button>
+              <button data-weather="snow">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2 6l20 12M3 10l4-1-1-4m12 14-1-4 4-1M2 18 22 6M3 14l4 1-1 4M18 5l-1 4 4 1"
+                  /></svg
+                >Snow
+              </button>
+              <button id="night" aria-pressed="false">
+                <svg viewBox="0 0 24 24">
+                  <path d="M20 15A9 9 0 0 1 9 3a9.5 9.5 0 1 0 11 12Z" />
+                  <path d="M17 3v6m-3-3h6" />
+                </svg>
+                Night
+              </button>
+            </div>
+          </section>
+        </div>
+        <footer>
+          <div class="best">Personal best <b id="record"></b></div>
+          <div class="hints keys">
+            <span><kbd>←</kbd><kbd>→</kbd> Carve</span><span><kbd>↓</kbd> Brake</span
+            ><span><kbd>Space</kbd> Jump / tuck</span>
+          </div>
+          <div class="hints touch">Drag to carve · Hold Jump to tuck</div>
+          <button id="start" autofocus>
+            Drop in <svg viewBox="0 0 28 20"><path d="M1 10h25M18 2l8 8-8 8" /></svg>
+          </button>
+        </footer>
+      </section>
     </dialog>
     <main>
       <div>
         <div class="eyebrow">
-          <button id="slope" aria-haspopup="dialog" aria-controls="slopes" title="Choose slope">
+          <button id="slope" aria-haspopup="dialog" aria-controls="slopes" title="New run">
             <img src="/peak.svg" alt="" /><b>Col d’Ambre</b
             ><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
           </button>
           <span></span>
           <div id="distance">1,020 m</div>
+          <span></span>
+          <div id="conditions"></div>
         </div>
         <h1>Alpenglow</h1>
         <div class="hints keys">
@@ -61,11 +122,6 @@
         <div id="result"></div>
       </div>
       <div class="actions">
-        <div id="modes" role="group" aria-label="Run mode">
-          <button data-run="freeride" aria-pressed="true">Freeride</button>
-          <button data-run="freestyle" aria-pressed="false">Freestyle</button>
-          <button data-run="race" aria-pressed="false">Race</button>
-        </div>
         <div id="objective"></div>
         <button id="go">
           <span>Drop in</span><svg viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m7-12 6 6-6 6" /></svg>

@@ -1,6 +1,8 @@
 # Alpenglow
 
-Select the slope name above **Alpenglow** to switch mountains, then choose a mode. Every slope has its own best time or score for each mode. Pause to change slopes during a run.
+Choose a terrain, mode and weather, then select **Drop in**. Pause and select the slope name to set up a new run. Close the setup screen to keep your current run.
+
+Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp, alone or with fog or snow. Weather changes visibility. Each slope and mode shares its personal best across conditions.
 
 | Slope        | Distance | Pick your line                                                                                                 |
 | ------------ | -------: | -------------------------------------------------------------------------------------------------------------- |

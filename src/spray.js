@@ -95,7 +95,28 @@ export function plume() {
   return c.toDataURL()
 }
 
-export function powder(random = Math.random) {
+// A moving window into a fixed field of falling flakes. Wrap distant
+// particles beyond the camera and fade them through the near plane.
+function snowfall(sprites, r, t) {
+  const wrap = (n, period) => n - period * Math.floor(n / period)
+  for (let i = 0; i < 1150; i++) {
+    const d = wrap(17.317 * i - r.s, 29) - 4
+    const u = wrap(7.927 * i - r.x + 1.65 * t + Math.sin(i + t), 30) - 15
+    const h = wrap(5.861 * i - r.y - (1.36 + 0.53 * sin(i * 3.1)) * t + d * 0.32, 15) - 4
+    sprites.push({
+      x: r.x + u,
+      y: r.y + h - d * 0.32,
+      z: -r.s - d,
+      size: 0.022 + 0.039 * (0.5 + 0.5 * sin(i * 8.6)) ** 2,
+      opacity: 0.87 * clamp((d + 4) * 0.46) * clamp((25 - d) / 8) * clamp((15 - abs(u)) / 3),
+      aspect: 0.78,
+      rotation: 0.6,
+      textured: false,
+    })
+  }
+}
+
+export function powder(random = Math.random, weather = 'sunny', night = false) {
   let particles = [],
     last = 0
   return (scene, r, t, delta, brake) => {
@@ -113,7 +134,7 @@ export function powder(random = Math.random) {
         : r.course.id === 'bell'
           ? 0.96
           : 0.26 + depth * 0.45
-    const twilight = r.course.id === 'bell'
+    const twilight = night || r.course.id === 'bell'
     const force = clamp(
       0.14 + r.pressure * 0.6 + abs(r.lean) * 0.77 + abs(r.slip) * 0.048 + r.impact + Number(brake) * 0.58,
     )
@@ -196,25 +217,27 @@ export function powder(random = Math.random) {
     for (let i = 0; i < 24; i++) {
       const s = ((i * 17.2 - r.s + 2400) % 120) + 10
       sprites.push({
-        x: sin(i * 4.37 + t * 0.15) * 23,
-        y: height(0, r.s + s) + 2 + sin(t + i) * 1.5,
+        x: r.course.centre(r.s + s) + sin(i * 4.37 + t * 0.15) * 23,
+        y: height(r.course.centre(r.s + s), r.s + s) + 2 + sin(t + i) * 1.5,
         z: -r.s - s,
         size: 5 + 4 * sin(i * 57),
         aspect: 4,
         opacity: (twilight ? 0.03 : 0.082) * clamp((s - 10) / 20) * clamp((130 - s) / 30),
       })
     }
-    for (let i = 0; i < 115; i++) {
-      const s = ((i * 3.71 - r.s + 2400) % 24) - 3
-      sprites.push({
-        x: sin(i * 73 + t * 0.21) * 9,
-        y: height(0, r.s + s) + 3 + cos(t * 0.65 + i * 17) * 3,
-        z: -r.s - s,
-        size: 0.016 + 0.008 * cos(i),
-        opacity: 0.61 * clamp((s + 3) * 0.5),
-        textured: false,
-      })
-    }
+    if (weather === 'snow') snowfall(sprites, r, t)
+    else
+      for (let i = 0; i < 115; i++) {
+        const s = ((i * 3.71 - r.s + 2400) % 24) - 3
+        sprites.push({
+          x: r.course.centre(r.s + s) + sin(i * 73 + t * 0.21) * 9,
+          y: height(r.course.centre(r.s + s), r.s + s) + 3 + cos(t * 0.65 + i * 17) * 3,
+          z: -r.s - s,
+          size: 0.016 + 0.008 * cos(i),
+          opacity: 0.61 * clamp((s + 3) * 0.5),
+          textured: false,
+        })
+      }
     scene.setSprites(sprites)
   }
 }

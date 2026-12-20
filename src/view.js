@@ -79,18 +79,18 @@ export function createView(canvas) {
   const engine = createEngine(canvas)
   let current
   addEventListener('resize', () => current?.resize())
-  return async (course, onProgress) => {
-    const view = await loadCourse(engine, course, onProgress)
+  return async (course, onProgress, weather = 'sunny', night = false) => {
+    const view = await loadCourse(engine, course, onProgress, weather, night)
     current = view
     view.resize()
     return view.draw
   }
 }
 
-async function loadCourse(engine, course, onProgress) {
+async function loadCourse(engine, course, onProgress, weather, night) {
   const { height, id } = course
   const palette = light[id]
-  const spray = powder()
+  const spray = powder(Math.random, weather, night)
   let animate, windowCourse, trace
   const world = {
     build() {
@@ -153,6 +153,55 @@ async function loadCourse(engine, course, onProgress) {
     const { haze, glow, ...lighting } = palette
     Object.assign(world.lighting, lighting)
     world.rendering.haze = { color: haze, density: id === 'birch' ? 0.0044 : 0.0032, sunGlow: glow }
+  }
+  if (night) {
+    Object.assign(world.lighting, {
+      sunlight: [0.18, 0.25, 0.54],
+      skyTint: [0.13, 0.25, 0.58],
+      ambient: 0.22,
+      sun: [-0.31, 0.35, -0.88],
+      lamps: [[0, 1.6, 0]],
+      lampColor: [1, 1, 1],
+    })
+    world.rendering.lighting = {
+      fixtures: {
+        lights: [
+          {
+            color: [260, 240, 208],
+            spot: { direction: [0, -0.46, -1], inner: 9, outer: 26, range: [20, 40] },
+          },
+        ],
+      },
+    }
+    world.rendering.haze = { color: [0.025, 0.049, 0.127], density: 0.006, sunGlow: 0.06 }
+  }
+  if (weather !== 'sunny') {
+    const fog = weather === 'fog'
+    const tint = night ? [0.048, 0.075, 0.152] : id === 'bell' ? [0.12, 0.17, 0.32] : [0.49, 0.607, 0.75]
+    world.lighting.sunlight = world.lighting.sunlight.map((v) => v * (fog ? 0.32 : 0.22))
+    world.lighting.ambient *= 1.33
+    world.rendering.haze = { color: tint, density: fog ? 0.058 : 0.012, sunGlow: fog ? 0.12 : 0.04 }
+    if (!fog) world.rendering.sprites.capacity = 2800
+  }
+  if (night || weather !== 'sunny') {
+    const twilight = night
+      ? `
+      float moon=length(d-normalize(vec3(-.31,.16,-.88)));
+      float star=pow(max(0.,noise(d.xy*342.)),42.)*smoothstep(.06,.24,d.y);
+      c=vec3(.008,.015,.045)+dot(c,vec3(.25,.62,.13))*vec3(.034,.074,.18);
+      c+=vec3(.56,.71,1.)*(star+0.38*exp(-moon*8.)+2.6*(1.-smoothstep(.024,.026,moon)));
+    `
+      : ''
+    const veil = weather === 'fog' ? '0.01+0.09*h' : weather === 'snow' ? '0.18+0.24*h' : '1.'
+    world.sky =
+      world.sky.replace('vec3 atmosphere(', 'vec3 landscapeSky(') +
+      `
+    vec3 atmosphere(vec3 d) {
+      vec3 c=landscapeSky(d);
+      ${twilight}
+      float h = smoothstep(-0.15,0.42,d.y+0.18*noise(d.xz*9.));
+      return mix(vec3(${world.rendering.haze.color.join(',')}),c,${veil});
+    }`
   }
   const scene = await engine.load(world, { onProgress })
   const { camera } = scene
@@ -221,6 +270,14 @@ async function loadCourse(engine, course, onProgress) {
     )
     camera.fov = 49 + speed * 10 + rush * 3 + portrait * 11
     camera.updateProjectionMatrix()
+    if (night && scene.uniforms.fixtureDirection) {
+      // Follow the rider's gaze and aim down the approaching pitch.
+      const dx = Math.sin(pan),
+        dz = Math.cos(pan)
+      const down = (height(r.x + dx * 13, r.s + dz * 13) - r.y - 1.6) / 13
+      scene.uniforms.lamps.value[0].set(r.x + dx * 0.38, r.y + 1.6, -r.s - dz * 0.38)
+      scene.uniforms.fixtureDirection.value[0].set(dx, clamp(down, -0.92, -0.22), -dz).normalize()
+    }
     scene.render(t)
     return scene.mode
   }
