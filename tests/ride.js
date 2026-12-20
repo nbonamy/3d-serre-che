@@ -80,6 +80,20 @@ try {
         )
         assert.match(await p.textContent('#award'), /\+/)
         await p.screenshot({ path: '.check/trick.jpg' })
+        // Ride over the next kicker without popping. Let go just after
+        // contact and verify that the board stays down.
+        await p.keyboard.down('Space')
+        await p.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
+        await p.waitForFunction(() => document.querySelector('#move').textContent.startsWith('Air'))
+        await p.waitForTimeout(300)
+        await p.screenshot({ path: '.check/absorb.jpg' })
+        await p.waitForFunction(() => !document.querySelector('#move').textContent.startsWith('Air'))
+        await p.waitForTimeout(110)
+        assert.equal(await p.textContent('#jump'), 'Tuck')
+        await p.keyboard.up('Space')
+        await p.waitForTimeout(250)
+        assert.equal(await p.textContent('#jump'), 'Jump')
+        assert.equal(await p.isDisabled('#jump'), false)
       }
       await p.waitForSelector('body[data-state=finished]', { timeout: 100000 })
       console.log(mode, await p.textContent('h1'), await p.textContent('#result'))
@@ -224,6 +238,15 @@ try {
   await phone.waitForTimeout(145)
   await phone.screenshot({ path: '.check/mobile-ride.jpg' })
   assert.equal(await phone.getAttribute('body', 'data-state'), 'riding')
+  await phone.keyboard.press('r')
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: x + 30, y: y + 30 }],
+  })
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Release')
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === '360')
   await otherModes
   assert.deepEqual(errors, [])
 } finally {

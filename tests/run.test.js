@@ -448,3 +448,55 @@ test('tucking gains speed but limits how far the rider can lean and carve', () =
   assert.ok(tucked.lean < upright.lean * 0.65)
   assert.ok(tucked.x < upright.x * 0.65)
 })
+
+test('holding a tuck absorbs natural jumps in every mode without killing forward speed', () => {
+  for (const mode of ['freeride', 'race', 'freestyle']) {
+    const lip = mode === 'freestyle' ? 55 : 108
+    const approach = start(mode)
+    while (approach.s < lip - 14) {
+      advance(approach, { turn: 0.14 * (centre(approach.s + 12) - approach.x) - 0.32 * approach.heading })
+    }
+    function arc(tuck) {
+      const r = { ...approach }
+      while (!r.air && r.s < lip + 1) advance(r, { tuck })
+      assert.ok(r.air)
+      const speed = r.speed
+      let peak = 0,
+        duration = 0
+      while (r.air && duration < 3) {
+        peak = Math.max(peak, r.y - r.course.height(r.x, r.s))
+        duration += dt
+        advance(r, { tuck })
+      }
+      assert.equal(r.air, 0)
+      assert.ok(r.speed >= speed - 0.01)
+      return { peak, duration, impact: r.impact, tuck: r.tuck }
+    }
+    const natural = arc(false),
+      low = arc(true)
+    const details = JSON.stringify({ mode, natural, low })
+    assert.ok(low.peak < natural.peak * 0.8, details)
+    assert.ok(low.duration < natural.duration * 0.8, details)
+    assert.ok(low.impact < natural.impact * 0.65, details)
+    assert.ok(low.tuck > 0.9)
+  }
+})
+
+test('staying tucked cushions touchdown without changing the flight or saving a held grab', () => {
+  const r = start('freestyle')
+  while (!canTrick(r) && r.s < 60) advance(r, { tuck: r.s > 38 })
+  assert.ok(canTrick(r))
+  const tucked = { ...r }
+  const missed = { ...r }
+  while (r.air) {
+    advance(r, {})
+    advance(tucked, { tuck: true })
+    advance(missed, { tuck: true, grab: true })
+    assert.equal(tucked.y, r.y)
+    assert.equal(tucked.air, r.air)
+  }
+  assert.ok(tucked.impact < r.impact * 0.65)
+  assert.equal(missed.move, 'Rough landing')
+  assert.equal(missed.impact, 1)
+  assert.equal(missed.points, 0)
+})

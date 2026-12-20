@@ -384,7 +384,7 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
   // change still loads the opposite edge as quickly as the initial turn.
   r.turn = approach(r.turn, turn, turn === 0 ? 3.25 : 10, dt)
   const preload = r.tuck
-  r.tuck = approach(r.tuck, tuck && !r.air && !brake ? 1 : 0, tuck && !r.air ? 5 : 12, dt)
+  r.tuck = approach(r.tuck, tuck && !brake ? 1 : 0, tuck ? 5 : 12, dt)
   // Spin and somersault are independent. Buffer one follow-up input
   // per axis in the latter half of a rotation in the trick park.
   if (clear) {
@@ -443,9 +443,20 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
     down = (ground - r.y) / dt
   r.impact *= Math.exp(-7 * dt)
   // Carry the velocity of the takeoff face over crests. Ignore tiny chatter.
-  if (r.air || (!contact && r.vy - down > 1.65)) {
-    if (!r.air && park && r.course.kickers.some((s) => abs(r.s - s) < 0.4))
+  let takeoff = !r.air && !contact && r.vy - down > 1.65
+  if (takeoff) {
+    if (park && r.course.kickers.some((s) => abs(r.s - s) < 0.4))
       r.vy = clamp(r.vy, Math.min(4.35, r.speed * 0.218), 5.2)
+    // Let the legs fold over the lip. Measure lift relative to the runout
+    // so a downhill crest can be absorbed even when vy is already negative.
+    if (r.tuck > 0) {
+      const ahead = height(r.x + 8 * sin(r.heading), r.s + 8 * cos(r.heading))
+      const lift = r.vy - ((ahead - ground) / 8) * r.speed
+      r.vy -= r.tuck * clamp(0.62 * lift, 0, 7)
+      takeoff = r.vy - down > 1.65
+    }
+  }
+  if (r.air || takeoff) {
     r.air += dt
     r.board = approach(r.board, r.heading + 0.38 * r.turn, 5, dt)
     r.yawRate = r.pressure = r.slip = 0
@@ -453,7 +464,7 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
     r.vy -= 15.8 * dt
     r.y += r.vy * dt
     if (r.y <= ground) {
-      r.impact = clamp(r.air * 1.1)
+      r.impact = clamp(r.air * 1.1) * (1 - 0.55 * r.tuck)
       landed(r, brake, bank)
       r.air = 0
       r.vy = (ground - height(prevX, prev)) / dt

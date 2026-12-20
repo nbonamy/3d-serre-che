@@ -91,10 +91,9 @@ function mute() {
 }
 function updateStats() {
   const clear = canTrick(r)
-  jumpButton.disabled = !!r.air && !clear
+  jumpButton.disabled = !preload && !!r.air && !clear
   $('#grab').disabled = !clear && !r.grabbing
-  jumpButton.textContent = clear ? '360' : preload != null ? 'Release' : 'Jump'
-  if (r.air) preload = null
+  jumpButton.textContent = preload ? (r.time < preload.readyAt ? 'Tuck' : 'Release') : clear ? '360' : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
@@ -141,12 +140,12 @@ $('#audio').onclick = mute
 function pressJump(id) {
   if (!active() || preload != null) return
   if (canTrick(r)) jump = true
-  else if (!r.air) preload = id
+  else if (!r.air) preload = { id, readyAt: r.time }
 }
 function releaseJump(id) {
-  if (preload !== id) return
+  if (preload?.id !== id) return
+  if (active() && !r.air && r.time >= preload.readyAt) jump = true
   preload = null
-  if (active() && !r.air) jump = true
 }
 const jumpButton = $('#jump')
 jumpButton.onpointerdown = (e) => {
@@ -155,7 +154,7 @@ jumpButton.onpointerdown = (e) => {
 }
 jumpButton.onpointerup = (e) => releaseJump(e.pointerId)
 jumpButton.onlostpointercapture = (e) => {
-  if (preload === e.pointerId) preload = null
+  if (preload?.id === e.pointerId) preload = null
 }
 $('#grab').onpointerdown = (e) => {
   grab = true
@@ -303,6 +302,9 @@ function run() {
           tuck: preload != null,
           grab: grab || held('KeyG', 'ShiftLeft', 'ShiftRight'),
         })
+        // Keep the hold through natural air. Give the rider a moment to
+        // stand up on landing without springing straight back off the snow.
+        if (preload && r.air) preload.readyAt = r.time + 0.25
         spin = flip = 0
         jump = false
         accumulator -= dt
