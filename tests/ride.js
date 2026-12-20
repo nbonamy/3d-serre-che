@@ -115,13 +115,24 @@ try {
   await key.up('ArrowRight')
   await key.down('Space')
   await page.waitForTimeout(540)
-  assert.equal(await page.textContent('#jump'), 'Release')
+  assert.equal(await page.textContent('#jump'), 'Tuck')
   await capture('tuck')
+  await key.up('Space')
+  await page.waitForTimeout(200)
+  assert.equal(await page.textContent('#jump'), 'Jump')
+  assert.equal(await page.isDisabled('#jump'), false)
+  await key.press('r')
+  await key.down('Space')
+  await page.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.06,
+  )
+  await capture('trail')
   // Pop off the first roller so there's time to finish a full rotation
   // after clearing the minimum height. A low direction tap must not flip.
   await page.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.052,
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.102,
   )
+  assert.equal(await page.textContent('#jump'), 'Release')
   await key.up('Space')
   await page.waitForFunction(
     () => {
@@ -136,7 +147,11 @@ try {
   await page.waitForFunction(() => document.querySelector('#jump').textContent === '360')
   await page.waitForTimeout(25)
   await key.press('Space')
-  await page.waitForTimeout(320)
+  await page.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.11,
+  )
+  await capture('lip')
+  await page.waitForTimeout(170)
   assert.match(await page.textContent('#move'), /^360 ·/)
   await capture('jump')
   await key.press('Escape')
@@ -166,8 +181,6 @@ try {
     requestAnimationFrame(tick)
   })
   for (const [pct, name, dir] of [
-    [6, 'trail'],
-    [11, 'lip'],
     [17, 'gully'],
     [25, 'left', 'ArrowLeft'],
     [37, 'forest'],
@@ -225,8 +238,7 @@ try {
     type: 'touchStart',
     touchPoints: [{ x: x + 30, y: y + 30 }],
   })
-  await phone.waitForTimeout(480)
-  assert.equal(await phone.textContent('#jump'), 'Release')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Release')
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === '360')
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 550 }] })
@@ -239,13 +251,7 @@ try {
   await phone.screenshot({ path: '.check/mobile-ride.jpg' })
   assert.equal(await phone.getAttribute('body', 'data-state'), 'riding')
   await phone.keyboard.press('r')
-  await touch.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: x + 30, y: y + 30 }],
-  })
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Release')
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await phone.tap('#jump')
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === '360')
   await otherModes
   assert.deepEqual(errors, [])

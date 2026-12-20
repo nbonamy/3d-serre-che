@@ -265,6 +265,28 @@ function dodge(r) {
 // cannot turn a steering input into a new rotation.
 export const canTrick = (r) => r.air > 0 && r.y - r.course.height(r.x, r.s) >= 0.5
 
+// Project the current line onto the lip. Use time to the crest so that
+// a faster run-in gives the player the same opportunity to extend.
+function lipTiming(r) {
+  const lip = (r.course.kickers ?? lips).find((s) => s >= r.s)
+  if (lip == null) return 0
+  const time = (lip - r.s) / (r.speed * cos(r.heading))
+  const offset = abs(r.x + time * r.speed * sin(r.heading) - centre(lip))
+  const radius = r.course.kickers ? 9 : 13
+  return zone(time, -1, 0.38, 0.24) * clamp(radius - offset)
+}
+
+// Long holds can be released to stand up. Keep ollies available when
+// the rider is lined up to clear a rock, log or block of ice.
+export function canPop(r) {
+  if (r.air) return false
+  if (lipTiming(r) > 0) return true
+  const h = r.course.hazards[r.hazard]
+  if (!h || h.type === 'tree') return false
+  const time = (h.s - r.s) / (r.speed * cos(r.heading))
+  return time > 0 && time < 0.65 && abs(r.x + time * r.speed * sin(r.heading) - h.x) < h.radius + 0.5
+}
+
 export function trickName(r) {
   const moves = []
   if (r.spins) moves.push(String(360 * r.spins))
@@ -357,7 +379,7 @@ function carve(r, bank, brake) {
     r.edge = Math.sign(r.board)
   }
   const plough = (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
-  const drag = (1 - 0.31 * r.tuck) * (r.ice ? 0.0032 : r.mode === 'freeride' ? 0.0034 : 0.0043) * r.speed ** 2
+  const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.mode === 'freeride' ? 0.0034 : 0.0043) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   r.speed = clamp(
     r.speed + dt * (along - drag - plough - stop),
@@ -415,9 +437,9 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
     if (jump) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
-      const ramp = park && abs(edge) < 0.58 && kickers.some((s) => s >= r.s && s - r.s < 6)
       const hop = r.vy + 4.93 + 1.65 * preload
-      r.vy = ramp ? clamp(hop, r.speed * 0.21 + preload * 4.1, 9.6) : Math.min(6.4, hop)
+      const launch = clamp(hop, r.speed * 0.21 + preload * 4.1, 9.6)
+      r.vy = mix(Math.min(6.4, hop), launch, park ? lipTiming(r) : 0)
       r.air = dt
     }
   }

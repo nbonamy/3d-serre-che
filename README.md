@@ -23,12 +23,12 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | --------------------- | ------------------------------------------- | ------------------------- |
 | Carve                 | ← → or A D                                  | Drag sideways             |
 | Brake                 | ↓ or S                                      | Pull down                 |
-| Jump                  | Hold Space to tuck, release to pop          | Hold Jump and release     |
+| Jump                  | Tap Space to hop, hold to tuck              | Tap Jump or hold to tuck  |
 | Spin                  | Tap ← or → in the air, or press Space again | Swipe sideways or tap 360 |
 | Frontflip or backflip | Tap ↑ or ↓ in the air                       | Swipe up or down          |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 
-Tucking builds speed and widens your turns. Hold through a crest to stay low and soften the landing, or release just before the lip for extra air. Tap for a short hop.
+Tucking adds a little speed and widens your turns. Hold through a crest to stay low and soften the landing. Release just before the lip for extra air or on approach to clear a low obstacle. On open snow, release a long tuck to stand up and turn more sharply.
 
 Start a trick once the board clears the snow by 50 cm. On touch, look for the Jump button to change to 360. Combine axes for a spinning flip. In Freestyle, tap again in the second half of a rotation to queue another. Finish rotating and release grabs before touchdown.
 

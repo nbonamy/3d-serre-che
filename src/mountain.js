@@ -15,7 +15,7 @@ import {
 
 const { sin, cos, abs } = Math
 const snow = [0.87, 0.87, 0.862, 23],
-  ice = [0.61, 0.91, 1, 24]
+  ice = [0.94, 0.62, 0.64, 24]
 const tint = ([r, g, b, m], v) => [r * v, g * v, b * v, m]
 const step = 20
 
@@ -69,8 +69,9 @@ export function mountain(b, stripIndices, course) {
       const s = base + j * 0.5
       const icy = iceWidth(s) > 0
       const span = Math.max(0.7, iceWidth(s))
-      const left = iceCentre(s) - span,
-        right = iceCentre(s) + span
+      const left = iceCentre(s) - span + 0.092 * sin(1.7 * s) + 0.046 * cos(11 * s),
+        right = iceCentre(s) + span + 0.093 * cos(1.4 * s) + 0.041 * sin(8 * s)
+      const nearby = hazards.filter((h) => abs(s - h.s) < 3)
       for (let k = 0; k < cols.length; k++) {
         let u = cols[k]
         const i = k - 6
@@ -85,21 +86,130 @@ export function mountain(b, stripIndices, course) {
         }
         const x = centre(s) + u
         const shade =
-          0.983 -
+          0.976 -
           0.23 * clamp((abs(u) - 8) / 9) +
-          0.044 * sin(x * 2.7 + s * 1.1) +
-          0.056 * sin(x * 0.78 + s * 0.75) +
-          0.035 * sin(x * 5 + s * 2.7)
+          0.053 * sin(x * 0.92 + s * 0.7) +
+          0.029 * sin(x * 0.2 - s * 3.7 + sin(x + s * 0.6))
+        // Short wind ripples give way to deeper drifts on the shoulders.
+        const margin = abs(u - iceCentre(s)) - iceWidth(s)
+        const wind = 0.63 * x - 3.62 * s + 1.44 * sin(0.64 * s + 0.56 * x)
         const drift =
-          (1 - clamp(iceWidth(s))) * (0.012 * sin(s * 4.4 + x * 6.2) + 0.014 * cos(s * 3.1 - x * 3.8))
+          clamp(margin) *
+          (0.021 * sin(wind) +
+            0.009 * sin(2.6 * wind + x) +
+            clamp((abs(u) - width(s)) / 5) * (0.32 + 0.24 * cos(x * 0.76 + s * 1.14)))
+        let ambient = 1
+        for (const h of nearby) {
+          const d2 = (x - h.x) ** 2 + (s - h.s) ** 2
+          ambient *= 1 - 0.63 * clamp(1 - d2 / 7) ** 2
+        }
         const v = vertex(
           x,
           landscape(x, s, height) + drift,
           -s,
-          tint(icy && i > 24 && i <= 48 ? ice : snow, shade),
+          tint(icy && i > 24 && i <= 48 ? ice : snow, ambient * shade * (1 - 0.16 * clamp(1 - abs(margin)))),
         )
         if (j && k) idx.push(v - cols.length - 1, v - cols.length, v, v - 1, v - cols.length - 1, v)
       }
+    }
+
+    // Wind packs rounded, overhanging pillows on a shelf, with a cooler
+    // undercut where the snow meets stone. Rotate the ripples per ledge.
+    function pillow(x, y, s, w, h, depth, phase) {
+      const sides = 8
+      const rings = [
+        [0.78, -0.6],
+        [1, 0.06],
+        [0.75, 0.72],
+      ]
+      for (const [j, [radius, rise]] of rings.entries()) {
+        for (let k = 0; k < sides; k++) {
+          const a = (k * Math.PI * 2) / sides
+          const lobes = sin(3 * a + phase) + 0.64 * cos(5 * a - phase)
+          const r = radius * (1 + lobes * 0.12)
+          const v = vertex(
+            x + w * cos(a) * r,
+            y + h * (rise + r * (0.25 * sin(a + phase) - 0.19 * lobes)),
+            -s + depth * sin(a) * r,
+            tint(snow, 0.73 + 0.32 * rise),
+          )
+          const prev = k ? v - 1 : v + sides - 1
+          if (j) quad(prev - sides, prev, v - sides, v)
+        }
+      }
+      // Close the underside as the rider can pass below the overhang.
+      const bottom = points.length / 3 - rings.length * sides
+      for (let k = 1; k < sides - 1; k++) idx.push(bottom, bottom + k, bottom + k + 1)
+      const top = vertex(x, y + h, -s, snow)
+      for (let k = 0; k < sides; k++) idx.push(top - sides + k, top, top - sides + ((k + 1) % sides))
+    }
+
+    // Wind-blown snow collects along the margins of the exposed blue ice.
+    // Keep these little patches below the height of the board's nose.
+    if (base >= 540 && base < 680) {
+      for (let i = 0; i < 80; i++) {
+        const s = base + i * 0.25
+        const span = iceWidth(s)
+        if (span < 0.7) continue
+        for (const sign of [-1, 1]) {
+          const phase = sin(5.3 * s + sign) + cos(s * 2.7)
+          if (phase < -0.5) continue
+          const x = centre(s) + iceCentre(s) + sign * (span + 0.13 + 0.13 * sin(s * 8))
+          if (abs(x - centre(s)) > width(s)) continue
+          pillow(x, height(x, s) - 0.054, s, 0.27 + 0.12 * phase, 0.083, 0.21, s)
+        }
+      }
+    }
+
+    // Frozen runoff clings to the east wall in overlapping lobes. Sample
+    // both ends of each chunk at the same stations to keep the sheet sealed.
+    if (base >= 540 && base < 660) {
+      const rows = 40
+      const grid = points.length / 3
+      const columns = step * 8
+      for (let i = 0; i <= columns; i++) {
+        const s = base + i / 8
+        const edge = centre(s) + width(s)
+        const foot = landscape(edge + 2, s, height)
+        const fall = zone(s, 540, 660, 13)
+        const h = fall * (9 + 3.4 * sin(s * 0.27) + 2.8 * cos(s * 0.52) + sin(s * 2.2)) - 1
+        const setback = 3.1 + 1.35 * cos(0.35 * s) + 0.54 * sin(s * 1.07)
+        for (let j = 0; j <= rows; j++) {
+          const t = j / rows
+          const run = s + 0.27 * sin(t * 4 + s * 0.72) + 0.21 * cos(s * 1.9) * t
+          const rib = sin(4.6 * run + sin(1.7 * s)) + 0.46 * cos(12 * run + t) + 0.26 * sin(21 * run)
+          const shelf = sin(13 * t + sin(run * 0.8)) + 0.37 * cos(t * 42 + run)
+          const back = 0.23 * t + 0.32 * t ** 5 + 0.33 * (1 - t) ** 6
+          const x = edge + setback + h * back - 0.21 * rib - 0.4 * shelf
+          const y = foot - 3 + (h + 3) * t
+          const light = 0.79 + 0.15 * rib + 0.18 * shelf + 0.16 * t
+          const m = t > 0.94 ? snow : [0.91, 0.75, 0.69, 27]
+          const v = vertex(x, y, -s, tint(m, light), run / 1.45, y / 10)
+          if (i && j) quad(v - rows - 2, v - rows - 1, v - 1, v)
+        }
+      }
+      // Append smaller geometry after the grid to keep row offsets valid.
+      for (let i = 0; i < columns; i++) {
+        const s = base + i / 8
+        const stream = sin(s * 1.5) + cos(s * 4.12)
+        if (stream < 0 || s < 548 || s > 652) continue
+        const drip = 26 + Math.round(5 * sin(s * 0.88) + 3 * cos(s * 2.7))
+        const p = 3 * (grid + i * (rows + 1) + drip)
+        const length = 0.35 + 0.58 * stream + 0.28 * sin(s * 20)
+        icicle(points[p] - 0.042, points[p + 1], s, 0.1 + 0.03 * sin(s * 10), length)
+      }
+    }
+
+    // Frozen drips hang from the undercuts of the cascade.
+    function icicle(x, y, s, r, length) {
+      const first = points.length / 3
+      for (let k = 0; k < 5; k++) {
+        const a = k * Math.PI * 0.4
+        const u = x + r * cos(a)
+        vertex(u, y, -s + r * sin(a), [0.87, 0.88, 0.97, 27], s + r * sin(a), y / 6)
+      }
+      const tip = vertex(x - 0.08, y - length, -s, [1.32, 1.21, 1.08, 27], s, (y - length) / 6)
+      for (let k = 0; k < 5; k++) idx.push(first + k, first + ((k + 1) % 5), tip)
     }
 
     // Radial boughs droop out from a dark centre. Different pitch and
@@ -109,10 +219,10 @@ export function mountain(b, stripIndices, course) {
         const a = angle + j * 2.4 + 0.22 * random()
         const t = 0.135 + 0.0157 * j + 0.031 * random()
         const reach = h * (0.24 - 0.19 * t) * (0.57 + 0.57 * random()) * scale
-        const rise = (random() - 0.57) * 0.32
+        const rise = (random() - 0.62) * 0.39
         const yaw = cos(a),
           depth = sin(a)
-        const light = 0.63 + 0.42 * t
+        const light = 0.51 + 0.46 * t
         const m = tint([0.87, 0.93, 1, 22], light * (0.67 + random() * 0.32))
         for (let l = 0; l <= 2; l++) {
           const u = l / 2,
@@ -150,7 +260,7 @@ export function mountain(b, stripIndices, course) {
       const fir = type < 3,
         trunk = fir ? type * 512 + 256 : [161, 595, 1058][type - 3]
       const w = (0.87 + 0.34 * random()) * flip * (close ? 0.7 : 1)
-      const m = tint([0.83, 0.92, 1, 22], 0.64 + 0.37 * random())
+      const m = tint([0.83, 0.92, 1, 22], 0.49 + 0.32 * random())
       const sides = 2
       for (let j = 0; j < sides; j++) {
         const yaw = a + (j * Math.PI) / sides
@@ -180,6 +290,11 @@ export function mountain(b, stripIndices, course) {
         }
       }
       if (close) {
+        const foot = y + h * 0.066
+        for (let k = 0; k < 3; k++) {
+          const angle = k * 2.094 + a
+          pillow(x + cos(angle) * 0.36, foot - 0.03, s + sin(angle) * 0.36, 0.56, 0.23, 0.53, angle)
+        }
         boughs(x, y, -s, h, a, 0.81 + 0.32 * random())
         const bark = [0.085, 0.057, 0.042, 7]
         let prev
@@ -199,10 +314,10 @@ export function mountain(b, stripIndices, course) {
       const y = landscape(x, s, height),
         az = random() * 6.28
       const tone = 0.74 + random() * 0.42
-      const rock = frozen ? [0.38, 0.79, 0.96, 24] : [0.86, 0.92, 1, 31]
-      const sides = w > 2 ? 15 : 9
-      const ridges = Array.from({ length: sides }, () => 0.73 + 0.35 * random())
-      const tilt = (random() - 0.5) * 0.49
+      const rock = frozen ? [0.54, 0.63, 0.66, 27] : [0.73, 0.74, 0.74, 31]
+      const sides = w > 2 ? 17 : 12
+      const ridges = Array.from({ length: sides }, () => 0.68 + 0.46 * random())
+      const tilt = (random() - 0.5) * 0.62
       const rings =
         w > 2
           ? [
@@ -238,23 +353,48 @@ export function mountain(b, stripIndices, course) {
         const seam = j === 3 || j === 7
         for (let i = 0; i < sides; i++) {
           const a = az + (6.283 * i) / sides
-          const r = w * radius * ridges[i] * (0.94 + 0.12 * random())
+          const facet = 0.93 + 0.13 * sin(3 * a + 5 * level) + 0.06 * cos(8 * a + j)
+          const r = w * radius * ridges[i] * facet * (0.94 + 0.12 * random())
           const top = level * h + r * (tilt * cos(a) + 0.11 * sin(a * 3 + az) + 0.065 * random())
-          const brightness = cap ? 1.12 : tone * (seam ? 0.49 : 0.72 + 0.42 * random())
+          const brightness = cap ? 0.91 : tone * (seam ? 0.3 : 0.54 + 0.56 * random())
           row.push(
             vertex(
               x + r * cos(a) + w * tilt * level,
               y + top,
               -s + r * sin(a) * 1.25,
               tint(cap ? snow : rock, brightness),
+              (s - r * sin(a) + x + r * cos(a)) / 3.4,
+              (y + top) / 8,
             ),
           )
         }
         if (prev)
           for (let i = 0; i < sides; i++) {
             const k = (i + 1) % sides
-            idx.push(prev[i], row[i], prev[k], prev[k], row[i], row[k])
+            idx.push(prev[k], prev[i], row[i], prev[k], row[i], row[k])
           }
+        // Seat each overhang in the actual fracture instead of scattering
+        // detached caps around the average radius of the rock.
+        if (seam || j === 11) {
+          for (let k = 0; k < sides; k += 3) {
+            const a = az + j + k
+            const f = sin(7 * a + s)
+            if (f < 0.21 || w < 1) continue
+            // Leave the backs of cliffs bare. They face out of the valley.
+            if (cos(az + (6.283 * k) / sides) * Math.sign(x - centre(s)) > 0.18) continue
+            const p = row[k] * 3
+            const size = w * (0.17 + 0.14 * f)
+            pillow(
+              points[p],
+              points[p + 1],
+              -points[p + 2],
+              size,
+              size * (0.25 + 0.09 * cos(a)),
+              size * 1.24,
+              a,
+            )
+          }
+        }
         prev = row
       }
     }
@@ -269,16 +409,31 @@ export function mountain(b, stripIndices, course) {
         if (wall > 0.28 && u < 30) continue
         fir(centre(s) + sign * u, s, 3.8 + random() ** 1.2 * 12, u < width(s) + 3.6)
       }
-      const talus = mid < 125 ? 5 : 3
+      // Broken spurs on the far side of the saddle give the panorama
+      // a moving middle distance as the rider drops over the ridge.
+      if (mid > 80 && mid < 200) {
+        for (let i = 0; i < 6; i++) {
+          const s = base + random() * step
+          const d = 29 + random() * 27
+          const w = 3 + random() * 6
+          crag(centre(s) + d * sign, s, w, w * (0.5 + 1.4 * random()), false)
+        }
+      }
+      const talus = mid < 125 ? 8 : 3
       for (let i = 0; i < talus + wall * 18; i++) {
         const s = base + random() * step
         const w = i < talus ? 0.48 + random() * 2.2 : 2.4 + random() * 5.6
-        const d = width(s) + w * 1.18 + 1.25 + random() ** 1.8 * (i < talus ? 5 : 12)
+        const d =
+          width(s) +
+          w * 1.18 +
+          (sign > 0 ? 2 * glacier(s) : 0) +
+          1.25 +
+          random() ** 1.8 * (i < talus ? 5 : 12)
         const h = w * (0.46 + random() * 0.75 + wall * (0.73 + random() * 1.55))
         const x = centre(s) + sign * d
-        const frozen = s > 536 && s < 658 && sign > 0 && random() < 0.74
+        const frozen = s > 536 && s < 658 && sign > 0 && w < 2
         crag(x, s, w, h, frozen)
-        if (w > 3) {
+        if (w > 3 && !glacier(s)) {
           for (let k = 0; k < 3; k++) {
             const size = w * (0.22 + 0.24 * random())
             crag(

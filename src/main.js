@@ -9,6 +9,7 @@ import {
   clamp,
   finish,
   gates,
+  canPop,
   canTrick,
   trickName,
   trickScore,
@@ -93,7 +94,8 @@ function updateStats() {
   const clear = canTrick(r)
   jumpButton.disabled = !preload && !!r.air && !clear
   $('#grab').disabled = !clear && !r.grabbing
-  jumpButton.textContent = preload ? (r.time < preload.readyAt ? 'Tuck' : 'Release') : clear ? '360' : 'Jump'
+  const ready = preload && r.time >= preload.readyAt && canPop(r)
+  jumpButton.textContent = preload ? (ready ? 'Release' : 'Tuck') : clear ? '360' : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
@@ -140,11 +142,13 @@ $('#audio').onclick = mute
 function pressJump(id) {
   if (!active() || preload != null) return
   if (canTrick(r)) jump = true
-  else if (!r.air) preload = { id, readyAt: r.time }
+  else if (!r.air) preload = { id, startedAt: r.time, readyAt: r.time }
 }
 function releaseJump(id) {
   if (preload?.id !== id) return
-  if (active() && !r.air && r.time >= preload.readyAt) jump = true
+  if (active() && !r.air && r.time >= preload.readyAt) {
+    jump = r.time - preload.startedAt <= 0.22 || canPop(r)
+  }
   preload = null
 }
 const jumpButton = $('#jump')

@@ -4,8 +4,8 @@ import { clamp } from './run.js'
 const { sin, cos, abs } = Math
 const black = [0.009, 0.014, 0.026, 8],
   rubber = [0.025, 0.032, 0.047, 8],
-  pants = [0.06, 0.102, 0.15, 26]
-const shell = [2.3, 0.145, 0.021, 26],
+  pants = [0.076, 0.134, 0.178, 26]
+const shell = [2.58, 0.16, 0.022, 26],
   dark = [0.85, 0.029, 0.006, 8],
   gold = [1.45, 0.49, 0.032, 8]
 const pack = [0.038, 0.064, 0.084, 26],
@@ -473,7 +473,7 @@ export function rider(b) {
     scene.uniforms.groundTransform.value.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
     const flex =
       0.06 * r.stumble +
-      0.061 * abs(lean) +
+      0.046 * abs(lean) +
       0.056 * r.pressure +
       0.162 * fly +
       0.177 * r.tuck * (1 - fly) +
@@ -483,12 +483,15 @@ export function rider(b) {
       0.015 * sin(s * 0.82)
     const root = pose(v(x, y, -s), 0, yaw)
     const local = (x, y, z) => v(x, y, z).applyMatrix4(root)
-    const hip = local(-0.134 + lean * 0.303, 0.81 - flex, 0.04 + fly * 0.08 - 0.04 * r.pressure)
+    // Set the hips over the active edge. The lead knee drives into the
+    // turn while the upper body keeps facing the line through the exit.
+    const heel = Math.max(0, -lean)
+    const hip = local(-0.104 + lean * 0.28, 0.816 - flex, 0.043 + fly * 0.08 - 0.105 * r.pressure)
     const torso = pose(
       hip,
-      -0.37 - flex * 0.63 - r.tuck * 0.33,
-      yaw - 0.65 + lean * 0.22 + (r.board - heading) * 0.36 + 0.076 * sin(t * 2.7),
-      -0.2 - lean * 0.53 - 0.64 * r.grab,
+      -0.35 - flex * 0.69 - r.tuck * 0.33 - heel * 0.14,
+      yaw - 0.67 + lean * 0.14 + (r.board - heading) * 0.56 + 0.076 * sin(t * 2.7),
+      -0.19 - lean * 0.48 - 0.64 * r.grab,
     )
     put(jacket, torso)
     put(
@@ -496,7 +499,7 @@ export function rider(b) {
       pose(
         v(0, 0.601, -0.055).applyMatrix4(torso),
         -0.092,
-        rotation + (yaw - rotation) * 0.55 - 0.145,
+        rotation + (yaw - rotation) * 0.37 - 0.16 - 0.15 * turn,
         -lean * 0.19,
       ),
     )
@@ -511,7 +514,7 @@ export function rider(b) {
       const axis = ankle.clone().sub(socket)
       // Equal thigh and shin lengths put the knee on the perpendicular
       // bisector. Project the toe direction onto it to choose the bend.
-      const knee = local(1, 0, k * 0.46)
+      const knee = local(1, 0, k * 0.47 - 0.21 * r.pressure)
         .sub(local(0, 0, 0))
         .projectOnPlane(axis.clone().normalize())
         .normalize()
@@ -527,19 +530,19 @@ export function rider(b) {
             .sub(local(0, 0, 0))
             .setLength(len),
         )
-      const reach = 0.85 - r.tuck * 0.51 + fly * (r.direction || r.flipDir ? -0.42 : 0.8) + 0.28 * abs(lean)
+      const reach = 0.73 - r.tuck * 0.46 + fly * (r.direction || r.flipDir ? -0.42 : 0.8) + 0.28 * abs(lean)
       const elbow = arm(
         shoulder,
-        k * reach - 0.06,
-        -0.76 - k * lean * 0.48 + 0.11 * sin(t * 3),
-        k * 0.37 + r.tuck * 0.62 + 0.22 * sin(t * 2.4 + k) + r.yawRate * 0.04,
+        k * reach - 0.12 + 0.15 * lean,
+        -0.76 - k * lean * 0.35 + 0.11 * sin(t * 3),
+        k * 0.54 + r.tuck * 0.62 + 0.22 * sin(t * 2.4 + k) + r.yawRate * 0.04,
         upperArm,
       )
       const hand = arm(
         elbow,
-        k * reach + 0.24,
-        -0.69 - k * lean * 0.51 + 0.65 * fly,
-        k * 0.28 - 0.68 + r.tuck * 1.12 - 0.068 * r.yawRate,
+        k * reach * 0.52 + 0.18,
+        -0.84 - k * lean * 0.36 + 0.78 * fly,
+        k * 0.32 - 0.73 + r.tuck * 1.12 - 0.068 * r.yawRate,
         forearm,
       )
       if (k === 1 && r.grab > 0) {

@@ -12,6 +12,7 @@ import {
   height,
   gates,
   icy,
+  canPop,
   canTrick,
 } from '../src/run.js'
 
@@ -132,7 +133,7 @@ test('linking two clean carves gives a burst of speed, holding an edge does not'
 
 test('jumping a boulder earns speed instead of a collision', () => {
   const direct = ride(() => ({}), 2.7).r
-  const clear = ride((r) => ({ tuck: r.s > 12 && r.s < 25, jump: r.s > 25 && !r.air && r.s < 27 }), 2.7).r
+  const clear = ride((r) => ({ tuck: r.s > 12 && r.s < 25, jump: r.s > 25 && canPop(r) }), 2.7).r
   assert.equal(direct.collisions, 1)
   assert.equal(clear.collisions, 0)
   assert.equal(clear.hazard, 1)
@@ -287,7 +288,7 @@ test('release glides out of the carve, countersteering still changes edge quickl
   assert.ok(Math.abs(r.board) < 0.12)
 })
 
-test('tucking compresses the rider without jumping, a release pops higher than a tap', () => {
+test('a loaded ollie clears more snow than a tap', () => {
   const r = start('freeride')
   for (let i = 0; i < 65; i++) advance(r, { tuck: true })
   assert.ok(!r.air && r.tuck > 0.9)
@@ -431,6 +432,52 @@ test('tricks require half a metre of clearance on both takeoff and approach', ()
   while (r.air) advance(r, tricks)
   assert.equal(r.move, '')
   assert.equal(r.points, 0)
+})
+
+test('a sustained tuck adds a small speed advantage on the opening straight', () => {
+  const upright = start('freeride')
+  const tucked = start('freeride')
+  for (let i = 0; i < 3 / dt; i++) {
+    advance(upright, {})
+    advance(tucked, { tuck: true })
+  }
+  const gain = tucked.speed / upright.speed - 1
+  assert.ok(gain > 0.01 && gain < 0.035, String(gain))
+})
+
+test('a long tuck releases on the approach to a lip, away from it the board stays down', () => {
+  for (const mode of ['freestyle', 'freeride', 'race']) {
+    const r = start(mode)
+    const lip = mode === 'freestyle' ? 55 : 108
+    r.s = lip - 2
+    r.x = centre(lip)
+    assert.ok(canPop(r))
+    assert.ok(!canPop({ ...r, air: dt }))
+    assert.ok(!canPop({ ...r, s: lip - 15 }))
+    assert.ok(!canPop({ ...r, x: r.x + 14 }))
+  }
+})
+
+test('the first park lip rewards timing without a sudden jump in launch height', () => {
+  const approach = start('freestyle')
+  while (approach.s < 44) advance(approach, { tuck: approach.s > 30 })
+  function peakAt(distance) {
+    const r = { ...approach }
+    while (r.s < 55 - distance) advance(r, { tuck: true })
+    advance(r, { jump: true })
+    let peak = 0
+    while (r.air) {
+      peak = Math.max(peak, r.y - r.course.height(r.x, r.s))
+      advance(r, {})
+    }
+    return peak
+  }
+  const peaks = [6, 5, 4, 3, 2].map(peakAt)
+  assert.ok(peaks.at(-1) > peaks[0] + 2, JSON.stringify(peaks))
+  for (let i = 1; i < peaks.length; i++) {
+    const gain = peaks[i] - peaks[i - 1]
+    assert.ok(gain > 0 && gain < 2, JSON.stringify(peaks))
+  }
 })
 
 test('tucking gains speed but limits how far the rider can lean and carve', () => {

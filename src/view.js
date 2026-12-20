@@ -11,11 +11,16 @@ vec3 atmosphere(vec3 d){
   // Ease into the edges on ultrawide displays and during deep turns.
   float longitude=.72+.298*(1.-exp(-max(0.,abs(az)-.72)/.298));
   vec2 uv=vec2(.5+sign(az)*min(abs(az),longitude)/2.04,.64+el/0.735);
+  if(uv.y>.9)uv.y=.9+.099*(1.-exp(-10.*(uv.y-.9)));
   vec3 c=texture(panorama,uv).rgb;
   float glow=length(vec2(az+.64,el-.115));
-  c=c*(.74+.75*c)+vec3(1.,.72,.44)*(.43*exp(-glow*5.)+2.6*exp(-glow*36.));
+  // Cold valley air between mountain ranges and warmer scattering around the sun.
+  float valley=1.-smoothstep(-.36,.1,el+.07*noise(d.xz*12.));
+  c=mix(c,vec3(dot(c,vec3(.24,.68,.08))),.22);
+  c=mix(c*(.69+.66*c),vec3(.23,.315,.46),.12+.42*valley);
+  c+=vec3(1.,.78,.53)*(.84*exp(-glow*4.3)+2.4*exp(-glow*30.));
   c=mix(vec3(.38,.48,.65),c,smoothstep(.06,.55,uv.y));
-  return mix(c,vec3(.18,.32,.56),smoothstep(.94,1.12,uv.y));
+  return mix(c,vec3(.18,.32,.56),smoothstep(.22,.39,el));
 }`
 
 export function createView(canvas) {
@@ -50,9 +55,9 @@ async function loadCourse(engine, course, onProgress) {
     environment: { center: [0, 2, 0], resolution: 64 },
     lighting: {
       sun: [-0.59, 0.282, -0.76],
-      sunlight: [2.62, 1.94, 1.4],
-      skyTint: [0.46, 0.655, 1.03],
-      ambient: 0.565,
+      sunlight: [2.97, 2.26, 1.62],
+      skyTint: [0.44, 0.68, 1.03],
+      ambient: 0.46,
       shadowRadius: 39,
       exposure: 1.04,
     },
@@ -72,22 +77,23 @@ async function loadCourse(engine, course, onProgress) {
       materials: {
         types: { cutout: 22, snow: 23, ice: 24, cliff: 31 },
         surfaces: [
+          { id: 27, texture: 'ice', roughness: 0.48, relief: 0.022 },
           { id: 26, texture: 'nylon', roughness: 0.72, relief: 0.0035 },
           { id: 25, texture: 'snow', projection: 'xz', tileSize: 1.55, roughness: 0.79, relief: 0.019 },
         ],
       },
-      snow: { tileSize: 5.2, relief: 3.45 },
-      cliff: { tileSize: 8.5, relief: 1.4 },
-      ice: { tileSize: 7, relief: 1.6 },
+      snow: { tileSize: 6.8, relief: 2.65 },
+      cliff: { tileSize: 6.1, relief: 1.85 },
+      ice: { tileSize: 9, relief: 2.1 },
       groundShadow: { size: [0.57, 1.95], opacity: 0.78 },
       sprites: { sharp: true, capacity: 1800, color: [1.28, 1.44, 1.65] },
-      haze: { color: [0.415, 0.516, 0.712], density: 0.00385, sunGlow: 1.15 },
-      hemisphere: 0.57,
+      haze: { color: [0.302, 0.4, 0.566], density: 0.00355, sunGlow: 0.82 },
+      hemisphere: 0.71,
       shadow: { size: 2048, distance: 76, near: 0.1, far: 155 },
-      motionBlur: 0.13,
+      motionBlur: 0.18,
       temporal: false,
       volumetrics: false,
-      occlusion: { strength: 0.62 },
+      occlusion: { strength: 0.91 },
     },
   }
   const scene = await engine.load(world, { onProgress })
