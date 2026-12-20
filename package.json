@@ -1,0 +1,21 @@
+{
+  "name": "3d-snow",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5193",
+    "build": "vite build",
+    "test": "node --test tests/*.test.js",
+    "smoke": "node tests/ride.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@nbonamy/3d": "file:../3d",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "vite": "^8.4.2"
+  }
+}

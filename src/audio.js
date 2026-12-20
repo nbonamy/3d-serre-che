@@ -1,0 +1,131 @@
+// Filtered noise for air, edges and the low thump of a landing.
+export function sound() {
+  let lastMove = -1,
+    ctx,
+    master,
+    wind,
+    edge,
+    low,
+    crust,
+    rumble,
+    sweep,
+    hiss,
+    pan,
+    muted = false
+  function wake() {
+    if (ctx) {
+      ctx.resume()
+      return
+    }
+    ctx = new AudioContext()
+    master = ctx.createGain()
+    master.gain.value = muted ? 0 : 0.74
+    master.connect(ctx.destination)
+    const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    function band(type, hz, output = master) {
+      const src = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      src.buffer = noise
+      src.loop = true
+      filter.type = type
+      filter.frequency.value = hz
+      gain.gain.value = 0
+      src.connect(filter).connect(gain).connect(output)
+      src.start(0, Math.random() * 2)
+      return (level, hz) => {
+        gain.gain.setTargetAtTime(level, ctx.currentTime, 0.046)
+        filter.frequency.setTargetAtTime(hz, ctx.currentTime, 0.08)
+      }
+    }
+    pan = ctx.createStereoPanner()
+    pan.connect(master)
+    sweep = band('bandpass', 400, pan)
+    hiss = band('highpass', 2200, pan)
+    wind = band('lowpass', 300)
+    edge = band('bandpass', 980)
+    low = band('lowpass', 125)
+    crust = band('bandpass', 2200, pan)
+    rumble = band('lowpass', 110, pan)
+  }
+  function tone(freq, delay) {
+    const src = ctx.createOscillator(),
+      gain = ctx.createGain(),
+      t = ctx.currentTime + delay
+    src.frequency.value = freq
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.09, t + 0.009)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
+    src.connect(gain).connect(master)
+    src.start(t)
+    src.stop(t + 0.6)
+  }
+  function update(r, brake, gate) {
+    if (!ctx) return
+    const speed = r.speed / 24,
+      pressure = r.pressure + (brake ? 0.8 : 0) + r.impact
+    // Slip peaks just as the tail breaks loose. Sweep down to a soft
+    // low-frequency rush as the edge catches and the plume settles.
+    const skid = Math.min(1, Math.abs(r.slip) / 7)
+    const throwSnow = r.air ? 0 : Math.min(1, pressure * 0.55 + skid * 0.63 + Math.abs(r.lean) * 0.38)
+    const panTo = -Math.tanh(r.slip * 0.21 + r.lean)
+    pan.pan.setTargetAtTime(0.68 * panTo, ctx.currentTime, 0.087)
+    // Fine chatter over compressed patches breaks up the steady hiss.
+    const texture = 0.76 + 0.13 * Math.sin(r.s * 1.22) + 0.12 * Math.sin(r.s * 2.83) + 0.19 * Math.random()
+    crust(
+      r.air ? 0 : (r.ice ? 0.4 : 0.105 + 0.27 * throwSnow) * texture * speed,
+      r.ice ? 4300 : 2450 + texture * 720,
+    )
+    rumble(r.air ? 0 : (0.41 + throwSnow * 0.76) * speed * texture, 115 + skid * 93)
+
+    sweep(throwSnow * (r.ice ? 0.26 : 1.03) * Math.sqrt(speed), 270 + skid * 590 + speed * 130)
+    hiss(throwSnow * (r.ice ? 0.075 : 0.034), 3600 - skid * 2000)
+
+    wind(
+      speed * (0.66 - r.tuck * 0.18) + r.boost * 0.24,
+      210 + r.boost * 580 + speed * 235 + Math.sin(r.time * 5) * 45,
+    )
+    edge(
+      r.air ? 0 : (0.22 + 0.19 * pressure) * speed,
+      r.ice ? 3400 : 750 + pressure * 517 + Math.random() * 270,
+    )
+    low(r.air ? 0 : r.impact * 2.7 + 0.3 * speed, 135 + r.impact * 80)
+    if (gate) {
+      tone(880, 0)
+      tone(1320, 0.075)
+    }
+    if (
+      r.mode === 'freestyle' &&
+      !gate &&
+      r.time - r.eventTime < 0.04 &&
+      r.eventTime !== lastMove &&
+      r.chain > 0
+    ) {
+      lastMove = r.eventTime
+      tone(440 * 2 ** (Math.min(8, r.chain) / 8), 0)
+    }
+    if (r.finished) [440, 659, 880, 1320].forEach((n, i) => tone(n, i * 0.13))
+  }
+  return {
+    wake,
+    update,
+    silence() {
+      if (ctx) {
+        sweep(0, 300)
+        hiss(0, 2400)
+        wind(0, 240)
+        edge(0, 980)
+        low(0, 125)
+        crust(0, 2200)
+        rumble(0, 110)
+      }
+    },
+    mute() {
+      muted = !muted
+      if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.74, ctx.currentTime, 0.02)
+      return muted
+    },
+  }
+}

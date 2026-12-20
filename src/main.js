@@ -1,0 +1,328 @@
+import './style.css'
+import { createView } from './view.js'
+import {
+  start,
+  advance,
+  score,
+  coast,
+  dt,
+  clamp,
+  finish,
+  gates,
+  canTrick,
+  trickName,
+  trickScore,
+  multiplier,
+} from './run.js'
+import { sound } from './audio.js'
+
+const $ = (selector) => document.querySelector(selector)
+const body = document.body,
+  audio = sound(),
+  keys = new Set()
+let r = start('freeride'),
+  draw,
+  grab = false,
+  state = 'loading',
+  pointer,
+  preload,
+  spin = 0,
+  flip = 0,
+  jump = false,
+  accumulator = 0,
+  elapsed = 0,
+  last = 0
+const pad = (n) => String(n).padStart(2, '0')
+const clock = (t) => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + pad(Math.floor(t * 100) % 100)
+const points = (n) => n.toLocaleString('en-US') + ' pts'
+const active = () => state === 'riding'
+
+function change(next) {
+  state = body.dataset.state = next
+  keys.clear()
+  pointer = null
+  preload = null
+  spin = flip = 0
+  jump = false
+  grab = false
+  if (active()) {
+    audio.wake()
+    last = performance.now()
+    updateStats()
+    return
+  }
+  audio.silence()
+  if (state === 'finished') {
+    const park = r.mode === 'freestyle'
+    const format = park ? points : clock
+    const key = 'ambre-best-' + r.mode
+    let best = score(r)
+    try {
+      const previous = Number(localStorage.getItem(key))
+      if (previous > 0) best = park ? Math.max(best, previous) : Math.min(best, previous)
+      localStorage.setItem(key, best)
+    } catch {
+      /* Storage can be disabled. */
+    }
+    const result = {
+      race: r.hits + '/' + gates.length + ' gates · +' + (r.next - r.hits) * 2 + 's',
+      freeride: Math.round(r.peak * 3.6) + ' km/h · ×' + r.bestChain + ' chain',
+      freestyle: r.landings + ' landed · Best chain ' + r.bestChain,
+    }
+    $('#result').textContent = result[r.mode] + ' · Best ' + format(best)
+    if (r.bestTrick)
+      $('#result').textContent += '\nTop trick · ' + r.bestTrick.name + ' · ' + points(r.bestTrick.points)
+    $('h1').textContent = format(score(r))
+  } else $('h1').textContent = state === 'paused' ? 'Paused' : 'Alpenglow'
+  $('#go span').textContent = state === 'finished' ? 'Ride again' : state === 'paused' ? 'Resume' : 'Drop in'
+}
+function ride(reset = false) {
+  if (state === 'loading') return
+  if (reset || state !== 'paused') {
+    r = start(r.mode)
+    accumulator = 0
+  }
+  change('riding')
+}
+function mute() {
+  const muted = audio.mute()
+  $('#audio').classList.toggle('muted', muted)
+  $('#audio').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
+}
+function updateStats() {
+  const clear = canTrick(r)
+  jumpButton.disabled = !!r.air && !clear
+  $('#grab').disabled = !clear && !r.grabbing
+  jumpButton.textContent = clear ? '360' : preload != null ? 'Release' : 'Jump'
+  if (r.air) preload = null
+  const callout = $('#callout')
+  const move = $('#move')
+  const park = r.mode === 'freestyle'
+  const age = r.time - r.eventTime
+  const airtime = r.air > 0.12 && ((park && clear) || r.spins || r.flips || r.grabTime)
+  move.textContent = airtime
+    ? (trickName(r) || 'Air') + ' · ' + r.air.toFixed(1) + 's'
+    : r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
+  const pending = park && airtime ? trickScore(r) : null
+  let value = ''
+  if (pending) {
+    value =
+      pending.base.toLocaleString('en-US') +
+      ' ×' +
+      pending.multiplier +
+      (pending.multiplier < 1 ? ' · Repeat' : '')
+  } else if (park && !airtime) {
+    if (r.award) value = '+' + points(r.award.points) + (r.award.multiplier < 1 ? ' · Repeat' : '')
+    else if (r.move === 'Rough landing') value = '0 pts · Chain lost'
+  }
+  $('#award').textContent = value
+  callout.classList.toggle('banked', !!r.award && !airtime)
+  callout.style.opacity = airtime ? 1 : clamp(((park ? 1.67 : 1.05) - age) * 4)
+  callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
+  $('strong').textContent = Math.round(r.speed * 3.6)
+  $('time').textContent = park ? points(r.points) : clock(score(r))
+  const status = $('#gates')
+  status.style.color = ''
+  if (r.mode === 'race') {
+    const split = r.time - r.split < 0.8
+    status.textContent = split && !r.passed ? '+2s' : r.hits + ' / ' + gates.length + ' gates'
+    if (split) status.style.color = r.passed ? '#aaffcb' : '#ffb18e'
+  } else if (park) {
+    status.textContent = r.chain ? 'Chain ' + r.chain + ' · ×' + multiplier(r) : 'Run score'
+  } else status.textContent = r.chain > 1 ? 'Chain ×' + r.chain : r.mode
+  $('#progress').style.transform = 'scaleX(' + r.s / finish + ')'
+}
+$('#go').onclick = () => ride()
+$('#pause').onclick = () => change('paused')
+$('#restart').onclick = () => ride(true)
+$('#audio').onclick = mute
+// Track the originating key or finger. A button already held across a
+// natural takeoff must never turn its release into an accidental spin.
+function pressJump(id) {
+  if (!active() || preload != null) return
+  if (canTrick(r)) jump = true
+  else if (!r.air) preload = id
+}
+function releaseJump(id) {
+  if (preload !== id) return
+  preload = null
+  if (active() && !r.air) jump = true
+}
+const jumpButton = $('#jump')
+jumpButton.onpointerdown = (e) => {
+  jumpButton.setPointerCapture(e.pointerId)
+  pressJump(e.pointerId)
+}
+jumpButton.onpointerup = (e) => releaseJump(e.pointerId)
+jumpButton.onlostpointercapture = (e) => {
+  if (preload === e.pointerId) preload = null
+}
+$('#grab').onpointerdown = (e) => {
+  grab = true
+  e.currentTarget.setPointerCapture(e.pointerId)
+}
+$('#grab').onlostpointercapture = () => {
+  grab = false
+}
+const held = (...codes) => codes.some((c) => keys.has(c))
+addEventListener('keydown', (e) => {
+  if (state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  const c = e.code
+  if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
+  if (e.repeat) return
+  if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
+  if (c === 'KeyM') return mute()
+  if (c === 'KeyH') return body.classList.toggle('cinematic')
+  if (c === 'KeyR') return ride(true)
+  if (c === 'Escape' || c === 'KeyP') {
+    if (active()) change('paused')
+    else if (state === 'paused') ride()
+    return
+  }
+  if (['KeyG', 'ShiftLeft', 'ShiftRight'].includes(c) && !canTrick(r)) return
+  if (active() && canTrick(r)) {
+    if (['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(c)) {
+      spin = c === 'KeyA' || c === 'ArrowLeft' ? -1 : 1
+      return
+    }
+    if (['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'].includes(c)) {
+      flip = c === 'KeyW' || c === 'ArrowUp' ? 1 : -1
+      return
+    }
+  }
+  if (
+    !active() &&
+    ['Enter', 'Space', 'ArrowUp', 'KeyW', 'ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(c)
+  ) {
+    ride()
+  } else if (active() && (c === 'Space' || c === 'ArrowUp' || c === 'KeyW')) pressJump(c)
+  keys.add(c)
+})
+addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  releaseJump(e.code)
+})
+addEventListener('blur', () => {
+  if (active()) change('paused')
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && active()) change('paused')
+})
+const canvas = $('canvas')
+canvas.onpointerdown = (e) => {
+  if (state === 'loading' || pointer) return
+  if (!active()) ride()
+  canvas.setPointerCapture(e.pointerId)
+  pointer = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    airX: e.clientX,
+    airY: e.clientY,
+    turn: 0,
+    brake: false,
+  }
+}
+canvas.onpointermove = (e) => {
+  if (pointer?.id !== e.pointerId) return
+  if (canTrick(r)) {
+    const dx = e.clientX - pointer.airX,
+      dy = e.clientY - pointer.airY
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 38) {
+      if (Math.abs(dx) > 28) spin = Math.sign(dx)
+      if (Math.abs(dy) > 28) flip = -Math.sign(dy)
+      pointer.airX = e.clientX
+      pointer.airY = e.clientY
+    }
+    return
+  }
+  pointer.airX = e.clientX
+  pointer.airY = e.clientY
+  pointer.turn = clamp((e.clientX - pointer.x) / Math.min(96, innerWidth * 0.19), -1, 1)
+  pointer.brake = e.clientY > pointer.y + 55
+}
+canvas.onlostpointercapture = (e) => {
+  if (pointer?.id === e.pointerId) pointer = null
+}
+
+const load = createView(canvas)
+const loading = $('#load-progress')
+const modes = document.querySelectorAll('#modes button')
+async function choose(mode) {
+  if (draw && (state === 'loading' || mode === r.mode)) return
+  change('loading')
+  loading.value = 0
+  const next = start(mode)
+  try {
+    draw = await load(next.course, ({ completed, total }) => {
+      // Reserve two steps for course geometry and the first frame.
+      loading.max = total + 2
+      loading.value = completed
+    })
+    loading.value = loading.max - 1
+    await new Promise(requestAnimationFrame)
+    const renderer = draw(next, elapsed, 0, false)
+    loading.value = loading.max
+    await new Promise(requestAnimationFrame)
+    r = next
+    body.dataset.mode = renderer
+    body.dataset.run = mode
+    for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.run === mode))
+    $('#objective').textContent = {
+      freeride: 'Link carves and close calls for speed.',
+      freestyle: matchMedia('(pointer:coarse)').matches
+        ? 'Swipe sideways to spin or vertically to flip.'
+        : 'In air, ← → spin, ↑ ↓ flip. Mix tricks to score more.',
+      race: 'Miss a gate and add two seconds.',
+    }[mode]
+    change('ready')
+  } catch (error) {
+    console.error(error)
+    $('#loading').hidden = true
+    $('#error').hidden = false
+  }
+}
+for (const button of modes) button.onclick = () => choose(button.dataset.run)
+function run() {
+  function frame(now) {
+    if (state === 'loading') return requestAnimationFrame(frame)
+    const delta = clamp((now - last) / 1000, 0, 0.1)
+    last = now
+    const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
+    if (active()) {
+      const turn = pointer?.turn ?? Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
+      const before = r.hits
+      accumulator += delta
+      while (accumulator >= dt) {
+        advance(r, {
+          turn,
+          brake,
+          jump,
+          spin,
+          flip,
+          tuck: preload != null,
+          grab: grab || held('KeyG', 'ShiftLeft', 'ShiftRight'),
+        })
+        spin = flip = 0
+        jump = false
+        accumulator -= dt
+      }
+      audio.update(r, brake, before !== r.hits)
+      updateStats()
+      if (r.finished) change('finished')
+    } else if (state === 'finished') {
+      accumulator += delta
+      while (accumulator >= dt) {
+        coast(r)
+        accumulator -= dt
+      }
+    }
+    if (state !== 'paused') elapsed += delta
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake)
+    if (body.dataset.mode !== mode) body.dataset.mode = mode
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}
+
+choose(r.mode).then(run)

@@ -1,0 +1,450 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  start,
+  advance,
+  coast,
+  score,
+  dt,
+  finish,
+  centre,
+  width,
+  height,
+  gates,
+  icy,
+  canTrick,
+} from '../src/run.js'
+
+function ride(input, time = 100) {
+  const r = start()
+  let flight = 0,
+    peak = 0
+  while (!r.finished && r.time < time) {
+    advance(r, input(r))
+    assert.ok(Math.abs(r.x - centre(r.s)) <= width(r.s) + 0.01)
+    assert.ok(r.y >= height(r.x, r.s) - 1e-6)
+    if (r.air) flight += dt
+    peak = Math.max(peak, r.y - height(r.x, r.s))
+  }
+  return { r, flight, peak }
+}
+
+test('gravity carries the rider through the finish, including natural air off lips', () => {
+  const { r, flight, peak } = ride(() => ({}))
+  assert.equal(r.s, finish)
+  assert.ok(r.time > 35 && r.time < 65, r.time)
+  assert.ok(flight > 1 && peak > 0.6 && peak < 6, String([flight, peak]))
+  const result = { ...r }
+  advance(r, { turn: 1 })
+  assert.deepEqual(r, result)
+  assert.equal(start().time, 0)
+})
+test('carving moves across the fall line, edge braking sheds speed', () => {
+  const free = ride(() => ({}), 1.65).r
+  for (const turn of [-1, 1]) {
+    const { r } = ride(() => ({ turn }), 1.65)
+    assert.ok((r.x - free.x) * turn > 4)
+    assert.ok(r.speed < free.speed)
+    assert.equal(ride(() => ({ turn }), 300).r.s, finish)
+  }
+  assert.ok(ride(() => ({ brake: true }), 1.65).r.speed < free.speed * 0.6)
+})
+test('one jump per grounded press, land and settle', () => {
+  const { r, flight, peak } = ride((r) => ({ jump: r.time > 0.6 && r.time < 0.9 }), 2.5)
+  assert.ok(peak > 0.6 && peak < 2)
+  assert.ok(flight > 0.6 && flight < 1.3, flight)
+  assert.ok(!r.air)
+})
+test('a rider following the markers can clear each pair', () => {
+  const { r } = ride((r) => {
+    const gate = gates[r.next]
+    return { turn: gate ? Math.max(-1, Math.min(1, (gate.x - r.x - r.heading * 9) * 0.18)) : 0 }
+  })
+  assert.equal(r.hits, gates.length)
+  assert.ok(icy(centre(600), 600))
+})
+
+test('coasts and settles past the finish even after a late jump, keeping the score', () => {
+  const { r } = ride((r) => ({ jump: r.s > 1016 }))
+  const result = r.time
+  assert.ok(r.air)
+  for (let i = 0; i < 4 / dt; i++) coast(r)
+  assert.equal(r.time, result)
+  assert.equal(r.air, 0)
+  assert.equal(r.speed, 0)
+  assert.ok(r.s > finish + 5 && r.s < finish + 65)
+  assert.equal(r.y, height(r.x, r.s))
+})
+
+test('crossing the edge of a gate only counts once, misses cost two seconds', () => {
+  for (const [offset, hits] of [
+    [3, 1],
+    [4, 0],
+  ]) {
+    const r = start()
+    r.x = gates[0].x + offset
+    r.s = gates[0].s - 0.01
+    r.y = height(r.x, r.s)
+    for (let i = 0; i < 20; i++) advance(r, {})
+    assert.equal(r.next, 1)
+    assert.equal(r.hits, hits)
+    assert.equal(score(r), r.time + 2 * (1 - hits))
+  }
+})
+
+test('the glacier gives a slower edge response than powder', () => {
+  function steerAt(s) {
+    const x = centre(s)
+    const y = height(x, s)
+    const speed = 16
+    const vy = (height(x, s + dt * speed) - y) / dt
+    const r = { ...start(), x, y, s, speed, vy }
+    for (let i = 0; i < 30; i++) advance(r, { turn: 1 })
+    assert.equal(r.air, 0)
+    return r
+  }
+  const ice = steerAt(600)
+  const powder = steerAt(300)
+  assert.ok(ice.ice && !powder.ice)
+  assert.ok(ice.heading < powder.heading * 0.75)
+})
+
+test('a second jump input in midair adds no impulse', () => {
+  const r = start()
+  advance(r, { jump: true })
+  const free = { ...r }
+  for (let i = 0; i < 40; i++) {
+    advance(r, { jump: true })
+    advance(free, {})
+  }
+  assert.ok(r.air)
+  assert.equal(r.vy, free.vy)
+  assert.equal(r.y, free.y)
+})
+
+test('linking two clean carves gives a burst of speed, holding an edge does not', () => {
+  const change = ride((r) => ({ turn: r.time < 0.52 ? 1 : -1 }), 0.97).r
+  const held = ride(() => ({ turn: 1 }), 0.97).r
+  assert.ok(change.speed > held.speed + 1.5)
+  assert.ok(change.boost > 0)
+  assert.equal(held.boost, 0)
+})
+
+test('jumping a boulder earns speed instead of a collision', () => {
+  const direct = ride(() => ({}), 2.7).r
+  const clear = ride((r) => ({ tuck: r.s > 12 && r.s < 25, jump: r.s > 25 && !r.air && r.s < 27 }), 2.7).r
+  assert.equal(direct.collisions, 1)
+  assert.equal(clear.collisions, 0)
+  assert.equal(clear.hazard, 1)
+  assert.ok(clear.speed > direct.speed + 3)
+})
+
+test('commit to a spin early enough to land it', () => {
+  function trick(delay) {
+    return ride(
+      (r) => ({
+        tuck: r.time < 0.5,
+        jump: Math.abs(r.time - 0.5) < dt / 2 || Math.abs(r.time - delay - 0.5) < dt / 2,
+      }),
+      1.55,
+    ).r
+  }
+  const clean = trick(0.1),
+    late = trick(0.43)
+  assert.equal(clean.air, 0)
+  assert.equal(clean.move, '360')
+  assert.equal(clean.chain, 1)
+  assert.equal(late.chain, 0)
+  assert.ok(late.speed < clean.speed - 3)
+  assert.equal(late.move, 'Rough landing')
+})
+
+test('freeride has no missed gates or penalties, and flows faster than the race', () => {
+  const free = start('freeride'),
+    race = start('race')
+  for (let i = 0; i < 120 * 6; i++) {
+    advance(free, {})
+    advance(race, {})
+  }
+  assert.ok(free.s > race.s)
+  assert.equal(free.next, 0)
+  assert.equal(score(free), free.time)
+  assert.ok(free.speed > 20)
+})
+
+test('the park launches a rider high enough for a double spin and a grab', () => {
+  const r = start('freestyle')
+  let peak = 0
+  while (r.s < 53) advance(r, { tuck: r.s > 38 })
+  advance(r, { jump: true })
+  assert.ok(r.air)
+  while (r.air) {
+    peak = Math.max(peak, r.y - r.course.height(r.x, r.s))
+    advance(r, { jump: r.spins < 2, grab: r.air < 0.85 })
+    if (r.air) assert.equal(r.points, 0)
+  }
+  assert.ok(peak > 4)
+  assert.match(r.move, /720/)
+  assert.match(r.move, /Grab/)
+  assert.ok(r.points > 1000)
+  assert.equal(r.next, 0)
+})
+
+test('holding a grab through touchdown loses the trick', () => {
+  const r = start('freestyle')
+  while (!r.air && r.s < 90) advance(r, {})
+  while (r.air) advance(r, { grab: true })
+  assert.equal(r.points, 0)
+  assert.equal(r.move, 'Rough landing')
+})
+
+test('the board cuts across its velocity then grips, releasing pressure when flat', () => {
+  const r = start('freeride')
+  for (let i = 0; i < 24; i++) advance(r, { turn: 1 })
+  assert.ok(r.board > r.heading + 0.12)
+  assert.ok(r.slip > 2 && r.pressure > 0.35)
+  const speed = r.speed
+  for (let i = 0; i < 18; i++) advance(r, { turn: -1 })
+  assert.ok(r.board < r.heading && r.slip < 0)
+  assert.ok(r.speed > speed * 0.85)
+  for (let i = 0; i < 165; i++) advance(r, {})
+  assert.ok(r.pressure < 0.15)
+})
+test('turning the board in the air cannot redirect the flight', () => {
+  const r = start('freestyle')
+  advance(r, { jump: true })
+  const heading = r.heading
+  for (let i = 0; i < 54; i++) advance(r, { turn: -1 })
+  assert.ok(r.air)
+  assert.equal(heading, r.heading)
+  assert.equal(r.pressure, 0)
+})
+
+test('the chute pinches in, the glades offer a choice of lines and the ice has a powder shoulder', () => {
+  assert.ok(width(200) < 9 && width(419) > 16)
+  const { course } = start('freeride')
+  for (const [a, b] of [
+    [350, 530],
+    [770, 990],
+  ]) {
+    const trees = course.hazards.filter((h) => h.s >= a && h.s <= b && h.type === 'tree')
+    assert.ok(trees.length >= 9)
+    for (const side of [-1, 1]) assert.ok(trees.some((h) => side * (h.x - centre(h.s)) > 4))
+  }
+  assert.ok(!icy(centre(600) - width(600) + 2, 600))
+  for (const h of course.hazards)
+    assert.ok(Math.abs(h.x - centre(h.s)) + h.radius < width(h.s), JSON.stringify(h))
+})
+
+test('there is a continuous carveable line through all freeride obstacles at speed', () => {
+  const r = start('freeride')
+  while (!r.finished && r.time < 55) {
+    const aim = centre(r.s + 12)
+    advance(r, { turn: Math.max(-1, Math.min(1, 0.14 * (aim - r.x) - 0.32 * r.heading)) })
+  }
+  assert.equal(r.collisions, 0)
+  assert.ok(r.finished && r.peak > 26)
+})
+
+test('snow sticks when carving powder and a fresh run starts dry', () => {
+  const r = start('freeride'),
+    straight = start('freeride')
+  for (let i = 0; i < 320; i++) {
+    advance(r, { turn: Math.sin(i * 0.029) })
+    advance(straight, {})
+  }
+  assert.ok(r.snow > straight.snow && r.snow <= 1)
+  assert.equal(start('freeride').snow, 0)
+})
+
+test('linking full edge turns keeps speed and contact through the glades', () => {
+  const r = start('freeride')
+  let flight = 0,
+    wall = 0
+  while (!r.finished && r.time < 80) {
+    advance(r, { turn: Math.sign(Math.cos(r.time * 3)) })
+    if (r.air) flight += dt
+    if (Math.abs(r.x - centre(r.s)) >= width(r.s) - 0.001) wall += dt
+  }
+  assert.ok(flight / r.time < 0.32, String(flight))
+  assert.ok(wall / r.time < 0.09, String(wall))
+  assert.ok(r.finished && r.time < 54, String(r.time))
+})
+
+test('release glides out of the carve, countersteering still changes edge quickly', () => {
+  const r = start('freeride')
+  for (let i = 0; i < 55; i++) advance(r, { turn: 1 })
+  const reverse = { ...r },
+    board = r.board
+  for (let i = 0; i < 30; i++) {
+    advance(r, {})
+    advance(reverse, { turn: -1 })
+  }
+  assert.ok(r.board > board * 0.52)
+  assert.ok(r.heading > 0.34)
+  assert.ok(reverse.board < -0.15)
+  for (let i = 0; i < 105; i++) advance(r, {})
+  assert.ok(Math.abs(r.board) < 0.12)
+})
+
+test('tucking compresses the rider without jumping, a release pops higher than a tap', () => {
+  const r = start('freeride')
+  for (let i = 0; i < 65; i++) advance(r, { tuck: true })
+  assert.ok(!r.air && r.tuck > 0.9)
+  const tap = { ...r, tuck: 0 }
+  advance(r, { jump: true })
+  advance(tap, { jump: true })
+  assert.ok(r.vy > tap.vy + 1)
+  let time = 0
+  while (tap.air && time < 2) {
+    advance(tap, {})
+    advance(r, {})
+    time += dt
+  }
+  assert.ok(r.air && time < 0.76)
+  assert.ok(r.tuck < 0.02)
+})
+test('preloading the first kicker increases airtime with a timed release', () => {
+  function arc(charge) {
+    const r = start('freestyle')
+    while (r.s < 53) advance(r, { tuck: charge && r.s > 37 })
+    advance(r, { jump: charge })
+    while (!r.air && r.s < 60) advance(r, {})
+    let peak = 0,
+      duration = 0
+    while (r.air && duration < 4) {
+      duration += dt
+      peak = Math.max(peak, r.y - r.course.height(r.x, r.s))
+      advance(r, {})
+    }
+    return { duration, peak }
+  }
+  const natural = arc(false),
+    loaded = arc(true)
+  assert.ok(loaded.peak > natural.peak + 1.5)
+  assert.ok(
+    loaded.duration > natural.duration + 0.22 && loaded.duration < 2.1,
+    JSON.stringify({ natural, loaded }),
+  )
+})
+
+test('both axes rotate independently with no midair steering, and pay only on landing', () => {
+  for (const sign of [-1, 1]) {
+    const r = start('freestyle')
+    while (!r.air && r.s < 70) advance(r, { turn: 0 })
+    while (r.air && !canTrick(r)) advance(r, {})
+    const heading = r.heading
+    advance(r, { spin: sign, flip: -sign })
+    assert.equal(r.direction, -sign)
+    assert.equal(r.flipDir, sign)
+    while (r.air) {
+      assert.equal(r.points, 0)
+      assert.equal(r.heading, heading)
+      advance(r, {})
+    }
+    assert.ok(r.points > 1000)
+    assert.match(r.move, sign > 0 ? /360 \+ Backflip/ : /360 \+ Frontflip/)
+  }
+})
+test('late flips crash and a held steering axis alone never initiates a trick', () => {
+  const r = start('freestyle')
+  advance(r, { jump: true })
+  for (let i = 0; i < 48; i++) advance(r, { turn: 1 })
+  assert.equal(r.spins, 0)
+  advance(r, { flip: 1 })
+  while (r.air) advance(r, {})
+  assert.equal(r.move, 'Rough landing')
+  assert.equal(r.points, 0)
+})
+
+test('Freestyle only banks completed tricks, rewards variety and reports the best landing', () => {
+  const r = start('freestyle')
+  // Put each approach on identical snow to isolate the score calculation.
+  function attempt(spin, flip, grab = false) {
+    const fresh = start('freestyle')
+    for (const k of ['points', 'chain', 'bestChain', 'lastTrick', 'bestTrick', 'landings']) fresh[k] = r[k]
+    Object.assign(r, fresh)
+    while (r.s < 53) advance(r, { tuck: r.s > 38 })
+    advance(r, { jump: true })
+    while (r.air && !canTrick(r)) advance(r, {})
+    advance(r, { spin, flip })
+    while (r.air) advance(r, { grab })
+    return r.award
+  }
+  attempt(0, 0)
+  assert.equal(r.points, 0)
+  const first = attempt(1, 0)
+  assert.equal(first.multiplier, 1)
+  const second = attempt(1, -1)
+  assert.equal(second.multiplier, 1.25)
+  assert.ok(second.points > first.points * 2)
+  const repeat = attempt(1, -1)
+  assert.equal(repeat.multiplier, 0.5)
+  assert.equal(r.chain, 1)
+  const before = r.points
+  attempt(1, 1, true)
+  assert.equal(r.points, before)
+  assert.equal(r.chain, 0)
+  assert.equal(r.landings, 3)
+  assert.equal(r.bestTrick.points, second.points)
+  assert.equal(r.bestTrick.name, '360 + Backflip')
+  assert.equal(start('freestyle').bestTrick, null)
+})
+
+test('powder loads gradually and resists twisting the tail across the fall line', () => {
+  const r = start('freeride')
+  for (let i = 0; i < 24; i++) advance(r, { turn: 1 })
+  assert.ok(r.board < 0.42 && r.heading < 0.12)
+  for (let i = 0; i < 36; i++) advance(r, { turn: 1 })
+  assert.ok(r.board > 0.54 && r.heading > 0.27)
+  for (let i = 0; i < 14; i++) advance(r, { turn: -1 })
+  assert.ok(r.board > 0.35)
+})
+test('a rotation takes more than half a second and a missed landing keeps momentum', () => {
+  const r = start('freestyle')
+  while (!canTrick(r) && r.s < 70) advance(r, {})
+  advance(r, { spin: 1, flip: 1 })
+  assert.ok(r.spin > 0 && r.flip > 0)
+  for (let i = 0; i < 60; i++) advance(r, {})
+  assert.ok(r.spin < 0.67 && r.flip < 0.62)
+  const speed = r.speed
+  while (r.air) advance(r, { grab: true })
+  assert.equal(r.points, 0)
+  assert.ok(r.speed >= speed * 0.84)
+})
+
+test('tricks require half a metre of clearance on both takeoff and approach', () => {
+  const r = start('freestyle')
+  advance(r, { jump: true })
+  const tricks = { spin: 1, flip: -1, grab: true, jump: true }
+  while (r.air && r.y - r.course.height(r.x, r.s) < 0.5) advance(r, tricks)
+  assert.ok(r.air)
+  advance(r, {})
+  assert.equal(r.spins + r.flips + r.grabTime, 0)
+  const high = { ...r }
+  advance(high, tricks)
+  assert.equal(high.spins, 1)
+  assert.equal(high.flips, 1)
+  assert.ok(high.grabTime > 0)
+  while (r.y - r.course.height(r.x, r.s) >= 0.5) advance(r, {})
+  assert.ok(r.air)
+  while (r.air) advance(r, tricks)
+  assert.equal(r.move, '')
+  assert.equal(r.points, 0)
+})
+
+test('tucking gains speed but limits how far the rider can lean and carve', () => {
+  function run(tuck) {
+    const r = start('freeride')
+    for (let i = 0; i < 120; i++) advance(r, { tuck })
+    const approachSpeed = r.speed
+    for (let i = 0; i < 72; i++) advance(r, { turn: 1, tuck })
+    return { ...r, approachSpeed }
+  }
+  const upright = run(false),
+    tucked = run(true)
+  assert.ok(tucked.approachSpeed > upright.approachSpeed)
+  assert.ok(tucked.heading > 0.08 && tucked.heading < upright.heading * 0.65)
+  assert.ok(tucked.lean < upright.lean * 0.65)
+  assert.ok(tucked.x < upright.x * 0.65)
+})

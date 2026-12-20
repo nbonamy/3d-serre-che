@@ -1,0 +1,460 @@
+@import '@fontsource/barlow-condensed/latin-800-italic.css';
+@import '@fontsource-variable/inter/index.css';
+
+:root {
+  --pad: clamp(20px, 4vw, 70px);
+  --orange: #ff5924;
+  --display: italic 800 clamp(64px, 8.5vw, 143px)/0.93 'Barlow Condensed', sans-serif;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: #15253a;
+  color: white;
+  font:
+    600 14px 'Inter Variable',
+    sans-serif;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+}
+#loading,
+#error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  background: #15253a;
+}
+#loading {
+  align-content: center;
+  gap: 20px;
+}
+#loading label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#loading img {
+  height: 18px;
+}
+#load-progress {
+  appearance: none;
+  width: min(250px, 70vw);
+  height: 4px;
+  overflow: hidden;
+  border: none;
+  border-radius: 4px;
+  background: #ffffff30;
+}
+#load-progress::-webkit-progress-bar {
+  background: transparent;
+}
+#load-progress::-webkit-progress-value {
+  background: var(--orange);
+}
+#load-progress::-moz-progress-bar {
+  background: var(--orange);
+}
+#error[hidden],
+#loading[hidden],
+body:not([data-state='loading']) #loading,
+[data-state='loading'] nav,
+[data-state='loading'] main,
+body:not([data-state='riding']) :is(aside, #pause, #jump, #grab),
+[data-state='riding'] main,
+[data-state='ready'] #restart,
+[data-state='finished'] :is(#restart, .hints),
+body:not([data-state='finished']) #result,
+.touch,
+#off,
+.muted #waves {
+  display: none;
+}
+.muted #off {
+  display: block;
+}
+nav {
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 20px;
+  z-index: 2;
+}
+button {
+  color: white;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  touch-action: manipulation;
+  transition:
+    background 0.16s,
+    transform 0.16s;
+}
+button:hover {
+  transform: translateY(-2px);
+}
+button:active {
+  transform: scale(0.97);
+}
+nav button,
+:is(#jump, #grab) {
+  background: #0b1c3359;
+  backdrop-filter: blur(8px);
+  border-radius: 100%;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+nav button:hover {
+  background: #0b1c33a1;
+}
+svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+main,
+aside {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  pointer-events: none;
+  background: linear-gradient(transparent, #07132648 36%, #071326bd);
+  padding: 11vh var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));
+}
+main button {
+  pointer-events: auto;
+}
+h1 {
+  font: var(--display);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  margin: 6px 0 19px -2px;
+}
+.eyebrow,
+.hints,
+.hints span,
+#result,
+#go {
+  display: flex;
+  align-items: center;
+}
+.eyebrow {
+  font-size: clamp(11px, 1vw, 15px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 750;
+  gap: 12px;
+}
+.eyebrow img {
+  height: 20px;
+}
+.eyebrow span {
+  border-right: 1px solid #fff9;
+  height: 12px;
+  transform: skew(-20deg);
+}
+.hints,
+#result {
+  gap: 20px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.hints span {
+  gap: 6px;
+}
+kbd {
+  font: inherit;
+  font-size: 12px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #ffffff85;
+  border-radius: 5px;
+  height: 24px;
+  padding: 0 6px;
+  min-width: 24px;
+  background: #ffffff13;
+}
+kbd + kbd {
+  margin-left: -3px;
+}
+#go {
+  background: var(--orange);
+  padding: 17px 26px;
+  gap: 28px;
+  border-radius: 99px;
+  font-size: 17px;
+  font-weight: 720;
+  box-shadow: 0 4px 20px #41241922;
+}
+#go:hover {
+  background: #ff6b34;
+}
+#go svg {
+  stroke-width: 2.6;
+}
+aside {
+  padding: 10vh 3vw calc(24px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #07152660);
+  font-variant-numeric: tabular-nums;
+}
+strong,
+time {
+  font: var(--display);
+  font-size: clamp(35px, 4vw, 64px);
+}
+#pace,
+#gates {
+  font-weight: 730;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+time {
+  font-size: 28px;
+}
+#stats {
+  text-align: right;
+}
+#gates {
+  margin-top: 5px;
+}
+#progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--orange);
+  transform-origin: left;
+}
+:is(#jump, #grab) {
+  position: absolute;
+  right: 5vw;
+  bottom: 24%;
+  width: 70px;
+  height: 70px;
+  border: 1px solid #fff9;
+}
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+  .hints.touch {
+    display: block;
+  }
+}
+@media (pointer: fine) {
+  :is(#jump, #grab),
+  .hints.touch {
+    display: none;
+  }
+}
+@media (max-width: 660px) and (orientation: portrait) {
+  main {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 22px;
+    padding-top: 16vh;
+  }
+  h1 {
+    font-size: clamp(48px, 15vw, 80px);
+    margin-bottom: 13px;
+  }
+  .hints,
+  .eyebrow,
+  #result {
+    justify-content: center;
+    gap: 12px;
+    font-size: 11px;
+  }
+  #go {
+    padding: 13px 22px;
+  }
+}
+@media (max-height: 480px) {
+  h1 {
+    font-size: 47px;
+    margin: 3px 0 9px;
+  }
+  #go {
+    font-size: 15px;
+    padding: 13px 19px;
+  }
+  nav {
+    top: 10px;
+    right: 10px;
+  }
+  .eyebrow {
+    font-size: 10px;
+  }
+  .eyebrow img {
+    height: 14px;
+  }
+  main {
+    padding-bottom: 18px;
+  }
+}
+#callout {
+  position: absolute;
+  bottom: 100%;
+  color: #fff;
+  text-shadow: 0 2px 6px #10253699;
+  font:
+    italic 800 clamp(21px, 2.3vw, 36px)/1 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#pace {
+  position: relative;
+}
+.actions {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+#modes {
+  display: flex;
+  padding: 4px;
+  border-radius: 28px;
+  background: #0b1c3396;
+  backdrop-filter: blur(13px);
+}
+#modes button {
+  padding: 10px 17px;
+  border-radius: 24px;
+  color: #ffffffda;
+  background: none;
+  font-size: 14px;
+}
+#modes [aria-pressed='true'] {
+  color: #122136;
+  background: white;
+}
+#objective {
+  font-size: 13px;
+  font-weight: 550;
+  margin: 0 6px 6px;
+  text-shadow: 0 1px 5px #03142f;
+}
+#grab {
+  right: calc(5vw + 80px);
+}
+body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
+  display: none;
+}
+#grab:active {
+  background: var(--orange);
+}
+@media (max-width: 940px) {
+  #modes button {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  #objective {
+    font-size: 12px;
+  }
+  .hints {
+    gap: 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  main {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 20px;
+  }
+  .actions {
+    justify-items: center;
+    gap: 10px;
+  }
+  #modes {
+    position: fixed;
+    top: calc(72px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #modes button {
+    padding: 9px 16px;
+  }
+  #objective {
+    margin: 0;
+  }
+  .hints {
+    font-size: 10px;
+    justify-content: center;
+  }
+}
+@media (max-height: 500px) {
+  #objective {
+    display: none;
+  }
+  #modes {
+    position: fixed;
+    top: 14px;
+    left: var(--pad);
+  }
+}
+
+@media (hover: hover) {
+  nav {
+    transition: opacity 0.28s;
+  }
+  [data-state='riding'] nav:not(:hover):not(:focus-within) {
+    opacity: 0.36;
+  }
+}
+.cinematic[data-state='riding'] :is(aside, nav) {
+  visibility: hidden;
+}
+
+#award {
+  font-size: 1.18em;
+  color: #ffe4a3;
+  text-shadow: 0 2px 6px #102536bb;
+}
+.banked #award {
+  color: #a7ffdf;
+}
+[data-run='freestyle'] time {
+  font-size: clamp(32px, 3.9vw, 58px);
+}
+[data-run='freestyle'] #result {
+  display: block;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+@media (max-width: 470px) {
+  #callout {
+    font-size: 18px;
+  }
+  [data-run='freestyle'] #result {
+    font-size: 11px;
+  }
+}
+
+:is(#jump, #grab):disabled {
+  opacity: 0.45;
+}

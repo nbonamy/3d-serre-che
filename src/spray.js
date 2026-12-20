@@ -1,0 +1,202 @@
+import { clamp } from './run.js'
+
+const { sin, cos, random, abs } = Math
+const cross = [-0.32, -0.24, -0.19, -0.15, -0.115, -0.09, -0.03, 0.04, 0.08, 0.105, 0.15, 0.205, 0.26, 0.33]
+const shade = [0.9, 0.82, 1.04, 1.18, 0.78, 0.39, 0.53, 0.44, 0.49, 0.68, 1.1, 0.86, 0.92, 0.9]
+const relief = [
+  -0.042, 0.014, 0.038, 0.071, 0.032, 0.019, 0.016, 0.018, 0.02, 0.034, 0.062, 0.04, 0.012, -0.038,
+]
+const rows = 54
+// Cross sections are fixed in the snow while the board moves away.
+// A buried row at each takeoff and landing separates the two grooves.
+export const stripIndices = (rows - 1) * (cross.length - 1) * 6
+export function track(b) {
+  b.patch(cross.length - 1, rows - 1, () => [0, -400, 0], [1, 1, 1, 25])
+  const samples = []
+  let last = 0,
+    gap = true
+  return (scene, r) => {
+    if (r.s < last || !r.time) {
+      if (!samples.length) return
+      samples.length = 0
+      last = 0
+      gap = true
+    } else if (r.s - last < 0.15) return
+    const { height } = r.course
+    const buried = !!(r.air || r.ice)
+    // Keep the takeoff intact while airborne, and never bridge across ice.
+    if (r.time && (!buried || !gap)) {
+      const sweep = 0.48 * sin(r.board - r.heading)
+      const k = 0.78 + abs(sweep) * 1.95 + r.pressure * 0.43
+      const section = []
+      for (let j = 0; j < cross.length; j++) {
+        const side = Math.sign(cross[j])
+        const berm = clamp(-side * r.slip * 0.19)
+        const d = cross[j] * k * (1 + berm * 0.37 + random() * 0.27) - sweep
+        const x = r.x + d * cos(r.heading),
+          s = r.s - d * sin(r.heading)
+        const ramp = relief[j] > 0.03
+        const rise = ramp ? relief[j] * (0.51 + random() * 1.08 + berm * 0.69) : relief[j]
+        const y = height(x, s) + rise + (rise > 0 ? 0.015 : 0)
+        const light = shade[j] * (0.6 + random() * 0.52)
+        section.push({
+          x,
+          y,
+          s,
+          light,
+          nx: ramp ? (random() - 0.5) * 1.38 : (random() - 0.5) * 0.49,
+          nz: -0.31 + (random() - 0.5) * 0.77,
+        })
+      }
+      if (gap || buried) samples.push(section.map((p) => ({ ...p, y: p.y - 0.46 })))
+      if (!buried) samples.push(section)
+      gap = buried
+      if (samples.length > rows) samples.splice(0, samples.length - rows)
+    }
+    last = r.s
+    const { position, normal, pigment } = scene.model.geometry.attributes
+    for (let i = 0; i < rows; i++) {
+      const section = samples[Math.max(0, samples.length - rows + i)]
+      for (let j = 0; j < cross.length; j++) {
+        const n = i * cross.length + j
+        if (!section) {
+          position.setXYZ(n, 0, -400, 0)
+          continue
+        }
+        const { x, y, s, light, nx, nz } = section[j]
+        position.setXYZ(n, x, y, -s)
+        normal.setXYZ(n, nx, 1, nz)
+        pigment.setXYZW(n, light * 0.74, light * 0.89, light * 1.08, 25)
+      }
+    }
+    for (const a of [position, normal, pigment]) {
+      a.addUpdateRange(0, rows * cross.length * a.itemSize)
+      a.needsUpdate = true
+    }
+  }
+}
+
+export function plume() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')
+  for (let i = 0; i < 600; i++) {
+    const a = 6.28 * random(),
+      d = random() ** 0.7 * 49
+    const x = 64 + d * cos(a),
+      y = 64 + d * sin(a),
+      r = 2 + random() ** 3 * 16
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, 'rgba(255,255,255,' + 0.38 * (1 - d / 56) + ')')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
+  }
+  return c.toDataURL()
+}
+
+export function powder() {
+  let particles = [],
+    last = 0
+  return (scene, r, t, delta, brake) => {
+    const { height } = r.course
+    if (r.time < last) particles = []
+    const dt = r.time - last
+    last = r.time
+    const speed = r.speed / 23
+    const force = clamp(
+      0.14 + r.pressure * 0.6 + abs(r.lean) * 0.77 + abs(r.slip) * 0.048 + r.impact + Number(brake) * 0.58,
+    )
+    if (!r.air && dt > 0 && dt < 0.2) {
+      const count = Math.floor((r.ice ? 0.12 : 1) * dt * (385 + 2570 * force) * speed + random())
+      const edge = Math.sign(abs(r.slip) > 1.4 ? r.slip : r.lean)
+      const board = r.board - r.braking * 0.67
+      for (let i = 0; i < count; i++) {
+        const cloud = random() < 0.156
+        const side = random() < 0.5 ? 1 : -1
+        const spray = r.pressure > 0.11 && !brake && random() < 0.956 ? -edge : side
+        const lateral =
+          spray * (0.74 + random() * 2.8 + force * (1.3 + random() * 8.6)) * (0.44 + speed * 0.56)
+        const tail = random() * 0.84 - 0.11
+        const drift = random() * r.speed * dt
+        const x = r.x - tail * sin(board) + spray * 0.127 * cos(board) - drift * sin(r.heading)
+        const s = r.s - tail * cos(board) - spray * 0.127 * sin(board) - drift * cos(r.heading)
+        const forward = r.speed * (0.16 + random() * 0.59)
+        // Each particle inherits board momentum, then flies independently
+        // through a fan normal to the loaded edge. Mist loses speed faster.
+        particles.push({
+          x,
+          y: height(x, s) + 0.085,
+          z: -s,
+          vx: lateral * cos(board) + forward * sin(r.heading),
+          vz: lateral * sin(board) - forward * cos(r.heading),
+          vy:
+            0.4 +
+            random() * 1.3 +
+            force * (cloud ? 2.3 + random() * 5.2 : random() ** 2 * 10) -
+            forward * 0.15,
+          life: 0.28 + random() * 0.48,
+          rotation: random() * 6.28,
+          aspect: cloud ? 1.27 : 0.38 + random() * 0.54,
+          size: cloud ? 0.18 + random() * 0.32 : 0.013 + random() ** 3 * 0.045,
+          textured: cloud,
+          color: cloud
+            ? random() < 0.58
+              ? [0.47, 0.615, 0.83]
+              : [1.13, 1.2, 1.27]
+            : random() < 0.32
+              ? [2, 2.1, 2.3]
+              : [0.57, 0.72, 1],
+          age: 0,
+          alpha: cloud ? 0.077 + 0.205 * force : 0.84,
+        })
+      }
+    }
+    particles = particles.filter((p) => p.age < p.life && p.z < 6 - r.s)
+    for (const p of particles) {
+      p.age += delta
+      const decay = Math.exp(-(p.textured ? 3.5 : 1.75) * delta)
+      p.x += p.vx * delta
+      p.y += p.vy * delta
+      p.z += p.vz * delta
+      p.vx *= decay
+      p.vz *= decay
+      p.vy -= delta * (p.textured ? 5 : 9.81)
+      if (p.textured) {
+        p.size += delta * 5.7
+        p.rotation += delta * 2
+      }
+      const depth = 4.25 - r.s - p.z
+      const trail = p.z + r.s
+      const lens = clamp((3.72 - trail) / 2.34)
+      const spread = abs(p.x - r.x + trail * sin(r.heading * 0.57))
+      const veil = p.textured ? (0.105 + 0.895 * clamp(spread / 0.83)) * lens * lens : clamp(depth / 1.45)
+      p.opacity = p.alpha * clamp(1 - p.age / p.life) * veil
+    }
+    const sprites = particles.slice(-1550)
+    // Wisps across the run and individual spindrift crystals.
+    for (let i = 0; i < 24; i++) {
+      const s = ((i * 17.2 - r.s + 1200) % 120) + 10
+      sprites.push({
+        x: sin(i * 4.37 + t * 0.15) * 23,
+        y: height(0, r.s + s) + 2 + sin(t + i) * 1.5,
+        z: -r.s - s,
+        size: 5 + 4 * sin(i * 57),
+        aspect: 4,
+        opacity: 0.082 * clamp((s - 10) / 20) * clamp((130 - s) / 30),
+      })
+    }
+    for (let i = 0; i < 115; i++) {
+      const s = ((i * 3.71 - r.s + 1200) % 24) - 3
+      sprites.push({
+        x: sin(i * 73 + t * 0.21) * 9,
+        y: height(0, r.s + s) + 3 + cos(t * 0.65 + i * 17) * 3,
+        z: -r.s - s,
+        size: 0.016 + 0.008 * cos(i),
+        opacity: 0.61 * clamp((s + 3) * 0.5),
+        textured: false,
+      })
+    }
+    scene.setSprites(sprites)
+  }
+}

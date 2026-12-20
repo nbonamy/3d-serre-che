@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#122339" />
+    <title>Alpenglow · Col d’Ambre</title>
+    <link rel="icon" href="/peak.svg" />
+  </head>
+  <body data-state="loading">
+    <canvas aria-label="Snowboard descent on Col d’Ambre"></canvas>
+    <div id="loading">
+      <label for="load-progress"><img src="/peak.svg" alt="" />Col d’Ambre</label>
+      <progress id="load-progress" value="0" max="1"></progress>
+    </div>
+    <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
+    <nav>
+      <button id="restart" title="Restart (R)" aria-label="Restart">
+        <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+      </button>
+      <button id="pause" title="Pause (Esc)" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14" /></svg>
+      </button>
+      <button id="audio" aria-label="Mute" title="Sound (M)">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h3l5-4v14l-5-4H4z" />
+          <path id="waves" d="M16 9q2 3 0 6m3-9q5 6 0 12" />
+          <path id="off" d="M16 10l5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </nav>
+    <main>
+      <div>
+        <div class="eyebrow"><img src="/peak.svg" alt="" />Col d’Ambre <span></span> 1,020 m</div>
+        <h1>Alpenglow</h1>
+        <div class="hints keys">
+          <span><kbd>←</kbd><kbd>→</kbd> Carve</span>
+          <span><kbd>↓</kbd> Brake</span>
+          <span><kbd>Space</kbd> Hold to tuck · Release to jump</span>
+          <span class="grab-hint"><kbd>G</kbd> Grab</span>
+        </div>
+        <div class="hints touch">
+          Drag to carve · Pull down to brake · Hold Jump to tuck · Release to jump
+        </div>
+        <div id="result"></div>
+      </div>
+      <div class="actions">
+        <div id="modes" role="group" aria-label="Run mode">
+          <button data-run="freeride" aria-pressed="true">Freeride</button>
+          <button data-run="freestyle" aria-pressed="false">Freestyle</button>
+          <button data-run="race" aria-pressed="false">Race</button>
+        </div>
+        <div id="objective"></div>
+        <button id="go">
+          <span>Drop in</span><svg viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m7-12 6 6-6 6" /></svg>
+        </button>
+      </div>
+    </main>
+    <aside>
+      <div id="pace">
+        <div id="callout">
+          <div id="move"></div>
+          <div id="award"></div>
+        </div>
+        <strong>0</strong> km/h
+      </div>
+      <div id="stats">
+        <time></time>
+        <div id="gates"></div>
+      </div>
+      <div id="progress"></div>
+    </aside>
+    <button id="grab" class="touch">Grab</button>
+    <button id="jump" class="touch">Jump</button>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
