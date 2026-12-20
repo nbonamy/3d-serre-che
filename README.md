@@ -8,7 +8,7 @@ Ride Col d’Ambre from an exposed ridge through a rock chute, two spruce glades
 
 ## Play locally
 
-Use Node.js 22.12 or newer with the shared engine checked out at `../3d` and its dependencies installed.
+Use Node.js 22.12 or newer.
 
 ```sh
 npm ci
@@ -16,6 +16,8 @@ npm run dev
 ```
 
 Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
+
+`npm ci` installs the pinned [3D engine](https://github.com/nbonamy/3d) from GitHub. To test local engine edits, install dependencies in `../3d`, then run `npm run engine:local` here. Run `npm ci` again to restore the pinned version.
 
 | Action                | Keyboard                                    | Touch                     |
 | --------------------- | ------------------------------------------- | ------------------------- |
