@@ -458,3 +458,113 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
 :is(#jump, #grab):disabled {
   opacity: 0.45;
 }
+
+#slope,
+#slopes header,
+#close {
+  display: flex;
+  align-items: center;
+}
+#slope {
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 22px;
+  font-size: inherit;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: #0b1c3396;
+  backdrop-filter: blur(13px);
+}
+#slope svg {
+  width: 15px;
+}
+#slope:hover,
+#close:hover {
+  background: #15253a;
+}
+#slopes {
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 17px;
+  color: white;
+  background: #0f1c2ceb;
+  border: 1px solid #ffffff36;
+  border-radius: 24px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#slopes::backdrop {
+  background: #07162a73;
+  backdrop-filter: blur(10px);
+}
+#slopes header {
+  justify-content: space-between;
+  padding: 0 2px 14px 6px;
+}
+#slopes h2 {
+  font: var(--display);
+  font-size: 32px;
+  text-transform: uppercase;
+}
+#close {
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  background: #ffffff21;
+  border-radius: 50%;
+}
+#routes {
+  display: grid;
+  gap: 9px;
+}
+#routes button {
+  position: relative;
+  text-align: left;
+  border-radius: 12px;
+  padding: 0 20px;
+  height: clamp(72px, 12dvh, 108px);
+  background-size: cover;
+  background-position: center;
+  isolation: isolate;
+}
+#routes button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #041223e0, #04122318);
+  border-radius: inherit;
+  z-index: -1;
+}
+#routes b {
+  font: var(--display);
+  font-size: 30px;
+  text-transform: uppercase;
+}
+#routes small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+#routes [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--orange);
+}
+#routes [aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  top: calc(50% - 13px);
+  right: 15px;
+  width: 26px;
+  line-height: 26px;
+  text-align: center;
+  background: var(--orange);
+  border-radius: 50%;
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #slopes {
+    width: min(640px, 94vw);
+  }
+  #routes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

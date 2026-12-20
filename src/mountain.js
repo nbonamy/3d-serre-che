@@ -1,17 +1,6 @@
+import { scenery, birchTree, lampSnow } from './scenery.js'
 import { BufferGeometry, Float32BufferAttribute, DynamicDrawUsage } from 'three'
-import {
-  centre,
-  width,
-  finish,
-  iceCentre,
-  iceWidth,
-  glade,
-  chute,
-  glacier,
-  zone,
-  clamp,
-  gateRadius,
-} from './run.js'
+import { iceCentre, iceWidth, glade, chute, glacier, zone, clamp, gateRadius } from './run.js'
 
 const { sin, cos, abs } = Math
 const snow = [0.87, 0.87, 0.862, 23],
@@ -19,16 +8,22 @@ const snow = [0.87, 0.87, 0.862, 23],
 const tint = ([r, g, b, m], v) => [r * v, g * v, b * v, m]
 const step = 20
 
-function landscape(x, s, height) {
+function landscape(x, s, course) {
+  const { centre, width, height, id } = course
   const u = x - centre(s),
     side = Math.sign(u),
     w = width(s)
   if (abs(u) <= w) return height(x, s)
   const d = abs(u) - w
+  const edge = height(centre(s) + side * w, s)
+  if (id === 'cape') return edge - d * (0.95 + 0.3 * sin(s * 0.07 + side))
+  if (id === 'gorge') return edge + Math.min(d, 18) * (0.72 + 0.3 * sin(s * 0.095 + side))
+  if (id === 'bell') return edge + 0.12 * d + 0.5 * sin(d * 0.57)
+  if (id === 'birch') return edge + (1 - zone(s, 1000, 1300, 90)) * (0.12 * d + sin(d * 0.36) * 0.6)
   const ridge = 0.65 + 0.4 * sin(s * 0.041 + side * 2) + 0.32 * sin(s * 0.094)
   const skirt = Math.min(d, 20)
   return (
-    height(centre(s) + side * w, s) +
+    edge +
     -0.55 * Math.min(d, 40) * (1 - zone(s, 95, 690, 54)) +
     skirt *
       (ridge * 0.54 + 0.13 * cos(d * 0.28 + s * 0.23) + 0.08 * sin(d * 1.25 - s * 0.42)) *
@@ -40,7 +35,8 @@ function landscape(x, s, height) {
 // Assemble the terrain and scenery in downhill order. Only the stretch
 // around the rider needs to be drawn in the main and shadow passes.
 export function mountain(b, stripIndices, course) {
-  const { height, hazards } = course
+  const { id, centre, width, finish, height, hazards } = course
+  const alpine = id === 'ambre'
   const random = b.random
   const cuts = []
   const obstacles = []
@@ -67,7 +63,7 @@ export function mountain(b, stripIndices, course) {
     cols.push(23, 28, 36, 48, 63, 86)
     for (let j = 0; j <= step * 2; j++) {
       const s = base + j * 0.5
-      const icy = iceWidth(s) > 0
+      const icy = alpine && iceWidth(s) > 0
       const span = Math.max(0.7, iceWidth(s))
       const left = iceCentre(s) - span + 0.092 * sin(1.7 * s) + 0.046 * cos(11 * s),
         right = iceCentre(s) + span + 0.093 * cos(1.4 * s) + 0.041 * sin(8 * s)
@@ -75,7 +71,7 @@ export function mountain(b, stripIndices, course) {
       for (let k = 0; k < cols.length; k++) {
         let u = cols[k]
         const i = k - 6
-        if (s >= 540 && s <= 667 && i >= 0 && i <= 64) {
+        if (alpine && s >= 540 && s <= 667 && i >= 0 && i <= 64) {
           const aligned =
             i < 24
               ? -20 + ((left + 20) * i) / 24
@@ -91,7 +87,7 @@ export function mountain(b, stripIndices, course) {
           0.053 * sin(x * 0.92 + s * 0.7) +
           0.029 * sin(x * 0.2 - s * 3.7 + sin(x + s * 0.6))
         // Short wind ripples give way to deeper drifts on the shoulders.
-        const margin = abs(u - iceCentre(s)) - iceWidth(s)
+        const margin = alpine ? abs(u - iceCentre(s)) - iceWidth(s) : 2
         const wind = 0.63 * x - 3.62 * s + 1.44 * sin(0.64 * s + 0.56 * x)
         const drift =
           clamp(margin) *
@@ -103,11 +99,13 @@ export function mountain(b, stripIndices, course) {
           const d2 = (x - h.x) ** 2 + (s - h.s) ** 2
           ambient *= 1 - 0.63 * clamp(1 - d2 / 7) ** 2
         }
+        const surface = (icy && i > 24 && i <= 48) || (id === 'birch' && s > 1100) ? ice : snow
+        const lit = id === 'bell' ? lampSnow(u, s) : surface
         const v = vertex(
           x,
-          landscape(x, s, height) + drift,
+          landscape(x, s, course) + drift,
           -s,
-          tint(icy && i > 24 && i <= 48 ? ice : snow, ambient * shade * (1 - 0.16 * clamp(1 - abs(margin)))),
+          tint(lit, ambient * shade * (1 - 0.16 * clamp(1 - abs(margin)))),
         )
         if (j && k) idx.push(v - cols.length - 1, v - cols.length, v, v - 1, v - cols.length - 1, v)
       }
@@ -146,7 +144,7 @@ export function mountain(b, stripIndices, course) {
 
     // Wind-blown snow collects along the margins of the exposed blue ice.
     // Keep these little patches below the height of the board's nose.
-    if (base >= 540 && base < 680) {
+    if (alpine && base >= 540 && base < 680) {
       for (let i = 0; i < 80; i++) {
         const s = base + i * 0.25
         const span = iceWidth(s)
@@ -163,14 +161,14 @@ export function mountain(b, stripIndices, course) {
 
     // Frozen runoff clings to the east wall in overlapping lobes. Sample
     // both ends of each chunk at the same stations to keep the sheet sealed.
-    if (base >= 540 && base < 660) {
+    if (alpine && base >= 540 && base < 660) {
       const rows = 40
       const grid = points.length / 3
       const columns = step * 8
       for (let i = 0; i <= columns; i++) {
         const s = base + i / 8
         const edge = centre(s) + width(s)
-        const foot = landscape(edge + 2, s, height)
+        const foot = landscape(edge + 2, s, course)
         const fall = zone(s, 540, 660, 13)
         const h = fall * (9 + 3.4 * sin(s * 0.27) + 2.8 * cos(s * 0.52) + sin(s * 2.2)) - 1
         const setback = 3.1 + 1.35 * cos(0.35 * s) + 0.54 * sin(s * 1.07)
@@ -253,7 +251,7 @@ export function mountain(b, stripIndices, course) {
     // The top strip of the atlas holds three firs, the lower one three
     // heavier spruces. Follow the bent treetops without sampling a neighbour.
     function fir(x, s, h, close = false) {
-      const y = landscape(x, s, height) - h * 0.066
+      const y = landscape(x, s, course) - h * 0.066
       const a = random() * 1.34 - 0.67,
         flip = random() < 0.5 ? -1 : 1
       const type = random() < 0.27 ? Math.floor(random() * 3) : random() < 0.48 ? 4 : random() < 0.58 ? 5 : 3
@@ -311,10 +309,17 @@ export function mountain(b, stripIndices, course) {
     // Correlated fractures run through several layers. Recessed seams,
     // snow-filled steps and a rounded cornice break up the silhouette.
     function crag(x, s, w, h, frozen) {
-      const y = landscape(x, s, height),
+      const y = landscape(x, s, course),
         az = random() * 6.28
       const tone = 0.74 + random() * 0.42
-      const rock = frozen ? [0.54, 0.63, 0.66, 27] : [0.73, 0.74, 0.74, 31]
+      const rock =
+        id === 'gorge'
+          ? [1.32, 0.385, 0.159, 31]
+          : id === 'cape'
+            ? [0.19, 0.2, 0.234, 31]
+            : frozen
+              ? [0.54, 0.63, 0.66, 27]
+              : [0.73, 0.74, 0.74, 31]
       const sides = w > 2 ? 17 : 12
       const ridges = Array.from({ length: sides }, () => 0.68 + 0.46 * random())
       const tilt = (random() - 0.5) * 0.62
@@ -399,59 +404,71 @@ export function mountain(b, stripIndices, course) {
       }
     }
 
-    for (const sign of [-1, 1]) {
-      const mid = base + 10
-      const wall = chute(mid) * (0.72 + sign * 0.28 * sin(mid * 0.047)) + (sign > 0 ? glacier(mid) : 0)
-      const forest = glade(mid) + 0.29 * zone(mid, 387, 714, 85)
-      for (let i = 0; i < 43 * forest; i++) {
-        const s = base + random() * step
-        const u = width(s) + 1.4 + random() ** 1.4 * 46
-        if (wall > 0.28 && u < 30) continue
-        fir(centre(s) + sign * u, s, 3.8 + random() ** 1.2 * 12, u < width(s) + 3.6)
-      }
-      // Broken spurs on the far side of the saddle give the panorama
-      // a moving middle distance as the rider drops over the ridge.
-      if (mid > 80 && mid < 200) {
-        for (let i = 0; i < 6; i++) {
+    if (!alpine) {
+      scenery(course, base, {
+        random,
+        vertex,
+        quad,
+        fir,
+        crag,
+        pillow,
+        ground: (x, s) => landscape(x, s, course),
+      })
+    } else
+      for (const sign of [-1, 1]) {
+        const mid = base + 10
+        const wall = chute(mid) * (0.72 + sign * 0.28 * sin(mid * 0.047)) + (sign > 0 ? glacier(mid) : 0)
+        const forest = glade(mid) + 0.29 * zone(mid, 387, 714, 85)
+        for (let i = 0; i < 43 * forest; i++) {
           const s = base + random() * step
-          const d = 29 + random() * 27
-          const w = 3 + random() * 6
-          crag(centre(s) + d * sign, s, w, w * (0.5 + 1.4 * random()), false)
+          const u = width(s) + 1.4 + random() ** 1.4 * 46
+          if (wall > 0.28 && u < 30) continue
+          fir(centre(s) + sign * u, s, 3.8 + random() ** 1.2 * 12, u < width(s) + 3.6)
         }
-      }
-      const talus = mid < 125 ? 8 : 3
-      for (let i = 0; i < talus + wall * 18; i++) {
-        const s = base + random() * step
-        const w = i < talus ? 0.48 + random() * 2.2 : 2.4 + random() * 5.6
-        const d =
-          width(s) +
-          w * 1.18 +
-          (sign > 0 ? 2 * glacier(s) : 0) +
-          1.25 +
-          random() ** 1.8 * (i < talus ? 5 : 12)
-        const h = w * (0.46 + random() * 0.75 + wall * (0.73 + random() * 1.55))
-        const x = centre(s) + sign * d
-        const frozen = s > 536 && s < 658 && sign > 0 && w < 2
-        crag(x, s, w, h, frozen)
-        if (w > 3 && !glacier(s)) {
-          for (let k = 0; k < 3; k++) {
-            const size = w * (0.22 + 0.24 * random())
-            crag(
-              x - sign * w * 0.62,
-              s + w * (random() - 0.5) * 1.8,
-              size,
-              h * (0.18 + random() * 0.57),
-              frozen,
-            )
+        // Broken spurs on the far side of the saddle give the panorama
+        // a moving middle distance as the rider drops over the ridge.
+        if (mid > 80 && mid < 200) {
+          for (let i = 0; i < 6; i++) {
+            const s = base + random() * step
+            const d = 29 + random() * 27
+            const w = 3 + random() * 6
+            crag(centre(s) + d * sign, s, w, w * (0.5 + 1.4 * random()), false)
+          }
+        }
+        const talus = mid < 125 ? 8 : 3
+        for (let i = 0; i < talus + wall * 18; i++) {
+          const s = base + random() * step
+          const w = i < talus ? 0.48 + random() * 2.2 : 2.4 + random() * 5.6
+          const d =
+            width(s) +
+            w * 1.18 +
+            (sign > 0 ? 2 * glacier(s) : 0) +
+            1.25 +
+            random() ** 1.8 * (i < talus ? 5 : 12)
+          const h = w * (0.46 + random() * 0.75 + wall * (0.73 + random() * 1.55))
+          const x = centre(s) + sign * d
+          const frozen = s > 536 && s < 658 && sign > 0 && w < 2
+          crag(x, s, w, h, frozen)
+          if (w > 3 && !glacier(s)) {
+            for (let k = 0; k < 3; k++) {
+              const size = w * (0.22 + 0.24 * random())
+              crag(
+                x - sign * w * 0.62,
+                s + w * (random() - 0.5) * 1.8,
+                size,
+                h * (0.18 + random() * 0.57),
+                frozen,
+              )
+            }
           }
         }
       }
-    }
     for (const { x, s, type, top } of hazards) {
       if (s < base || s >= base + step) continue
       const from = total + idx.length
       if (type === 'tree') {
-        fir(x, s, top, true)
+        if (id === 'birch') birchTree(x, height(x, s), s, top, { random, vertex, quad, pillow })
+        else fir(x, s, top, true)
       } else if (type !== 'log') {
         crag(x, s, 1.3, top, type === 'ice')
         crag(x - 0.83, s - 0.28, 0.59, 0.56, type === 'ice')
@@ -513,25 +530,26 @@ export function mountain(b, stripIndices, course) {
 }
 
 function markers(b, course) {
-  const { height, hazards, gates, kickers = [] } = course
+  const { height, centre, width, finish, hazards, gates, jumps, park } = course
   const carbon = [0.018, 0.032, 0.048, 8],
     red = [1, 0.065, 0.012, 8],
     white = [1, 1, 1, 8]
-  for (const s of kickers) {
-    const y = height(centre(s), s)
+  for (const { s, x: mid, radius } of park ? jumps : []) {
+    const half = Math.min(radius * 0.65, 5)
     // Blue dye on the takeoff edge, with paired wind flags at each lip.
     b.patch(
       42,
       1,
       (u, v) => {
         const d = s - v * 0.28,
-          x = centre(d) + (u - 0.5) * 12
+          x = mid + (u - 0.5) * half * 2.4
         return [x, height(x, d) + 0.04, -d]
       },
       [0.023, 0.35, 0.62, 8],
     )
     for (const k of [-1, 1]) {
-      const x = centre(s) + k * 5
+      const x = mid + k * half,
+        y = height(x, s)
       b.cyl(x, y + 0.27, -s, 0.042, 3.8, carbon, 0.033, null, 8)
       b.patch(
         6,
@@ -592,15 +610,16 @@ function markers(b, course) {
     }
   }
   const x = centre(finish),
-    y = height(x, finish)
+    y = height(x, finish),
+    span = Math.max(16, width(finish) + 1)
   for (const sign of [-1, 1]) {
-    b.box(x + sign * 16, y + 3, -finish, 0.55, 9, 0.55, carbon)
-    b.box(x + sign * 16, y + 2, -finish, 0.78, 5, 0.78, red)
+    b.box(x + sign * span, y + 3, -finish, 0.55, 9, 0.55, carbon)
+    b.box(x + sign * span, y + 2, -finish, 0.78, 5, 0.78, red)
   }
-  b.box(x, y + 6.8, -finish, 32, 1.2, 0.35, carbon)
+  b.box(x, y + 6.8, -finish, 2 * span, 1.2, 0.35, carbon)
   for (let i = 1; i < 80; i += 2)
-    b.box(x - 16 + (i + 0.5) * 0.4, y + 6.8, -finish + 0.19, 0.4, 0.4, 0.02, white)
+    b.box(x - span + ((i + 0.5) * span) / 40, y + 6.8, -finish + 0.19, span / 40, 0.4, 0.02, white)
   for (let i = 0; i < 80; i += 2)
     for (const j of [-1, 1])
-      b.box(x - 16 + (i + 0.5) * 0.4, y + 6.8 + j * 0.4, -finish + 0.2, 0.4, 0.4, 0.02, white)
+      b.box(x - span + ((i + 0.5) * span) / 40, y + 6.8 + j * 0.4, -finish + 0.2, span / 40, 0.4, 0.02, white)
 }

@@ -254,6 +254,31 @@ try {
   await phone.tap('#jump')
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === '360')
   await otherModes
+  await phone.keyboard.press('Escape')
+  // Switch courses while paused and keep the selected mode through
+  // loading, takeoff and restart. The current route opens preselected.
+  for (const [id, label, distance] of [
+    ['cape', 'Black Cape', '1,540 m'],
+    ['birch', 'Silver Birch', '1,180 m'],
+    ['gorge', 'Echo Gorge', '940 m'],
+    ['bell', 'Bellfall', '860 m'],
+  ]) {
+    await phone.tap('#slope')
+    assert.equal(await phone.locator('#routes [aria-pressed=true]').count(), 1)
+    await phone.getByRole('button', { name: new RegExp(label) }).tap()
+    await phone.waitForSelector('body[data-state=ready][data-slope=' + id + ']')
+    assert.equal(await phone.textContent('#distance'), distance)
+    assert.equal(await phone.getAttribute('body', 'data-run'), 'freestyle')
+    await phone.tap('#go')
+    await phone.waitForFunction(
+      () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.015,
+    )
+    await phone.screenshot({ path: '.check/' + id + '-ride.jpg' })
+    await phone.tap('#restart')
+    assert.equal(await phone.getAttribute('body', 'data-slope'), id)
+    await phone.tap('#pause')
+    console.log(id, distance, await phone.getAttribute('body', 'data-mode'))
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

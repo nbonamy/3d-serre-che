@@ -23,6 +23,58 @@ vec3 atmosphere(vec3 d){
   return mix(c,vec3(.18,.32,.56),smoothstep(.22,.39,el));
 }`
 
+const light = {
+  cape: {
+    sun: [-0.69, 0.21, -0.69],
+    sunlight: [3.65, 1.79, 0.99],
+    skyTint: [0.55, 0.55, 0.94],
+    ambient: 0.38,
+    haze: [0.29, 0.275, 0.36],
+    glow: 0.62,
+  },
+  birch: {
+    sun: [-0.72, 0.4, -0.57],
+    sunlight: [3, 2.45, 1.61],
+    skyTint: [0.51, 0.75, 1],
+    ambient: 0.57,
+    haze: [0.5, 0.64, 0.73],
+    glow: 0.8,
+  },
+  gorge: {
+    sun: [-0.68, 0.56, -0.47],
+    sunlight: [3.36, 1.96, 1.09],
+    skyTint: [0.68, 0.6, 1],
+    ambient: 0.54,
+    haze: [0.55, 0.31, 0.29],
+    glow: 0.44,
+  },
+  bell: {
+    sun: [-0.48, 0.32, -0.8],
+    sunlight: [0.58, 0.36, 0.53],
+    skyTint: [0.25, 0.38, 0.94],
+    ambient: 0.36,
+    haze: [0.056, 0.082, 0.21],
+    glow: 0.12,
+  },
+}
+
+// Keep the ocean horizon level, ease the sides of each 3:1 plate out
+// into the peripheral view and fade the upper edge into open sky.
+function horizon(id) {
+  const zenith = id === 'bell' ? '0.012,0.034,0.14' : '0.19,0.34,0.61'
+  return `
+vec3 atmosphere(vec3 d){
+  float az=atan(d.x,-d.z);
+  float el=asin(clamp(d.y,-1.,1.));
+  float a=abs(az);
+  float longitude=min(a,.73+.27*(1.-exp(-max(0.,a-.73)/.27)));
+  vec2 uv=vec2(.5+sign(az)*longitude*.5,.575+el/0.75);
+  vec3 c=texture(panorama,uv).rgb;
+  c=mix(c,vec3(${zenith}),smoothstep(.85,1.22,uv.y));
+  return mix(vec3(${light[id].haze.join(',')}),c,smoothstep(-.05,.34,uv.y));
+}`
+}
+
 export function createView(canvas) {
   const engine = createEngine(canvas)
   let current
@@ -36,7 +88,8 @@ export function createView(canvas) {
 }
 
 async function loadCourse(engine, course, onProgress) {
-  const { height } = course
+  const { height, id } = course
+  const palette = light[id]
   const spray = powder()
   let animate, windowCourse, trace
   const world = {
@@ -50,7 +103,7 @@ async function loadCourse(engine, course, onProgress) {
       windowCourse(0, 0, 0, -4)
       return model
     },
-    sky,
+    sky: palette ? horizon(id) : sky,
     aperture: 0,
     environment: { center: [0, 2, 0], resolution: 64 },
     lighting: {
@@ -63,7 +116,7 @@ async function loadCourse(engine, course, onProgress) {
     },
     textures: {
       sprite: plume(),
-      sky: 'peaks.webp',
+      sky: palette ? id + '.webp' : 'peaks.webp',
       cutout: 'conifers.webp',
       snow: 'powder.webp',
       stone: 'rock.webp',
@@ -75,7 +128,7 @@ async function loadCourse(engine, course, onProgress) {
       camera: { near: 0.14, far: 180, fov: 53 },
       sections: { nonCasters: [25] },
       materials: {
-        types: { cutout: 22, snow: 23, ice: 24, cliff: 31 },
+        types: { led: 29, cutout: 22, snow: 23, ice: 24, cliff: 31 },
         surfaces: [
           { id: 27, texture: 'ice', roughness: 0.48, relief: 0.022 },
           { id: 26, texture: 'nylon', roughness: 0.72, relief: 0.0035 },
@@ -95,6 +148,11 @@ async function loadCourse(engine, course, onProgress) {
       volumetrics: false,
       occlusion: { strength: 0.91 },
     },
+  }
+  if (palette) {
+    const { haze, glow, ...lighting } = palette
+    Object.assign(world.lighting, lighting)
+    world.rendering.haze = { color: haze, density: id === 'birch' ? 0.0044 : 0.0032, sunGlow: glow }
   }
   const scene = await engine.load(world, { onProgress })
   const { camera } = scene

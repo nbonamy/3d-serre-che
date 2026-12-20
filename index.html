@@ -10,7 +10,7 @@
   <body data-state="loading">
     <canvas aria-label="Snowboard descent on Col d’Ambre"></canvas>
     <div id="loading">
-      <label for="load-progress"><img src="/peak.svg" alt="" />Col d’Ambre</label>
+      <label for="load-progress"><img src="/peak.svg" alt="" /><span>Col d’Ambre</span></label>
       <progress id="load-progress" value="0" max="1"></progress>
     </div>
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
@@ -29,9 +29,25 @@
         </svg>
       </button>
     </nav>
+    <dialog id="slopes" aria-labelledby="slopes-title">
+      <header>
+        <h2 id="slopes-title">Choose slope</h2>
+        <button id="close" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+        </button>
+      </header>
+      <div id="routes"></div>
+    </dialog>
     <main>
       <div>
-        <div class="eyebrow"><img src="/peak.svg" alt="" />Col d’Ambre <span></span> 1,020 m</div>
+        <div class="eyebrow">
+          <button id="slope" aria-haspopup="dialog" aria-controls="slopes" title="Choose slope">
+            <img src="/peak.svg" alt="" /><b>Col d’Ambre</b
+            ><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <span></span>
+          <div id="distance">1,020 m</div>
+        </div>
         <h1>Alpenglow</h1>
         <div class="hints keys">
           <span><kbd>←</kbd><kbd>→</kbd> Carve</span>

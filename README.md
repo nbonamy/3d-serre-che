@@ -1,10 +1,18 @@
 # Alpenglow
 
-Ride Col d’Ambre from an exposed ridge through a rock chute, two spruce glades and a banked glacier. Each mode saves its own best result in this browser.
+Select the slope name above **Alpenglow** to switch mountains, then choose a mode. Every slope has its own best time or score for each mode. Pause to change slopes during a run.
 
-- **Freeride** rewards speed and flow. Link carves and close calls for speed. Cut through the gaps between trees or take the wide line. Stay left of the ice for more grip.
-- **Freestyle** has nine big jumps. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
-- **Race** has 14 gates. Each miss costs two seconds. Dodge trees and jump over logs and boulders.
+| Slope        | Distance | Pick your line                                                                                                 |
+| ------------ | -------: | -------------------------------------------------------------------------------------------------------------- |
+| Col d’Ambre  |  1,020 m | Link turns through the rock chute and spruce glades. Stay left of the glacier for grip.                        |
+| Black Cape   |  1,540 m | Stay high on the fast spine or carve through the powder channels. Tuck over two rollers and pop off the third. |
+| Silver Birch |  1,180 m | Weave between stands of birch and fir. Straighten out before the frozen lake.                                  |
+| Echo Gorge   |    940 m | Ride high on the alternating banks for side jumps or follow the canyon floor.                                  |
+| Bellfall     |    860 m | Follow the lights up the roof jumps or thread the lower piste through the village.                             |
+
+- **Freeride** rewards speed and flow. Link carves and close calls for speed.
+- **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
+- **Race** runs through timed gates. Each miss costs two seconds. Dodge trees and jump over logs and boulders.
 
 ## Play locally
 
@@ -54,4 +62,4 @@ Each different consecutive landing raises the multiplier by 0.25 up to 2×. Repe
 - `npm run build` creates the production site in `dist/`.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 
-The mountain panorama, tree atlas and material textures are original AI-generated artwork. The rider, terrain, track, powder, lighting and audio run locally.
+The mountain panoramas, tree atlas and material textures are original AI-generated artwork. The rider, terrain, track, powder, lighting and audio run locally.

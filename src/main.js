@@ -7,8 +7,7 @@ import {
   coast,
   dt,
   clamp,
-  finish,
-  gates,
+  slopes,
   canPop,
   canTrick,
   trickName,
@@ -56,7 +55,7 @@ function change(next) {
   if (state === 'finished') {
     const park = r.mode === 'freestyle'
     const format = park ? points : clock
-    const key = 'ambre-best-' + r.mode
+    const key = r.course.id + '-best-' + r.mode
     let best = score(r)
     try {
       const previous = Number(localStorage.getItem(key))
@@ -66,7 +65,7 @@ function change(next) {
       /* Storage can be disabled. */
     }
     const result = {
-      race: r.hits + '/' + gates.length + ' gates · +' + (r.next - r.hits) * 2 + 's',
+      race: r.hits + '/' + r.course.gates.length + ' gates · +' + (r.next - r.hits) * 2 + 's',
       freeride: Math.round(r.peak * 3.6) + ' km/h · ×' + r.bestChain + ' chain',
       freestyle: r.landings + ' landed · Best chain ' + r.bestChain,
     }
@@ -80,7 +79,7 @@ function change(next) {
 function ride(reset = false) {
   if (state === 'loading') return
   if (reset || state !== 'paused') {
-    r = start(r.mode)
+    r = start(r.mode, r.course.id)
     accumulator = 0
   }
   change('riding')
@@ -126,12 +125,12 @@ function updateStats() {
   status.style.color = ''
   if (r.mode === 'race') {
     const split = r.time - r.split < 0.8
-    status.textContent = split && !r.passed ? '+2s' : r.hits + ' / ' + gates.length + ' gates'
+    status.textContent = split && !r.passed ? '+2s' : r.hits + ' / ' + r.course.gates.length + ' gates'
     if (split) status.style.color = r.passed ? '#aaffcb' : '#ffb18e'
   } else if (park) {
     status.textContent = r.chain ? 'Chain ' + r.chain + ' · ×' + multiplier(r) : 'Run score'
   } else status.textContent = r.chain > 1 ? 'Chain ×' + r.chain : r.mode
-  $('#progress').style.transform = 'scaleX(' + r.s / finish + ')'
+  $('#progress').style.transform = 'scaleX(' + r.s / r.course.finish + ')'
 }
 $('#go').onclick = () => ride()
 $('#pause').onclick = () => change('paused')
@@ -169,11 +168,12 @@ $('#grab').onlostpointercapture = () => {
 }
 const held = (...codes) => codes.some((c) => keys.has(c))
 addEventListener('keydown', (e) => {
-  if (state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (picker.open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
+  if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
+  if (c === 'Space' && e.target === $('#slope') && !active()) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
-  if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return ride(true)
@@ -251,11 +251,35 @@ canvas.onlostpointercapture = (e) => {
 const load = createView(canvas)
 const loading = $('#load-progress')
 const modes = document.querySelectorAll('#modes button')
-async function choose(mode) {
-  if (draw && (state === 'loading' || mode === r.mode)) return
+const picker = $('#slopes')
+const distance = (m) => m.toLocaleString('en-US') + ' m'
+$('#slope').onclick = () => {
+  picker.showModal()
+  picker.querySelector('[aria-pressed=true]').focus()
+}
+$('#close').onclick = () => picker.close()
+picker.onclick = (e) => {
+  if (e.target === picker) picker.close()
+}
+for (const slope of Object.values(slopes)) {
+  const button = document.createElement('button')
+  button.dataset.slope = slope.id
+  button.style.backgroundImage = 'url(' + (slope.id === 'ambre' ? 'peaks' : slope.id) + '.webp)'
+  button.innerHTML =
+    '<b>' + slope.name + '</b><small>' + slope.terrain + ' · ' + distance(slope.finish) + '</small>'
+  button.onclick = () => {
+    picker.close()
+    choose(r.mode, slope.id)
+  }
+  $('#routes').append(button)
+}
+async function choose(mode, id = r.course.id) {
+  if (draw && (state === 'loading' || (mode === r.mode && id === r.course.id))) return
   change('loading')
   loading.value = 0
-  const next = start(mode)
+  const next = start(mode, id)
+  const slope = slopes[id]
+  $('#loading span').textContent = slope.name
   try {
     draw = await load(next.course, ({ completed, total }) => {
       // Reserve two steps for course geometry and the first frame.
@@ -270,15 +294,29 @@ async function choose(mode) {
     r = next
     body.dataset.mode = renderer
     body.dataset.run = mode
+    body.dataset.slope = id
+    $('#slope b').textContent = slope.name
+    $('#distance').textContent = distance(slope.finish)
+    for (const button of picker.querySelectorAll('[data-slope]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.slope === id))
+    }
     for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.run === mode))
     $('#objective').textContent = {
-      freeride: 'Link carves and close calls for speed.',
+      freeride: {
+        ambre: 'Link carves and close calls for speed.',
+        cape: 'Tuck over two rollers. Pop off the third.',
+        birch: 'Carve through the trees to the frozen lake.',
+        gorge: 'Ride the banks to carry speed through bends.',
+        bell: 'Take the lit jumps or follow the winding piste.',
+      }[id],
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Swipe sideways to spin or vertically to flip.'
         : 'In air, ← → spin, ↑ ↓ flip. Mix tricks to score more.',
       race: 'Miss a gate and add two seconds.',
     }[mode]
     change('ready')
+    // After picking a slope, Space and Enter should start the new descent.
+    if (document.activeElement === $('#slope')) $('#go').focus({ preventScroll: true })
   } catch (error) {
     console.error(error)
     $('#loading').hidden = true

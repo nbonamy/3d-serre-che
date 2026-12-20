@@ -106,19 +106,28 @@ export function powder(random = Math.random) {
     const speed = r.speed / 23
     // Open ridges catch low sunlight. In the lee of the gorge and trees
     // most of the light in the airborne snow comes from the blue sky.
-    const shade = 0.26 + 0.42 * chute(r.s) + 0.24 * glade(r.s)
+    const depth = r.course.depth(r.x, r.s)
+    const shade =
+      r.course.id === 'ambre'
+        ? 0.26 + 0.42 * chute(r.s) + 0.24 * glade(r.s)
+        : r.course.id === 'bell'
+          ? 0.96
+          : 0.26 + depth * 0.45
+    const twilight = r.course.id === 'bell'
     const force = clamp(
       0.14 + r.pressure * 0.6 + abs(r.lean) * 0.77 + abs(r.slip) * 0.048 + r.impact + Number(brake) * 0.58,
     )
     if (!r.air && dt > 0 && dt < 0.2) {
-      const count = Math.floor((r.ice ? 0.12 : 1) * dt * (385 + 2570 * force) * speed + random())
+      const count = Math.floor(
+        (r.ice ? 0.12 : 1 + depth * 0.32) * dt * (385 + 2570 * force) * speed + random(),
+      )
       const edge = Math.sign(abs(r.slip) > 1.4 ? r.slip : r.lean)
       const board = r.board - r.braking * 0.67
       for (let i = 0; i < count; i++) {
         // Dense grains roll along the surface. The loose plume peels
         // away from this low fan and disperses more slowly.
         const kind = random()
-        const cloud = kind < (r.ice ? 0.05 : 0.24)
+        const cloud = kind < (r.ice ? 0.05 : 0.24 + depth * 0.18)
         const curl = cloud && kind < 0.14
         const side = random() < 0.5 ? 1 : -1
         const spray = r.pressure > 0.11 && !brake && random() < 0.956 ? -edge : side
@@ -147,7 +156,9 @@ export function powder(random = Math.random) {
           textured: cloud,
           color: cloud
             ? random() < shade
-              ? [0.37, 0.51, 0.71]
+              ? twilight
+                ? [0.16, 0.19, 0.39]
+                : [0.37, 0.51, 0.71]
               : [1.14, 1.09, 1.03]
             : random() < 0.32
               ? [2, 2.1, 2.3]
@@ -183,18 +194,18 @@ export function powder(random = Math.random) {
     const sprites = particles.slice(-1550)
     // Wisps across the run and individual spindrift crystals.
     for (let i = 0; i < 24; i++) {
-      const s = ((i * 17.2 - r.s + 1200) % 120) + 10
+      const s = ((i * 17.2 - r.s + 2400) % 120) + 10
       sprites.push({
         x: sin(i * 4.37 + t * 0.15) * 23,
         y: height(0, r.s + s) + 2 + sin(t + i) * 1.5,
         z: -r.s - s,
         size: 5 + 4 * sin(i * 57),
         aspect: 4,
-        opacity: 0.082 * clamp((s - 10) / 20) * clamp((130 - s) / 30),
+        opacity: (twilight ? 0.03 : 0.082) * clamp((s - 10) / 20) * clamp((130 - s) / 30),
       })
     }
     for (let i = 0; i < 115; i++) {
-      const s = ((i * 3.71 - r.s + 1200) % 24) - 3
+      const s = ((i * 3.71 - r.s + 2400) % 24) - 3
       sprites.push({
         x: sin(i * 73 + t * 0.21) * 9,
         y: height(0, r.s + s) + 3 + cos(t * 0.65 + i * 17) * 3,
