@@ -8,6 +8,7 @@
     "test": "node --test tests/*.test.js",
     "smoke": "node tests/ride.js",
     "arcade:test": "node tests/records.js",
+    "multiplayer:test": "node tests/multiplayer.js",
     "engine:local": "npm install --no-save @nbonamy/3d@file:../3d"
   },
   "dependencies": {

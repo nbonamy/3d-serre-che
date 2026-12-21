@@ -84,15 +84,22 @@ export function createView(canvas) {
   const engine = createEngine(canvas)
   let current
   addEventListener('resize', () => current?.resize())
-  return async (course, onProgress, weather = 'sunny', night = false, ride = 'board') => {
-    const view = await loadCourse(engine, course, onProgress, weather, night, ride)
+  return async (
+    course,
+    onProgress,
+    weather = 'sunny',
+    night = false,
+    ride = 'board',
+    multiplayer = false,
+  ) => {
+    const view = await loadCourse(engine, course, onProgress, weather, night, ride, multiplayer)
     current = view
     view.resize()
     return view.draw
   }
 }
 
-async function loadCourse(engine, course, onProgress, weather, night, ride) {
+async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer) {
   const { height, id, terrain } = course
   const masts = id === 'hirafu' && nightRun(course)
   const signs = terrain && signage(course)
@@ -100,15 +107,21 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
   const elevation = terrain ? course.ground : height
   const palette = light[id]
   const spray = powder(Math.random, weather, night)
-  let animate, windowCourse, trace
+  const tracks = multiplayer ? 2 : 1
+  const rivalSpray = multiplayer && powder(Math.random, weather, night)
+  let animate, windowCourse, trace, animateRival, rivalTrace
   const world = {
     build() {
       const b = createModelBuilder(64, { seed: 67 })
       trace = track(b)
-      const setup = terrain ? resort(b, course, night, signs.panel) : mountain(b, stripIndices, course)
+      if (multiplayer) rivalTrace = track(b, 1)
+      const setup = terrain
+        ? resort(b, course, night, signs.panel, tracks)
+        : mountain(b, tracks * stripIndices, course)
       wayfinding(b, course, night, weather === 'fog')
       if (masts) masts.build(b, night)
       animate = rider(b, ride)
+      if (multiplayer) animateRival = rider(b, ride, true)
       const model = b.finish()
       windowCourse = setup(model)
       windowCourse(0, 0, 0, -4, 0)
@@ -240,6 +253,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       return mix(vec3(${world.rendering.haze.color.join(',')}),c,${veil});
     }`
   }
+  if (multiplayer) world.rendering.sprites.capacity += 560
   const scene = await engine.load(world, { onProgress })
   const { camera } = scene
   let lastS = 0,
@@ -255,35 +269,45 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       Math.min(devicePixelRatio, 1.8, Math.sqrt(2350000 / (innerWidth * innerHeight))),
     )
   }
-  function draw(r, t, delta, brake, ghost) {
+  function project(r) {
+    if (!course.world) return r
+    const { e, n, bearing } = course.world(r.x, r.s)
+    return { ...r, x: e, s: n, course: projected, board: r.board + bearing, heading: r.heading + bearing }
+  }
+  function draw(r, t, delta, brake, ghost, other) {
     if (!r.time || r.s < lastS) {
       pan = tilt = lift = rush = 0
       if (lastS > 0) scene.reset()
     }
-    const frame = course.world?.(r.x, r.s)
-    const bearing = frame?.bearing ?? 0
-    const east = frame?.e ?? r.x
-    const north = frame?.n ?? r.s
-    const pose = frame
-      ? {
-          ...r,
-          x: east,
-          s: north,
-          course: projected,
-          board: r.board + bearing,
-          heading: r.heading + bearing,
-        }
-      : r
+    const pose = project(r)
+    const { x: east, s: north } = pose
+    const frame = course.world
+    const bearing = pose.heading - r.heading
+    const facing = pose.heading
+    let extra
+    if (multiplayer) {
+      const rival = project(other)
+      const dx = rival.x - east,
+        ds = rival.s - north
+      const ahead = dx * Math.sin(facing) + ds * Math.cos(facing)
+      const beside = dx * Math.cos(facing) - ds * Math.sin(facing)
+      // Passing riders share snow but never collide or block the follow camera.
+      const close = ride === 'sled' ? 1.1 : 0.66
+      const clear = ahead > close || Math.abs(beside) > close
+      const visible = ahead > -3 && ahead < 180 && clear
+      const rivalSpread = animateRival(scene, visible ? rival : null, t)
+      rivalTrace(scene, other, rivalSpread)
+      if (visible) extra = rivalSpray(null, other, t, delta, other.braking > 0.3, null, rivalSpread)
+    }
     const reset = !r.time || r.s < lastS
     lastS = r.s
     const spread = animate(scene, pose, t)
     trace(scene, r, spread)
-    spray(scene, r, t, delta, brake, ghost, spread)
+    spray(scene, r, t, delta, brake, ghost, spread, extra)
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     const speed = r.time ? clamp(r.speed / 31) : 0.18
     rush = approach(rush, r.boost, 12, delta)
     // Keep the chase camera on the actual line as the piste turns away.
-    const facing = bearing + r.heading
     pan = reset ? facing : approach(pan, facing, 5.6, delta)
     if (frame) {
       const fall =
@@ -296,7 +320,13 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     const portrait = clamp((1.1 - camera.aspect) * 1.6)
     const moving = clamp(r.time * 1.65)
     const shoulder = moving * (1 - 0.39 * portrait)
-    const back = (ride === 'sled' ? 5.38 : 4.02) + 0.55 * speed + lift + portrait * 1.25
+    const startPair = multiplayer ? clamp(1 - r.time / 3) : 0
+    const back =
+      (ride === 'sled' ? 5.38 : 4.02) +
+      0.55 * speed +
+      lift +
+      portrait * 1.25 +
+      startPair * (0.6 + portrait * 1.3)
     const x = east - back * Math.sin(pan) + shoulder * 0.342 * Math.cos(bearing),
       z = -north + back * Math.cos(pan) + shoulder * 0.342 * Math.sin(bearing)
     const y = Math.max(
@@ -323,7 +353,9 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
         0.011 * Math.sin(t * 1.2) +
         0.027 * Math.sin(r.s * 0.054) +
         0.019 * r.impact,
-      -pan + shoulder * 0.078,
+      -pan +
+        shoulder * 0.078 +
+        startPair * (other ? clamp((r.x - other.x) / 1.8, -1, 1) : 0) * (0.075 + portrait * 0.054),
       tilt,
       'YXZ',
     )

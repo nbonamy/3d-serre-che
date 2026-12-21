@@ -23,7 +23,7 @@ page.on('console', (m) => {
 try {
   await mkdir('.check', { recursive: true })
   // The standalone smoke test doesn't require the local arcade server.
-  await page.route('**/3d-games/api/client.js*', (route) =>
+  await page.route('**/api/client.js*', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: 'export const arcade = () => ({ name: "" })' }),
   )
   // Hold one real texture back to observe partial asset progress.

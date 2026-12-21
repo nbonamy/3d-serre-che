@@ -1,0 +1,233 @@
+import { advance, coast, dt, score, start } from './run.js'
+import { resultFor } from './arcade.js'
+import { destinations } from './tour/index.js'
+
+export function validSetup(s) {
+  return (
+    !!s &&
+    typeof s.slope === 'string' &&
+    Object.hasOwn(destinations, s.slope) &&
+    ['board', 'skis', 'sled'].includes(s.ride) &&
+    ['freeride', 'race', 'freestyle'].includes(s.run) &&
+    ['sunny', 'fog', 'snow'].includes(s.weather) &&
+    typeof s.night === 'boolean'
+  )
+}
+
+export function winner(me, other) {
+  if (!me.finished || !other.finished) return null
+  const lead = (resultFor(me) - resultFor(other)) * (me.mode === 'freestyle' ? 1 : -1)
+  return lead === 0 ? 'Tie' : lead > 0 ? 'You win' : 'Rival wins'
+}
+
+// One integer for every physics tick. Eight bits of analog steering,
+// two per rotation axis and five buttons. A one-tick pop survives batching.
+function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab }) {
+  return (
+    (127 + Math.round(127 * turn)) |
+    ((1 + spin) << 8) |
+    ((1 + flip) << 10) |
+    (brake << 12) |
+    (jump << 13) |
+    (tuck << 14) |
+    (drift << 15) |
+    (grab << 16)
+  )
+}
+function validKey(n) {
+  return (
+    Number.isInteger(n) &&
+    n >= 0 &&
+    n < 131072 &&
+    (n & 255) < 255 &&
+    ((n >> 8) & 3) < 3 &&
+    ((n >> 10) & 3) < 3
+  )
+}
+function unpack(n) {
+  return {
+    turn: ((n & 255) - 127) / 127,
+    spin: ((n >> 8) & 3) - 1,
+    flip: ((n >> 10) & 3) - 1,
+    brake: !!(n & 4096),
+    jump: !!(n & 8192),
+    tuck: !!(n & 16384),
+    drift: !!(n & 32768),
+    grab: !!(n & 65536),
+  }
+}
+
+function lane(r, left) {
+  r.x = (left ? -1 : 1) * (r.ride === 'sled' ? 1.17 : 0.94)
+  r.y = r.course.height(r.x, 0)
+  r.vy = (r.course.height(r.x, dt * r.speed) - r.y) / dt
+  return r
+}
+
+function simulate(r, key) {
+  if (r.finished) coast(r)
+  else advance(r, unpack(key))
+}
+
+// Course functions and text chosen in the lobby never travel in a pose.
+function pose({ course, mode, ride, ...data }) {
+  return data
+}
+const schema = pose(start())
+const fields = Object.keys(schema)
+function validPose(data, course) {
+  if (
+    !data ||
+    data.s < 0 ||
+    data.s > course.finish + 500 ||
+    Math.abs(data.x) > 20000 ||
+    data.next < 0 ||
+    data.next > course.gates.length ||
+    !Number.isInteger(data.next)
+  )
+    return false
+  return fields.every((k) => {
+    const v = data[k]
+    if (schema[k] === null)
+      return (
+        v === null ||
+        (typeof v?.name === 'string' && Number.isFinite(v.points) && Number.isFinite(v.multiplier))
+      )
+    if (typeof schema[k] === 'number') return Number.isFinite(v) && Math.abs(v) < 1e9
+    return typeof v === typeof schema[k]
+  })
+}
+function restore(r, data) {
+  for (const k of fields) r[k] = data[k]
+}
+
+// Record when each rider first crossed each metre. Interpolating between
+// confirmed positions keeps packet delay out of the split, including on
+// the guest where the host only sends about 20 positions per second.
+class Splits {
+  times = [0]
+  distance = 0
+  time = 0
+  at(r, mark) {
+    const s = Math.min(r.s, r.course.finish)
+    if (s < this.distance) this.times.length = Math.floor(s) + 1
+    for (let m = this.times.length; m <= s; m++) {
+      this.times[m] = this.time + ((m - this.distance) / (s - this.distance)) * (r.time - this.time)
+    }
+    this.distance = s
+    this.time = r.time
+    // Count time spent stuck, even if the trailing rider hasn't moved.
+    if (s === mark) return r.time
+    const m = Math.floor(mark)
+    const end = Math.min(m + 1, s)
+    const next = this.times[m + 1] ?? r.time
+    return this.times[m] + ((mark - m) / (end - m)) * (next - this.times[m])
+  }
+}
+
+// Riders do not collide. The host can run the guest a few ticks behind,
+// using the exact inputs sampled on their device, never their score or position.
+export class Heat {
+  tick = 0
+  peerTick = 0
+  ack = 0
+  pending = []
+  key = pack({})
+  peerKey = pack({})
+  constructor(host, rider) {
+    this.host = host
+    this.me = lane(rider, host)
+    this.other = lane(start(rider.mode, rider.course, rider.ride), !host)
+    this.mine = new Splits()
+    this.theirs = new Splits()
+  }
+  // Positive means you're ahead. Compare at the last shared position,
+  // then include the penalties already on each rider's clock.
+  standings() {
+    const { me, other } = this
+    if (me.mode === 'freestyle') return { you: me.points, rival: other.points, gap: me.points - other.points }
+    const mark = Math.min(me.s, other.s, me.course.finish)
+    // Subtract the displayed times so rounding cannot change the margin.
+    // At the finish use the same millisecond precision as the official result.
+    const done = me.finished && other.finished
+    const scale = done ? 1000 : 100
+    const split = (r, times) =>
+      done ? resultFor(r) : Math.round((times.at(r, mark) + (score(r) - r.time)) * scale)
+    const you = split(me, this.mine)
+    const rival = split(other, this.theirs)
+    return { you: you / scale, rival: rival / scale, gap: (rival - you) / scale, mark }
+  }
+  step(target, read, after) {
+    const until = Math.min(target, this.tick + 120)
+    while (this.tick < until) {
+      this.key = pack(this.me.finished ? {} : read())
+      if (!this.host) this.pending.push(this.key)
+      simulate(this.me, this.key)
+      this.tick++
+      after?.()
+    }
+  }
+  inputs() {
+    return { from: this.ack, keys: this.pending.slice(0, 240) }
+  }
+  accept({ from, keys }) {
+    if (
+      !this.host ||
+      !Number.isSafeInteger(from) ||
+      from < 0 ||
+      from > this.peerTick ||
+      !Array.isArray(keys) ||
+      keys.length > 240 ||
+      !keys.every(validKey)
+    )
+      return
+    const end = Math.min(this.tick, from + keys.length)
+    while (this.peerTick < end) {
+      this.peerKey = keys[this.peerTick++ - from]
+      simulate(this.other, this.peerKey)
+    }
+  }
+  snapshot(checkpoint) {
+    return {
+      tick: this.tick,
+      key: this.key,
+      leader: pose(this.me),
+      ack: this.peerTick,
+      guest: checkpoint ? pose(this.other) : undefined,
+    }
+  }
+  sync({ tick, key, leader, ack, guest }) {
+    if (
+      this.host ||
+      !Number.isSafeInteger(tick) ||
+      tick < this.peerTick ||
+      !validKey(key) ||
+      !Number.isSafeInteger(ack) ||
+      ack < this.ack ||
+      ack > this.tick ||
+      ack > tick ||
+      !validPose(leader, this.me.course) ||
+      (guest !== undefined && !validPose(guest, this.me.course))
+    )
+      return false
+    restore(this.other, leader)
+    this.peerKey = key
+    this.peerTick = tick
+    this.pending.splice(0, ack - this.ack)
+    this.ack = ack
+    if (guest) {
+      restore(this.me, guest)
+      // Reapply only inputs still in flight after a host checkpoint.
+      for (const n of this.pending) simulate(this.me, n)
+    }
+    return true
+  }
+  opponent() {
+    // Bridge short network gaps at render rate. Never predict a second jump
+    // or feed the estimated position back into scoring or collision logic.
+    const preview = { ...this.other }
+    const held = this.peerKey & ~8192
+    for (let i = 0; i < Math.min(this.tick - this.peerTick, 30); i++) simulate(preview, held)
+    return preview
+  }
+}

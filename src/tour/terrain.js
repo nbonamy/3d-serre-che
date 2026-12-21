@@ -38,7 +38,7 @@ function summit(b, terrain) {
   b.emit(g, [0.85, 0.89, 0.97, 28])
 }
 
-export function relief(b, course) {
+export function relief(b, course, tracks = 1) {
   const grid = new BufferGeometry()
   const count = vertices * steps.length
   for (const name of ['position', 'normal'])
@@ -159,14 +159,14 @@ export function relief(b, course) {
       upload(index, first, cursor - first)
     }
     return (e, n) => {
-      let first = stripIndices
+      let first = tracks * stripIndices
       for (let i = 0; i < levels.length; i++) {
         const level = levels[i],
           step = level.step,
           prev = levels[i - 1]
         const x = (round(e / (8 * step)) * 8 - cells / 2) * step
         const y = (round(n / (8 * step)) * 8 - cells / 2) * step
-        const base = stripVertices + i * vertices
+        const base = tracks * stripVertices + i * vertices
         level.changed = x !== level.x || y !== level.y
         if (level.changed) {
           level.x = x

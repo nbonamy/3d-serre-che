@@ -16,7 +16,8 @@ const rows = 54
 // A buried row at each takeoff and landing separates the two grooves.
 export const stripVertices = rows * cross.length
 export const stripIndices = (rows - 1) * (cross.length - 1) * 6
-export function track(b) {
+export function track(b, index = 0) {
+  const offset = index * stripVertices
   b.patch(cross.length - 1, rows - 1, () => [0, -400, 0], [1, 1, 1, 25])
   const samples = []
   let last = 0,
@@ -80,7 +81,7 @@ export function track(b) {
     for (let i = 0; i < rows; i++) {
       const section = samples[Math.max(0, samples.length - rows + i)]
       for (let j = 0; j < cross.length; j++) {
-        const n = i * cross.length + j
+        const n = offset + i * cross.length + j
         if (!section) {
           position.setXYZ(n, 0, -400, 0)
           continue
@@ -92,7 +93,7 @@ export function track(b) {
       }
     }
     for (const a of [position, normal, pigment]) {
-      a.addUpdateRange(0, rows * cross.length * a.itemSize)
+      a.addUpdateRange(offset * a.itemSize, stripVertices * a.itemSize)
       a.needsUpdate = true
     }
   }
@@ -141,7 +142,7 @@ function snowfall(sprites, r, t) {
 export function powder(random = Math.random, weather = 'sunny', night = false) {
   let particles = [],
     last = 0
-  return (scene, r, t, delta, brake, ghost, spread = 0.202) => {
+  return (scene, r, t, delta, brake, ghost, spread = 0.202, extra) => {
     const { height } = r.course
     if (r.time < last) particles = []
     const dt = r.time - last
@@ -245,7 +246,11 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
         : clamp(depth / 1.45)
       p.opacity = p.alpha * clamp(1 - p.age / p.life) * veil
     }
+    // The second rider contributes only a plume. Project both trails and
+    // submit the atmosphere once, from the local camera.
+    if (!scene) return particles.slice(-560)
     const sprites = particles.slice(-1550)
+    if (extra) sprites.push(...extra)
     // Wisps across the run and individual spindrift crystals.
     for (let i = 0; i < 24; i++) {
       const s = ((i * 17.2 - r.s + 24000) % 120) + 10

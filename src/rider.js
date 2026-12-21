@@ -9,9 +9,16 @@ const { sin, cos, abs } = Math
 const black = [0.009, 0.014, 0.026, 8],
   rubber = [0.025, 0.032, 0.047, 8],
   pants = [0.076, 0.134, 0.178, 26]
-const shell = [2.58, 0.16, 0.022, 26],
-  dark = [0.85, 0.029, 0.006, 8],
-  gold = [1.45, 0.49, 0.032, 8]
+const orange = {
+  shell: [2.58, 0.16, 0.022, 26],
+  dark: [0.85, 0.029, 0.006, 8],
+  accent: [1.45, 0.49, 0.032, 8],
+}
+const blue = {
+  shell: [0.014, 0.35, 2.85, 26],
+  dark: [0.011, 0.086, 0.83, 8],
+  accent: [0.085, 1.64, 2.1, 8],
+}
 const pack = [0.038, 0.064, 0.084, 26],
   white = [0.96, 0.965, 0.9, 9],
   trim = [0.34, 0.4, 0.43, 9]
@@ -33,11 +40,11 @@ function garment(b, rings, m, fold = 0.004, length = 1) {
   )
 }
 
-function deck(b) {
+function deck(b, { shell, accent }) {
   // Rounded nose and tail, camber and a narrow waist between bindings.
   for (const [dy, m] of [
     [0.013, black],
-    [-0.006, gold],
+    [-0.006, accent],
   ]) {
     b.patch(
       10,
@@ -62,7 +69,7 @@ function deck(b) {
         const z = 2 * u - 1
         return [side * (0.129 + 0.023 * z * z), -0.006 + 0.019 * t + 0.105 * z ** 12, 0.723 * z]
       },
-      gold,
+      accent,
     )
     b.group(0, 0.02, side * 0.286, side * 0.29, () => {
       b.round(0, 0.023, 0, 0.26, 0.048, 0.15, 0.016, trim)
@@ -91,7 +98,7 @@ function deck(b) {
       m,
     )
   }
-  b.box(0, 0.029, 0.55, 0.175, 0.008, 0.036, gold)
+  b.box(0, 0.029, 0.55, 0.175, 0.008, 0.036, accent)
   b.box(0, 0.032, 0.61, 0.175, 0.008, 0.022, white)
 }
 
@@ -123,7 +130,7 @@ function bib(b) {
   )
 }
 
-function coat(b) {
+function coat(b, { shell, dark, accent }) {
   garment(
     b,
     [
@@ -195,17 +202,17 @@ function coat(b) {
       false,
       10,
     )
-    b.rod([k * 0.116, 0.385, 0.274], [k * 0.135, 0.335, 0.261], 0.007, gold)
+    b.rod([k * 0.116, 0.385, 0.274], [k * 0.135, 0.335, 0.261], 0.007, accent)
     b.rod([k * 0.088, 0.264, 0.291], [0, 0.211, 0.292], 0.004, trim)
     b.rod([k * 0.091, 0.427, 0.282], [k * 0.101, 0.392, 0.28], 0.009, rubber)
   }
   b.round(0, 0.134, -0.16, 0.06, 0.048, 0.03, 0.008, trim)
   b.rod([0, 0.146, -0.147], [0, 0.401, -0.16], 0.008, black)
-  b.round(0.132, 0.34, 0.244, 0.019, 0.082, 0.018, 0.006, gold)
+  b.round(0.132, 0.34, 0.244, 0.019, 0.082, 0.018, 0.006, accent)
   b.round(0, 0.164, 0.238, 0.246, 0.111, 0.094, 0.035, black)
 }
 
-function helmet(b) {
+function helmet(b, { accent }) {
   b.oval(0, 0.016, -0.009, 0.139, 0.151, 0.157, black)
   b.oval(0, 0.076, -0.015, 0.15, 0.133, 0.168, white, null, 28)
   b.oval(0, 0.043, 0, 0.153, 0.045, 0.163, black)
@@ -214,19 +221,19 @@ function helmet(b) {
   for (const k of [-1, 1]) {
     b.rod([k * 0.03, 0.114, 0.145], [k * 0.07, 0.106, 0.133], 0.008, rubber)
     b.rod([k * 0.03, 0.138, 0.133], [k * 0.067, 0.131, 0.122], 0.007, rubber)
-    b.rod([k * 0.074, 0.042, 0.14], [k * 0.114, 0.042, 0.109], 0.01, gold)
+    b.rod([k * 0.074, 0.042, 0.14], [k * 0.114, 0.042, 0.109], 0.01, accent)
   }
   b.oval(0, 0.039, -0.111, 0.149, 0.063, 0.076, rubber)
   b.oval(0, 0.04, -0.126, 0.14, 0.054, 0.072, [1, 0.27, 0.03, 3])
   for (const side of [-1, 1]) {
     b.oval(side * 0.132, -0.016, 0, 0.022, 0.065, 0.059, rubber)
-    b.box(side * 0.15, 0.045, 0.009, 0.011, 0.036, 0.043, gold)
+    b.box(side * 0.15, 0.045, 0.009, 0.011, 0.036, 0.043, accent)
     for (let i = 0; i < 3; i++)
       b.oval(side * 0.059, 0.191 - i * 0.015, 0.028 + i * 0.026, 0.013, 0.008, 0.021, black, [0.56, 0, 0])
   }
 }
 
-function limb(b, leg, upper) {
+function limb(b, leg, upper, { shell, dark, accent }) {
   const length = leg ? legSegment : upper ? upperArm : forearm
   const cloth = (rings, m, fold) => garment(b, rings, m, fold, length)
   const r = leg ? (upper ? 0.111 : 0.094) : 0.089
@@ -289,7 +296,7 @@ function limb(b, leg, upper) {
         [0.38, 0.096],
         [0.48, 0.094],
       ],
-      gold,
+      accent,
     )
     cloth(
       [
@@ -383,14 +390,20 @@ function frost(b, key, patches) {
   }
 }
 
-export function rider(b, ride = 'board') {
+export function rider(b, ride = 'board', rival = false) {
+  const palette = rival ? blue : orange
+  const parts = []
+  const buried = pose(v(0, -400, 0))
+  let hidden = false
   const skis = ride === 'skis',
     sled = ride === 'sled',
     forward = skis || sled
   const part = (fn, patches = []) => {
     const key = {}
-    b.movable(key, () => fn(b))
-    return patches.length ? frost(b, key, patches) : (put, matrix) => put(key, matrix)
+    b.movable(key, () => fn(b, palette))
+    const move = patches.length ? frost(b, key, patches) : (put, matrix) => put(key, matrix)
+    parts.push(move)
+    return move
   }
   const board = skis
       ? null
@@ -436,7 +449,7 @@ export function rider(b, ride = 'board') {
     pole: skis ? part(pole) : null,
     parts: [0, 1, 2, 3].map((i) =>
       part(
-        () => limb(b, i < 2, i % 2 === 0),
+        () => limb(b, i < 2, i % 2 === 0, palette),
         [
           [
             [156, 270, 49, 94][i],
@@ -456,6 +469,12 @@ export function rider(b, ride = 'board') {
     ),
   }))
   return (scene, r, t) => {
+    if (!r) {
+      if (!hidden) for (const move of parts) move(scene.model.updateTransform, buried, 0)
+      hidden = true
+      return
+    }
+    hidden = false
     const { height } = r.course
     const { x, s, y, turn, heading, air, impact } = r
     // Rotate the entire articulated pose around the rider's centre
@@ -474,7 +493,7 @@ export function rider(b, ride = 'board') {
     if (stance) {
       const body = stance(r, t)
       if (board) put(board, body.base)
-      scene.uniforms.groundTransform.value.copy(body.ground)
+      if (!rival) scene.uniforms.groundTransform.value.copy(body.ground)
       put(seat, body.pelvis)
       put(jacket, body.torso)
       put(head, body.head)
@@ -508,7 +527,7 @@ export function rider(b, ride = 'board') {
     const base = pose(v(x, y + 0.012 + abs(sin(roll)) * 0.115, -s), pitch, yaw, roll)
     put(board, base)
     drive(put, base, r, t)
-    scene.uniforms.groundTransform.value.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
+    if (!rival) scene.uniforms.groundTransform.value.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
     const flex =
       0.06 * r.stumble +
       0.046 * abs(lean) +

@@ -33,6 +33,16 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
 - **Race** runs through timed gates. Each miss costs two seconds. Dodge trees and jump over logs and boulders.
 
+## Multiplayer
+
+Choose **Multiplayer → Create game** and tap the six-character room code to copy it. Your friend opens **Multiplayer**, enters the code and selects **Join game**. The host picks the terrain, ride, mode and weather, then selects **Start run**. The countdown begins when both players have loaded the mountain.
+
+You always wear orange. Your rival wears blue. You can pass through each other. Fastest time wins in Freeride and Race, including missed gates in Race. Most points wins in Freestyle. Multiplayer results stay in the room, separate from solo records and ghosts.
+
+The scoreboard shows how far ahead or behind you are. Timed runs compare both riders at the same distance, including any penalties. Freestyle compares points from landed tricks.
+
+Either rider can pause. The host can resume or select the slope name to change the setup. A brief disconnect pauses the run while the rider reconnects. At the finish, the host can choose **Rematch** or **Change run**. Both riders stay in the same room with the same code.
+
 ## Records and ghosts
 
 Open **Records** to compare **Mine** (your saved runs in this browser) with **All-time** (each player's best). Choose **Ghost** beside a result to follow its trail on your next run. The gap shows how many metres you're ahead (+) or behind (−). Ghosts can't collide with you.
@@ -95,6 +105,7 @@ Each different consecutive landing raises the multiplier by 0.25 up to 2×. Repe
 
 - `npm test` exercises physics, course lines, tricks, scoring and the finish.
 - `npm run arcade:test` checks saving, retry, offline play, ghost replay and game selection in Chromium. It writes test runs to the local [arcade server](../3d-games-server/INTEGRATION.md) at `127.0.0.1:8787`. Start that server before testing records.
+- `npm run multiplayer:test` runs two independent Chromium players through the local game server at `127.0.0.1:8787`. It checks race times, Freestyle scores, reconnecting and changing runs in the same room. It reports WebSocket update rates, traffic and latency.
 - `npm run build` creates the production site in `dist/`.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 

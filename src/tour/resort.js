@@ -6,8 +6,8 @@ import { lifts } from './lifts.js'
 import { landmarks } from './landmarks.js'
 import { markers } from './signs.js'
 
-export function resort(b, course, night, panel) {
-  const shape = relief(b, course)
+export function resort(b, course, night, panel, tracks = 1) {
+  const shape = relief(b, course, tracks)
   outcrops(b, course)
   forest(b, course)
   village(b, course, night)

@@ -16,7 +16,7 @@ let client,
 // import can be cached by the browser, so retry it under a fresh URL.
 async function connect() {
   if (!client) {
-    const url = '/3d-games/api/client.js' + (attempt ? '?retry=' + attempt : '')
+    const url = '/api/client.js' + (attempt ? '?retry=' + attempt : '')
     try {
       const { arcade } = await import(/* @vite-ignore */ url)
       client = arcade('alpenglow')

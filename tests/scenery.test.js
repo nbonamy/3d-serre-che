@@ -87,3 +87,19 @@ test('twin ski cuts follow the stance and bury both outer edges', () => {
     assert.ok(row.some((p) => Math.abs(p.x - spread) < 0.00001))
   }
 })
+
+test('two riders cut separate strips of snow without touching the terrain', () => {
+  const b = createModelBuilder(64)
+  const local = track(b)
+  const rival = track(b, 1)
+  const scene = { model: b.finish() }
+  const { position } = scene.model.geometry.attributes
+  const rider = start('freeride')
+  Object.assign(rider, { time: 1, s: 10, x: -1 })
+  local(scene, rider)
+  const left = position.array.slice(0, position.array.length / 2)
+  rival(scene, { ...rider, x: 1 })
+  assert.deepEqual(position.array.slice(0, left.length), left)
+  assert.ok(position.getX(position.count - 1) > 0.55)
+  assert.ok(position.getX(position.count / 2 - 1) < -0.55)
+})

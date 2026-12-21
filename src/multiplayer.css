@@ -1,0 +1,419 @@
+/* Room entry shares the top row with the return link, even on a phone. */
+#multiplayer,
+#leave-lobby,
+#exit-room,
+#cancel-load {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  border: 1px solid #ffffff36;
+  background: #102037c9;
+  font-size: 13px;
+  font-weight: 650;
+}
+#multiplayer svg {
+  width: 23px;
+  stroke: none;
+}
+#multiplayer,
+#leave-lobby {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  top: calc(10px + env(safe-area-inset-top));
+}
+#multiplayer:hover,
+#leave-lobby:hover,
+#exit-room:hover,
+#invite button:hover,
+#copy-code:hover {
+  background-color: #30455f;
+}
+body:not([data-room]) :is(#room-strip, #leave-lobby, #exit-room, #duel-scores, #cancel-load),
+#change-run,
+[data-room][data-run='freestyle'] time,
+body[data-room] :is(#restart, #multiplayer, #finish-records, .records-tools),
+body[data-state='countdown'] main,
+body[data-room='guest'] #slope svg,
+body[data-room] #start:disabled svg,
+body[data-room] #go:disabled svg {
+  display: none;
+}
+#invite {
+  margin: auto;
+  width: min(92vw, 400px);
+  max-height: 94dvh;
+  padding: clamp(18px, 4vw, 27px);
+  background: linear-gradient(148deg, #203854, #0d1b2d);
+  border: 1px solid #45566d;
+  border-radius: 22px;
+  color: white;
+  box-shadow: 0 24px 80px #030e2050;
+  touch-action: pan-y;
+}
+#invite::backdrop {
+  background: #030e20b8;
+  backdrop-filter: blur(7px);
+}
+#invite header,
+#invite #create-game,
+#copy-code,
+#room-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#invite h2 {
+  font: var(--display);
+  text-transform: uppercase;
+  font-size: 40px;
+}
+#invite button {
+  padding: 12px 17px;
+  border-radius: 26px;
+  background: #ffffff18;
+}
+#invite #cancel-invite {
+  width: 36px;
+  height: 36px;
+  font-size: 24px;
+  line-height: 1;
+  padding: 0;
+}
+#invite #create-game {
+  width: 100%;
+  margin: 24px 0 20px;
+  background: var(--orange);
+  padding: 15px 20px;
+  font-size: 16px;
+  font-weight: 720;
+}
+#invite #create-game:hover {
+  background: #ff713d;
+}
+#join-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+#join-game label {
+  grid-column: 1/-1;
+  font-size: 13px;
+  color: #c8d7e8;
+}
+#invite-code {
+  min-width: 0;
+  text-align: center;
+  border: 1px solid #45566d;
+  border-radius: 12px;
+  color: white;
+  background: #081628;
+  text-transform: uppercase;
+  font:
+    750 19px 'Inter Variable',
+    sans-serif;
+  letter-spacing: 0.14em;
+  user-select: text;
+}
+#invite-code:focus {
+  outline: 2px solid #83ceff;
+}
+#invite-code::placeholder {
+  color: #75879e;
+}
+#room-error:not(:empty) {
+  margin-top: 16px;
+  color: #ffbe97;
+}
+#room-strip {
+  gap: clamp(12px, 2vw, 24px);
+}
+#copy-code {
+  background: #08152588;
+  border: 1px solid #ffffff29;
+  border-radius: 14px;
+  padding: 8px 14px;
+  text-align: left;
+  gap: 18px;
+}
+#copy-label {
+  display: block;
+  color: #b9c9de;
+  font-size: 11px;
+}
+#room-code {
+  font-size: 21px;
+  letter-spacing: 0.1em;
+  user-select: all;
+}
+#copy-code svg {
+  color: #ff975e;
+  width: 18px;
+}
+#seats {
+  font-size: 13px;
+  color: #c5d5e8;
+}
+#seats:before {
+  content: '';
+  display: inline-block;
+  vertical-align: 1px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  background: #4db8ff;
+  box-shadow: 0 0 0 4px #4db8ff22;
+}
+#seats.waiting:before {
+  background: #97a9be;
+  box-shadow: none;
+}
+[data-room] button:disabled {
+  transform: none;
+  opacity: 1;
+  cursor: default;
+  transition: none;
+}
+[data-room] :is(#start, #go):disabled {
+  background: #253950;
+  color: #bfcee2;
+  box-shadow: none;
+}
+#countdown:not(:empty),
+#room-notice:not(:empty) {
+  position: absolute;
+  pointer-events: none;
+  background: #08192dda;
+  color: white;
+  border-radius: 30px;
+  font-size: 13px;
+  padding: 10px 15px;
+}
+#room-notice:not(:empty),
+#countdown:not(:empty) {
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#room-notice:not(:empty) {
+  z-index: 3;
+  top: 7%;
+  text-align: center;
+  min-width: 190px;
+}
+#countdown:not(:empty) {
+  font: var(--display);
+  font-size: clamp(58px, 11vh, 106px);
+  background: none;
+  text-shadow:
+    0 3px 25px #0f244ca8,
+    0 1px 5px #0f244c4d;
+  top: 11%;
+}
+@media (max-width: 1180px) {
+  [data-room] #setup .hints {
+    display: none;
+  }
+}
+@media (max-width: 600px), (max-height: 620px) {
+  #multiplayer,
+  #leave-lobby {
+    top: calc(3px + env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    font-size: 12px;
+    min-height: 33px;
+    padding: 6px 11px;
+  }
+  #countdown:not(:empty) {
+    top: 14%;
+  }
+  #room-strip {
+    gap: 10px;
+  }
+  #copy-code {
+    padding: 5px 10px;
+    gap: 7px;
+    border-radius: 10px;
+  }
+  #room-code {
+    font-size: 16px;
+  }
+  #seats {
+    font-size: 11px;
+    max-width: 85px;
+  }
+}
+@media (max-width: 390px) {
+  #copy-code svg,
+  #seats:before {
+    display: none;
+  }
+  #seats {
+    max-width: 75px;
+  }
+  #invite-code {
+    letter-spacing: 0.07em;
+    font-size: 16px;
+  }
+}
+@media (max-width: 359px) {
+  #multiplayer svg,
+  #seats {
+    display: none;
+  }
+}
+
+/* The same split follows the rider from the hill to the finish. */
+#duel-scores {
+  --size: clamp(32px, 3.5vw, 46px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(calc(var(--size) * 7.8), 90vw);
+  border-radius: 15px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(115deg, #162e48ef, #0a1a31eb);
+  box-shadow: 0 4px 20px #06192f30;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+aside #duel-scores {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+}
+#duel-scores > div:not(:last-child) {
+  padding: 10px 0;
+  border-top: 3px solid var(--orange);
+}
+#duel-scores #rival {
+  border-color: #47baff;
+  background: #64bfff0a;
+}
+#duel-scores span {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #ffab7b;
+}
+#rival span {
+  color: #7fd6ff;
+}
+#my-score,
+#rival-score {
+  display: block;
+  font: var(--display);
+  font-size: var(--size);
+  margin-top: 4px;
+}
+[data-run='freestyle'] :is(#my-score, #rival-score)::after {
+  content: ' pts';
+  font-size: 0.53em;
+  font-weight: inherit;
+}
+#duel-delta {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #071528d9;
+  padding: 9px 14px;
+}
+#duel-delta #duel-mark {
+  color: #c6d5e6;
+  letter-spacing: 0.03em;
+  font-size: 11px;
+}
+#duel-mark:empty {
+  display: none;
+}
+[data-run='freestyle'] #duel-delta {
+  justify-content: center;
+}
+#duel-gap {
+  font-size: clamp(16px, 1.65vw, 21px);
+  font-weight: 800;
+}
+#duel-gap[data-lead='Ahead'] {
+  color: #75ffd4;
+}
+#duel-gap[data-lead='Behind'] {
+  color: #ff9a83;
+}
+body[data-room][data-state='finished'] #result {
+  display: flex;
+  white-space: normal;
+}
+[data-room][data-state='finished'] #exit-room {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  top: calc(16px + env(safe-area-inset-top));
+}
+[data-room][data-state='finished'] .actions {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+[data-room='host'][data-state='finished'] #change-run {
+  display: block;
+  font-size: 17px;
+  font-weight: 720;
+  border-radius: 99px;
+  padding: 16px 24px;
+  background: #11253de6;
+  border: 1px solid #ffffff69;
+}
+[data-room='host'][data-state='finished'] #change-run:hover {
+  background-color: #30455f;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  aside #duel-scores {
+    --size: clamp(26px, 7.6vw, 30px);
+    top: calc(10px + env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    width: min(246px, 100vw - 130px);
+    border-radius: 12px;
+  }
+  #duel-scores > div:not(:last-child) {
+    padding: 7px 0;
+  }
+  #duel-delta {
+    padding: 8px 10px;
+  }
+  #duel-delta #duel-mark {
+    font-size: 10px;
+  }
+  #duel-gap {
+    font-size: 15px;
+  }
+  [data-room][data-state='finished'] :is(#go, #change-run) {
+    padding: 13px 17px;
+    font-size: 15px;
+    gap: 8px;
+  }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  [data-room][data-state='finished'] .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  [data-room][data-state='finished'] #go {
+    justify-content: center;
+  }
+}
+@media (max-width: 360px) {
+  aside #duel-mark:not(:empty),
+  aside :is(#my-score, #rival-score)::after {
+    display: none;
+  }
+  aside #duel-delta {
+    justify-content: center;
+  }
+}

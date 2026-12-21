@@ -17,6 +17,9 @@ import {
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
 import { openRecords } from './records.js'
 import { destinations, tour, courseFor } from './tour/index.js'
+import { Heat, winner } from './duel.js'
+import { Match } from './match.js'
+import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -26,8 +29,10 @@ const body = document.body,
   grabShifts = new Set()
 let r = start('freeride'),
   capture = recorder(),
+  match,
   finish,
   draw,
+  pairView = false,
   grab = false,
   state = 'welcome',
   pointer,
@@ -38,20 +43,24 @@ let r = start('freeride'),
   elapsed = 0,
   last = 0
 const pad = (n) => String(n).padStart(2, '0')
-const clock = (t) => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + pad(Math.floor(t * 100) % 100)
+const clock = (t, digits = 2) => {
+  const unit = 10 ** digits
+  const ticks = Math.floor(t * unit + 1e-7)
+  const seconds = Math.floor(ticks / unit)
+  return Math.floor(seconds / 60) + ':' + pad(seconds % 60) + '.' + String(ticks % unit).padStart(digits, '0')
+}
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
+const scoreboard = $('#duel-scores')
 
 function change(next) {
   state = body.dataset.state = next
-  keys.clear()
-  grabShifts.clear()
-  pointer = null
-  preload = null
-  spinFinger = null
-  jump = false
-  grab = false
+  clearControls()
+  if (!active()) audio.silence()
+  if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
+  else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
+  if (match && !active()) return matchOverlay()
   if (active()) {
     if (!r.time) {
       capture = recorder()
@@ -62,7 +71,6 @@ function change(next) {
     updateStats()
     return
   }
-  audio.silence()
   if (state === 'finished') {
     finish = { value: resultFor(r), ghost: capture(r) }
     const result = {
@@ -78,7 +86,26 @@ function change(next) {
   } else $('h1').textContent = state === 'paused' ? 'Paused' : 'Alpenglow'
   $('#go span').textContent = state === 'finished' ? 'Ride again' : state === 'paused' ? 'Resume' : 'Drop in'
 }
+function clearControls() {
+  keys.clear()
+  grabShifts.clear()
+  pointer = null
+  preload = null
+  spinFinger = null
+  jump = false
+  grab = false
+}
+function pause() {
+  if (match) match.pause()
+  else change('paused')
+}
 function ride(reset = false) {
+  if (match) {
+    if (reset || !match.host) return
+    if (state === 'paused') match.resume()
+    if (state === 'finished') match.start()
+    return
+  }
   if (state === 'loading') return
   if (reset || state !== 'paused') {
     r = start(r.mode, r.course, r.ride)
@@ -152,7 +179,7 @@ function updateStats() {
   $('#progress').style.transform = 'scaleX(' + r.s / r.course.finish + ')'
 }
 $('#go').onclick = () => ride()
-$('#pause').onclick = () => change('paused')
+$('#pause').onclick = pause
 $('#restart').onclick = () => ride(true)
 $('#audio').onclick = mute
 // Track the originating key or finger. A button already held across a
@@ -206,8 +233,13 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return ride(true)
   if (c === 'Escape' || c === 'KeyP') {
-    if (active()) change('paused')
+    if (active() || state === 'countdown') pause()
     else if (state === 'paused') ride()
+    return
+  }
+  // A late carve or tuck must not dismiss a shared pause or start a rematch.
+  if (match && !active()) {
+    if (c === 'Enter') ride()
     return
   }
   // Read held directions at each physics tick, across takeoff and landing.
@@ -228,15 +260,17 @@ addEventListener('keyup', (e) => {
   releaseJump(e.code)
 })
 addEventListener('blur', () => {
-  if (active()) change('paused')
+  if (match) clearControls()
+  else if (active()) change('paused')
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && active()) change('paused')
+  if (document.hidden && (active() || state === 'countdown')) pause()
 })
 const canvas = $('canvas')
 canvas.onpointerdown = (e) => {
-  if (state === 'loading' || pointer) return
+  if (state === 'loading' || pointer || (match && !active())) return
   if (!active()) ride()
+  if (!active()) return
   canvas.setPointerCapture(e.pointerId)
   pointer = {
     id: e.pointerId,
@@ -269,7 +303,7 @@ const distance = (m) => m.toLocaleString('en-US') + ' m'
 let current = { ride: 'board', slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
 let pending
 if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
-  for (const link of document.querySelectorAll('.back-menu')) link.href = 'http://127.0.0.1:8787/3d-games/'
+  for (const link of document.querySelectorAll('.back-menu')) link.href = 'http://127.0.0.1:8787/'
 $('#records').onclick = () => openRecords(pending, null, refresh)
 $('#finish-records').onclick = () => openRecords(current, finish, refreshFinish)
 function refreshFinish() {
@@ -283,8 +317,9 @@ function refreshFinish() {
   $('#finish-records').textContent = current.ghost ? label + ' · Ghost ' + current.ghost.name : label
 }
 function setup() {
-  pending = { ...current }
-  $('#close').hidden = !draw
+  pending = { ...(match?.settings ?? current) }
+  $('#close').hidden = !!match || !draw
+  lobby(match)
   refresh()
   picker.showModal()
   picker.scrollTop = 0
@@ -297,10 +332,11 @@ function revealRoute() {
   }
 }
 window.addEventListener('resize', revealRoute)
-$('#slope').onclick = setup
+$('#slope').onclick = () => (match ? match.lobby() : setup())
+$('#change-run').onclick = () => match?.lobby()
 $('#close').onclick = () => picker.close()
 picker.oncancel = (e) => {
-  if (!draw) e.preventDefault()
+  if (match || !draw) e.preventDefault()
 }
 for (const slope of Object.values(destinations)) {
   const button = document.createElement('button')
@@ -366,11 +402,12 @@ function refresh() {
 }
 $('#rides').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
-  if (!button) return
+  if (!button || (match && !match.host)) return
   if (button.dataset.collection) {
     const id = lastRoute[button.dataset.collection]
     if (pending.slope !== id) pending.ghost = null
     pending.slope = id
+    match?.choose(pending)
     refresh()
     revealRoute()
     return
@@ -381,17 +418,131 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
     if (field !== 'weather' && pending[field] !== button.dataset[field]) pending.ghost = null
     Object.assign(pending, button.dataset)
   }
+  match?.choose(pending)
   refresh()
   if (button.dataset.slope) revealRoute()
 }
-$('#start').onclick = async () => {
+function updateScores(heat) {
+  const { you, rival, gap, mark } = heat.standings()
+  const freestyle = heat.me.mode === 'freestyle'
+  const finished = heat.me.finished && heat.other.finished
+  const digits = finished ? 3 : 2
+  const format = freestyle ? (value) => value.toLocaleString('en-US') : (value) => clock(value, digits)
+  $('#my-score').textContent = format(you)
+  $('#rival-score').textContent = format(rival)
+  $('#duel-mark').textContent = freestyle ? '' : finished ? 'Finish' : 'Split · ' + distance(Math.floor(mark))
+  const amount = Math.abs(gap)
+  const label = gap === 0 ? 'Level' : gap > 0 ? 'Ahead' : 'Behind'
+  const difference = freestyle ? points(amount) : amount.toFixed(digits) + ' s'
+  const delta = $('#duel-gap')
+  if (delta.dataset.lead !== label) delta.dataset.lead = label
+  delta.textContent = gap === 0 ? label : label + ' ' + difference
+}
+
+function matchOverlay() {
+  const { phase, host, heat, connected } = match
+  const finished = state === 'finished'
+  const done = phase === 'finished'
+  if (finished) {
+    $('h1').textContent = done ? winner(r, heat.other) : 'Finished'
+    updateScores(heat)
+  } else if (state === 'paused') $('h1').textContent = connected ? 'Paused' : 'Reconnecting…'
+  $('#go').disabled = !host || !connected || (finished && !done)
+  if (finished && !done) {
+    const left = Math.max(0, Math.round(r.course.finish - heat.other.s))
+    $('#go span').textContent = left ? 'Rival · ' + distance(left) + ' left' : 'Waiting for result'
+  } else $('#go span').textContent = !host ? 'Waiting for host' : finished ? 'Rematch' : 'Resume'
+}
+
+let noticeTimer
+function notice(text = '') {
+  const box = $('#room-notice')
+  picker.append(box)
+  box.textContent = text
+  clearTimeout(noticeTimer)
+  if (text) noticeTimer = setTimeout(() => (box.textContent = ''), 4000)
+}
+let loadingRound
+function roomChanged() {
+  const { phase, round, connected } = match
+  if (phase === 'closed') {
+    const reason = match.reason
+    delete body.dataset.room
+    match = null
+    loadingRound = null
+    draw = null
+    $('#slope').disabled = $('#go').disabled = false
+    $('#countdown').textContent = ''
+    change('welcome')
+    setup()
+    notice(
+      reason === 'left'
+        ? ''
+        : reason === 'host-left'
+          ? 'The host left the room.'
+          : 'Lost connection to the room.',
+    )
+    return
+  }
+  if (phase === 'lobby') {
+    const returned = loadingRound != null
+    loadingRound = null
+    change('welcome')
+    $('#countdown').textContent = ''
+    if (!picker.open) setup()
+    else {
+      $('#close').hidden = true
+      lobby(match)
+      pending = { ...match.settings }
+      refresh()
+      revealRoute()
+    }
+    if (returned && !match.peer) notice('Your rival left. Share the code to ride again.')
+    return
+  }
+  if (phase === 'loading') {
+    if (loadingRound !== round) {
+      loadingRound = round
+      pending = { ...match.settings }
+      loadRun(match)
+    }
+    return
+  }
+  $('#countdown').textContent = ''
+  if (phase === 'paused' || (!connected && phase === 'running')) change('paused')
+  else if (phase === 'finished') change('finished')
+  else if (state === 'loading' || state === 'paused') change('countdown')
+}
+invitations(
+  (room) => {
+    match = new Match(room, pending, roomChanged)
+    body.dataset.room = match.host ? 'host' : 'guest'
+    $('#slope').disabled = !match.host
+    notice()
+    match.open()
+  },
+  () => match?.room.leave(),
+)
+addEventListener('pagehide', () => match?.room.leave())
+
+$('#start').onclick = () => (match ? match.start() : loadRun())
+async function loadRun(session) {
   picker.close()
   audio.wake()
-  if (draw && ['slope', 'run', 'ride', 'weather', 'night'].every((k) => current[k] === pending[k])) {
+  const multiplayer = !!session
+  const round = session?.round
+  const canceled = () =>
+    multiplayer && (session !== match || round !== session.round || session.phase !== 'loading')
+  const reuse =
+    draw &&
+    pairView === multiplayer &&
+    ['slope', 'run', 'ride', 'weather', 'night'].every((k) => current[k] === pending[k])
+  if (reuse && !multiplayer) {
     current = pending
     return ride(true)
   }
   const { run: mode, slope: id, weather, night, ride: equipment } = pending
+  if (!reuse) draw = null
   change('loading')
   loading.value = 0
   const slope = destinations[id]
@@ -399,24 +550,37 @@ $('#start').onclick = async () => {
   try {
     const terrain = tour[id] ? 2 : 0
     loading.max = 12
-    const next = start(mode, await courseFor(id, mode), equipment)
+    const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
+    if (canceled()) return
+    const heat = multiplayer ? new Heat(session.host, next) : null
     load ??= createView(canvas)
-    draw = await load(
-      next.course,
-      ({ completed, total }) => {
-        // Reserve two steps for course geometry and the first frame.
-        loading.max = terrain + total + 2
-        loading.value = terrain + completed
-      },
-      weather,
-      night,
-      equipment,
-    )
+    // A canceled room can finish loading after the picker is back. Publish
+    // the renderer and both riders together only once the first frame is ready.
+    const render = reuse
+      ? draw
+      : await load(
+          next.course,
+          ({ completed, total }) => {
+            if (canceled()) return
+            // Reserve two steps for course geometry and the first frame.
+            loading.max = terrain + total + 2
+            loading.value = terrain + completed
+          },
+          weather,
+          night,
+          equipment,
+          multiplayer,
+        )
+    if (canceled()) return
     loading.value = loading.max - 1
     await new Promise(requestAnimationFrame)
-    const renderer = draw(next, elapsed, 0, false)
+    if (canceled()) return
+    const renderer = render(next, elapsed, 0, false, null, heat?.other)
     loading.value = loading.max
     await new Promise(requestAnimationFrame)
+    if (canceled()) return
+    draw = render
+    pairView = multiplayer
     r = next
     body.dataset.mode = renderer
     body.dataset.run = mode
@@ -457,48 +621,76 @@ $('#start').onclick = async () => {
       race: 'Miss a gate and add two seconds.',
     }[mode]
     accumulator = 0
-    change('riding')
+    if (multiplayer) {
+      $('#loading span').textContent = 'Waiting for rival'
+      session.loaded(heat)
+    } else change('riding')
   } catch (error) {
+    if (canceled()) return
     console.error(error)
+    if (multiplayer) {
+      session.room.leave()
+      notice('Couldn’t load the mountain. Try again.')
+      return
+    }
     $('#loading').hidden = true
     $('#error').hidden = false
   }
 }
+function readControls() {
+  const back = held('ArrowDown', 'KeyS')
+  const heldSpin = Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
+  const heldFlip = Number(held('ArrowUp', 'KeyW')) - Number(back)
+  return {
+    turn: pointer?.turn ?? heldSpin,
+    spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
+    flip: heldFlip || pointer?.flip || 0,
+    brake: (back || !!pointer?.brake) && !r.air,
+    jump,
+    tuck: preload != null,
+    drift: held('ShiftLeft', 'ShiftRight'),
+    grab: grab || held('KeyG') || grabShifts.size > 0,
+  }
+}
+function afterTick() {
+  // Keep the hold through natural air. Give the rider a moment to
+  // stand up on landing without springing straight back off the snow.
+  if (preload && r.air) preload.readyAt = r.time + 0.25
+  if (!r.air && grabShifts.size) grabShifts.clear()
+  jump = false
+}
 function run() {
   function frame(now) {
-    if (picker.open || state === 'loading') return requestAnimationFrame(frame)
+    if (picker.open || state === 'loading' || !draw) return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
-    const back = held('ArrowDown', 'KeyS')
-    const brake = back || !!pointer?.brake
-    if (active()) {
-      const heldSpin = Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
-      const heldFlip = Number(held('ArrowUp', 'KeyW')) - Number(back)
-      const before = r.hits
+    const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
+    const before = r.hits
+    let other
+    if (match) {
+      if (match.phase === 'running' && match.connected) {
+        const countdown = match.countdown
+        if (!countdown && state === 'countdown') change(r.finished ? 'finished' : 'riding')
+        $('#countdown').textContent = countdown || (match.room.now() - match.at < 590 ? 'Go!' : '')
+        match.frame(readControls, afterTick)
+      }
+      other = match.heat.opponent()
+      if (active()) updateScores(match.heat)
+      if (state === 'finished' && match.phase !== 'finished') matchOverlay()
+    } else if (active()) {
       accumulator += delta
       while (accumulator >= dt) {
-        advance(r, {
-          turn: pointer?.turn ?? heldSpin,
-          spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
-          flip: heldFlip || pointer?.flip || 0,
-          brake: brake && !r.air,
-          jump,
-          tuck: preload != null,
-          drift: held('ShiftLeft', 'ShiftRight'),
-          grab: grab || held('KeyG') || grabShifts.size > 0,
-        })
+        advance(r, readControls())
         capture(r)
-        // Keep the hold through natural air. Give the rider a moment to
-        // stand up on landing without springing straight back off the snow.
-        if (preload && r.air) preload.readyAt = r.time + 0.25
-        if (!r.air && grabShifts.size) grabShifts.clear()
-        jump = false
+        afterTick()
         accumulator -= dt
       }
+    }
+    if (active()) {
       audio.update(r, brake, before !== r.hits)
       updateStats()
       if (r.finished) change('finished')
-    } else if (state === 'finished') {
+    } else if (state === 'finished' && !match) {
       accumulator += delta
       while (accumulator >= dt) {
         coast(r)
@@ -506,7 +698,7 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost)
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }

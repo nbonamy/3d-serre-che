@@ -21,7 +21,7 @@ async function backToGames(page, touch = false) {
   assert.ok(box && box.x >= 0 && box.x < 64 && box.y >= 0 && box.y < 40)
   if (touch) await link.tap()
   else await link.press('Enter')
-  await page.waitForURL('http://127.0.0.1:8787/3d-games/')
+  await page.waitForURL('http://127.0.0.1:8787/')
   assert.match(await page.title(), /3D Games/)
 }
 async function load(p) {
@@ -46,7 +46,7 @@ try {
     resumeSave = resolve
   })
   await load(desktop)
-  await desktop.route('**/v1.php?*', async (route) => {
+  await desktop.route('**/api/v1?*', async (route) => {
     const target = new URL(route.request().url())
     if (target.origin !== new URL(url).origin) return route.abort()
     const action = target.searchParams.get('action')
@@ -211,7 +211,7 @@ try {
   await backToGames(phone, true)
   console.log('Independent browser, touch replay and navigation passed')
   let offline = true
-  await desktop.route('**/3d-games/api/**', (route) => (offline ? route.abort() : route.fallback()))
+  await desktop.route('**/api/**', (route) => (offline ? route.abort() : route.fallback()))
   await desktop.goto(url)
   await desktop.click('button[data-ride=skis]')
   await desktop.click('button[data-run=freestyle]')
