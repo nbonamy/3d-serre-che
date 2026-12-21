@@ -13,10 +13,25 @@ function terrain(id) {
 }
 
 test('the ridge points right then left before the blind entry to Corbet’s', () => {
-  const turns = directions(terrain('corbet'))
+  const c = terrain('corbet')
+  const turns = directions(c)
   assert.ok(turns.some((t) => t.s > 135 && t.s < 181 && t.dir === 1))
-  assert.ok(turns.some((t) => t.s >= 193 && t.s < 235 && t.dir === -1))
-  assert.ok(!turns.some((t) => t.s >= 238 && t.s < 345), 'keep the couloir clear')
+  const left = turns.find((t) => t.dir === -1)
+  assert.ok(left.s >= 240 && left.s <= 248, 'turn at the crossed entry poles, not on the ridge')
+  assert.ok(left.x - left.width / 2 > c.centre(left.s) + c.width(left.s))
+  function visible(s) {
+    const p = c.world(c.centre(s), s)
+    const eye = c.ground(p.e, p.n) + 2.35
+    for (let i = 1; i < 100; i++) {
+      const t = i / 100
+      const snow = c.ground(p.e + t * (left.e - p.e), p.n + t * (left.n - p.n))
+      if (snow > eye + t * (left.y + left.h + 1.3 - eye)) return false
+    }
+    return true
+  }
+  for (const s of [120, 152, 168]) assert.ok(!visible(s), 'opposite arrows visible at ' + s)
+  assert.ok(visible(195), 'missing cue after the right turn')
+  assert.ok(!turns.some((t) => t.s >= 250 && t.s < 420), 'keep the couloir clear')
 })
 
 test('hairpins, linked turns and course changes are signposted on both types of terrain', () => {

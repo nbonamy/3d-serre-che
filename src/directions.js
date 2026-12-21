@@ -22,14 +22,17 @@ export function directions(c) {
   for (const { at, dir, angle } of bends.sort((a, b) => b.angle - a.angle)) {
     let s = max(24, at - 8)
     const gap = c.settings?.unmarked
-    if (gap && s >= gap[0] && s < gap[1]) {
+    // The ridge above Corbet’s hides the actual left turn. Mount the
+    // chevrons beyond the crossed poles and sight them from the run-in.
+    const entry = gap && s >= gap[0] && s < gap[1]
+    if (entry) {
       if (s > gap[0] + 23) continue
-      s = gap[0] - 4
+      s = gap[0] + 20
     }
     if (turns.some((t) => abs(s - t.s) < (dir === t.dir ? 84 : 36))) continue
-    const x = c.centre(s) - dir * min(c.width(s) + 0.8, 22)
+    const x = c.centre(s) - dir * min(c.width(s) + (entry ? 4 : 0.8), 22)
     const p = point(s, x),
-      eye = point(max(0, s - 49))
+      eye = point(max(0, s - (entry ? 32 : 49)))
     const yaw = -atan2(p.e - eye.e, p.n - eye.n)
     const y = c.height(x, s)
     // Keep the entire face above the crest on the approach.
