@@ -181,7 +181,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     world.lighting.sunlight = world.lighting.sunlight.map((v) => v * (fog ? 0.32 : 0.22))
     world.lighting.ambient *= 1.33
     world.rendering.haze = { color: tint, density: fog ? 0.058 : 0.012, sunGlow: fog ? 0.12 : 0.04 }
-    if (!fog) world.rendering.sprites.capacity = 2800
+    if (!fog) world.rendering.sprites.capacity = 2900
   }
   if (night || weather !== 'sunny') {
     const twilight = night
@@ -217,7 +217,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       Math.min(devicePixelRatio, 1.8, Math.sqrt(2350000 / (innerWidth * innerHeight))),
     )
   }
-  function draw(r, t, delta, brake) {
+  function draw(r, t, delta, brake, ghost) {
     if (!r.time || r.s < lastS) {
       pan = tilt = lift = rush = 0
       if (lastS > 0) scene.reset()
@@ -225,7 +225,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     lastS = r.s
     animate(scene, r, t)
     trace(scene, r)
-    spray(scene, r, t, delta, brake)
+    spray(scene, r, t, delta, brake, ghost)
     scene.setShadowCenter?.(r.x, r.y - 3, -r.s - 10)
     const speed = r.time ? clamp(r.speed / 31) : 0.18
     rush = approach(rush, r.boost, 12, delta)

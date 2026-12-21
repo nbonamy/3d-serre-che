@@ -101,7 +101,15 @@
           </section>
         </div>
         <footer>
-          <div class="best">Personal best <b id="record"></b></div>
+          <div class="records-tools">
+            <div class="best">Personal best <b id="record"></b></div>
+            <button id="records" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7M12 14v6m-4 1h8"/>
+              </svg>
+              <span>Records</span>
+            </button>
+          </div>
           <div class="hints keys">
             <span><kbd>←</kbd><kbd>→</kbd> <em class="steer">Carve</em></span>
             <span><kbd>Shift</kbd> Drift</span>
@@ -114,6 +122,32 @@
           </button>
         </footer>
       </section>
+    </dialog>
+    <dialog id="arcade" aria-labelledby="records-title">
+      <header>
+        <h2 id="records-title">Records</h2>
+        <button id="dismiss" aria-label="Close records">×</button>
+      </header>
+      <p id="event"></p>
+      <section id="submission">
+        <form id="post-run">
+          <label for="initials">Initials</label>
+          <input id="initials" required maxlength="3" pattern="[A-Z0-9]{3}" placeholder="AAA"
+            title="Three letters or digits" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button type="submit">Save run</button>
+        </form>
+        <p id="save-status" role="status"></p>
+      </section>
+      <div id="scopes" role="group" aria-label="Leaderboard">
+        <button data-scope="all" aria-pressed="true">All-time</button>
+        <button data-scope="mine" aria-pressed="false">Mine</button>
+      </div>
+      <div id="board-status" role="status"></div>
+      <ol id="scores"></ol>
+      <footer>
+        <button id="remove-ghost" hidden></button>
+        <button id="done">Done</button>
+      </footer>
     </dialog>
     <main>
       <div>
@@ -142,6 +176,8 @@
       </div>
       <div class="actions">
         <div id="objective"></div>
+        <button id="finish-records" aria-haspopup="dialog">Save run &amp; records</button>
+        <a id="back-menu" href="/3d-games/">← Back to game selection</a>
         <button id="go">
           <span>Drop in</span><svg viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m7-12 6 6-6 6" /></svg>
         </button>
@@ -159,6 +195,7 @@
         <time></time>
         <div id="gates"></div>
       </div>
+      <div id="ghost-gap" hidden></div>
       <div id="progress"></div>
     </aside>
     <button id="grab" class="touch">Grab</button>

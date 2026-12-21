@@ -20,6 +20,12 @@ Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight a
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
 - **Race** runs through timed gates. Each miss costs two seconds. Dodge trees and jump over logs and boulders.
 
+## Records and ghosts
+
+Open **Records** to compare **Mine** (your saved runs in this browser) with **All-time** (each player's best). Choose **Ghost** beside a result to follow its trail on your next run. The gap shows how many metres you're ahead (+) or behind (−). Ghosts can't collide with you.
+
+Your personal best stays on this device even when you're offline. After finishing, choose **Save run & records** and enter three letters or digits to share your initials, result and replay. You can also skip saving and ride again.
+
 ## Play locally
 
 Use Node.js 22.12 or newer.
@@ -69,6 +75,7 @@ Each different consecutive landing raises the multiplier by 0.25 up to 2×. Repe
 ## Check the game
 
 - `npm test` exercises physics, course lines, tricks, scoring and the finish.
+- `npm run arcade:test` checks saving, retry, offline play, ghost replay and game selection in Chromium. It writes test runs to the local [arcade server](../3d-games-server/INTEGRATION.md) at `127.0.0.1:8787`. Start that server before testing records.
 - `npm run build` creates the production site in `dist/`.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 

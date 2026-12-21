@@ -14,6 +14,8 @@ import {
   trickScore,
   multiplier,
 } from './run.js'
+import { recorder, resultFor, sample } from './arcade.js'
+import { openRecords } from './records.js'
 import { sound } from './audio.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -22,6 +24,8 @@ const body = document.body,
   keys = new Set(),
   grabShifts = new Set()
 let r = start('freeride'),
+  capture = recorder(),
+  finish,
   draw,
   grab = false,
   state = 'welcome',
@@ -57,6 +61,10 @@ function change(next) {
   jump = false
   grab = false
   if (active()) {
+    if (!r.time) {
+      capture = recorder()
+      finish = null
+    }
     audio.wake()
     last = performance.now()
     updateStats()
@@ -64,6 +72,8 @@ function change(next) {
   }
   audio.silence()
   if (state === 'finished') {
+    finish = { value: resultFor(r), ghost: capture(r) }
+    $('#finish-records').textContent = 'Save run & records'
     const park = r.mode === 'freestyle'
     const format = park ? points : clock
     // Preserve the original alpine records. The longer routes have separate times and scores.
@@ -144,6 +154,12 @@ function updateStats() {
   } else if (park) {
     status.textContent = r.chain ? 'Chain ' + r.chain + ' · ×' + multiplier(r) : 'Run score'
   } else status.textContent = r.chain > 1 ? 'Chain ×' + r.chain : r.mode
+  const gap = $('#ghost-gap')
+  gap.hidden = !current.ghost
+  if (current.ghost) {
+    const metres = Math.round(r.s - sample(current.ghost.frames, r.time * 1000, 0)[1])
+    gap.textContent = current.ghost.name + ' · ' + (metres > 0 ? '+' : '') + metres + ' m'
+  }
   $('#progress').style.transform = 'scaleX(' + r.s / r.course.finish + ')'
 }
 $('#go').onclick = () => ride()
@@ -183,10 +199,11 @@ $('#grab').onlostpointercapture = () => {
 }
 const held = (...codes) => codes.some((c) => keys.has(c))
 addEventListener('keydown', (e) => {
-  if (picker.open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
-  if (c === 'Space' && e.target === $('#slope') && !active()) return
+  if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
+  if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
   if (c === 'KeyM') return mute()
@@ -271,6 +288,14 @@ const picker = $('#slopes')
 const distance = (m) => m.toLocaleString('en-US') + ' m'
 let current = { ride: 'board', slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
 let pending
+if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
+  $('#back-menu').href = 'http://127.0.0.1:8787/3d-games/'
+$('#records').onclick = () => openRecords(pending, null, refresh)
+$('#finish-records').onclick = () => openRecords(current, finish, () => {
+  if (state !== 'finished') return
+  const label = finish.receipt ? 'Records' : 'Save run & records'
+  $('#finish-records').textContent = current.ghost ? label + ' · Ghost ' + current.ghost.name : label
+})
 function setup() {
   pending = { ...current }
   $('#close').hidden = !draw
@@ -308,6 +333,7 @@ function refresh() {
   $('#setup .keys i').textContent = ride === 'sled' ? 'Hop / throttle' : 'Jump / tuck'
   $('#setup .touch').textContent =
     ride === 'sled' ? 'Drag to steer · Hold Gas to accelerate' : 'Drag to carve · Hold Jump to tuck'
+  $('#records span').textContent = pending.ghost ? 'Ghost · ' + pending.ghost.name : 'Records'
   const best = bestFor(slope, run, ride)
   $('#record').textContent =
     best > 0 ? (run === 'freestyle' ? points : clock)(best) : run === 'freestyle' ? '— pts' : '–:––.––'
@@ -316,13 +342,20 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
   if (!button) return
   if (button.id === 'night') pending.night = !pending.night
-  else Object.assign(pending, button.dataset)
+  else {
+    const field = Object.keys(button.dataset)[0]
+    if (field !== 'weather' && pending[field] !== button.dataset[field]) pending.ghost = null
+    Object.assign(pending, button.dataset)
+  }
   refresh()
 }
 $('#start').onclick = async () => {
   picker.close()
   audio.wake()
-  if (draw && Object.keys(current).every((k) => current[k] === pending[k])) return ride(true)
+  if (draw && ['slope', 'run', 'ride', 'weather', 'night'].every((k) => current[k] === pending[k])) {
+    current = pending
+    return ride(true)
+  }
   const { run: mode, slope: id, weather, night, ride: equipment } = pending
   change('loading')
   loading.value = 0
@@ -417,6 +450,7 @@ function run() {
           drift: held('ShiftLeft', 'ShiftRight'),
           grab: grab || held('KeyG') || grabShifts.size > 0,
         })
+        capture(r)
         // Keep the hold through natural air. Give the rider a moment to
         // stand up on landing without springing straight back off the snow.
         if (preload && r.air) preload.readyAt = r.time + 0.25
@@ -436,7 +470,7 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake)
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }

@@ -1,3 +1,4 @@
+import { trailSprites } from './arcade.js'
 import { clamp, chute, glade } from './run.js'
 
 const { sin, cos, random, abs } = Math
@@ -140,7 +141,7 @@ function snowfall(sprites, r, t) {
 export function powder(random = Math.random, weather = 'sunny', night = false) {
   let particles = [],
     last = 0
-  return (scene, r, t, delta, brake) => {
+  return (scene, r, t, delta, brake, ghost) => {
     const { height } = r.course
     if (r.time < last) particles = []
     const dt = r.time - last
@@ -265,6 +266,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
           textured: false,
         })
       }
+    if (ghost) trailSprites(sprites, r, ghost)
     scene.setSprites(sprites)
   }
 }

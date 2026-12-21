@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { build, preview } from 'vite'
+
+// Use a fresh browser identity and the local Vite proxy only.
+await mkdir('.check', { recursive: true })
+await build({ logLevel: 'warn' })
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const browser = await chromium.launch({
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+})
+const url = server.resolvedUrls.local[0]
+const errors = []
+const desktop = await browser.newPage({ viewport: { width: 1100, height: 700 } })
+const capture = (p, name) => p.screenshot({ path: '.check/arcade-' + name + '.jpg', quality: 90 })
+async function load(p) {
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.route('**/*', (route) => {
+    const target = new URL(route.request().url())
+    return target.hostname === '127.0.0.1' ? route.continue() : route.abort()
+  })
+  await p.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window)
+    const start = performance.now()
+    window.requestAnimationFrame = (cb) => raf((t) => cb(start + (t - start) * 8))
+  })
+  await p.goto(url)
+  await p.waitForSelector('#slopes[open]')
+}
+try {
+  const submitted = []
+  let downloads = 0
+  let resumeSave
+  const delayedRetry = new Promise((resolve) => {
+    resumeSave = resolve
+  })
+  await load(desktop)
+  await desktop.route('**/v1.php?*', async (route) => {
+    const target = new URL(route.request().url())
+    if (target.origin !== new URL(url).origin) return route.abort()
+    const action = target.searchParams.get('action')
+    if (action === 'submit') {
+      submitted.push(route.request().postDataJSON())
+      if (submitted.length === 2) await delayedRetry
+      if (submitted.length === 1) {
+        // Simulate losing the response after the server committed the run.
+        const first = await route.fetch({ maxRedirects: 0 })
+        if (first.status() !== 201) errors.push('First save status ' + first.status())
+        return route.abort()
+      }
+    }
+    if (action === 'ghost') downloads++
+    return route.continue()
+  })
+  await desktop.click('button[data-run=race]')
+  await desktop.waitForTimeout(300)
+  await capture(desktop, 'setup')
+  await desktop.click('#start')
+  await desktop.waitForSelector('body[data-state=finished]', { timeout: 65000 })
+  const local = await desktop.evaluate(() => Number(localStorage.getItem('ambre-best-race')))
+  assert.ok(local > 30)
+  assert.equal(submitted.length, 0)
+  await capture(desktop, 'finish')
+  await desktop.locator('#finish-records').press('Enter')
+  await desktop.locator('#initials').fill('x1r')
+  assert.equal(await desktop.inputValue('#initials'), 'X1R')
+  await desktop.keyboard.press('Enter')
+  await desktop.waitForFunction(() => document.querySelector('#post-run button').textContent === 'Retry')
+  await desktop.click('#post-run button')
+  await desktop.keyboard.press('Escape')
+  await desktop.click('#finish-records')
+  assert.equal(await desktop.textContent('#post-run button'), 'Saving…')
+  resumeSave()
+  await desktop.waitForSelector('#post-run[hidden]', { state: 'attached' })
+  assert.equal(submitted.length, 2)
+  assert.deepEqual(submitted[0], submitted[1])
+  const run = submitted[0]
+  assert.equal(run.game, 'alpenglow')
+  assert.equal(run.board, 'ambre-race-board')
+  assert.equal(run.metric, 'time')
+  assert.equal(run.value, Math.round(local * 1000))
+  assert.ok(run.value > run.ghost.frames.at(-1)[0])
+  console.log('Race stored with penalties, one retry', run.value, 'ms', run.ghost.frames.length, 'frames')
+  await desktop.click('[data-scope=mine]')
+  await desktop.waitForSelector('#scores .mine button')
+  assert.equal(await desktop.locator('#scores li').count(), 1)
+  assert.equal(downloads, 0)
+  await capture(desktop, 'mine')
+  await desktop.click('#scores .mine button')
+  await desktop.waitForSelector('#remove-ghost')
+  assert.equal(downloads, 1)
+  assert.equal(await desktop.getAttribute('#scores .mine button', 'aria-pressed'), 'true')
+  await desktop.click('#done')
+  await desktop.click('#go')
+  await desktop.waitForSelector('#ghost-gap')
+  await desktop.keyboard.down('ArrowDown')
+  await desktop.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.014
+  )
+  await desktop.keyboard.up('ArrowDown')
+  await capture(desktop, 'offset')
+  await desktop.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.12
+  )
+  await capture(desktop, 'replay')
+  await desktop.keyboard.press('Escape')
+  const gap = await desktop.textContent('#ghost-gap')
+  await desktop.waitForTimeout(140)
+  assert.equal(await desktop.textContent('#ghost-gap'), gap)
+  await capture(desktop, 'pause')
+  await desktop.click('#slope')
+  await desktop.click('button[data-ride=skis]')
+  await desktop.click('#records')
+  await desktop.click('[data-scope=mine]')
+  await desktop.waitForFunction(() =>
+    document.querySelector('#board-status').textContent.includes('No saved runs')
+  )
+  assert.ok(await desktop.isHidden('#remove-ghost'))
+  await desktop.keyboard.press('Escape')
+  await desktop.click('#close')
+  await desktop.keyboard.press('r')
+  await desktop.waitForSelector('#ghost-gap')
+  await desktop.keyboard.press('Escape')
+  await desktop.getByRole('link', { name: 'Back to game selection' }).press('Enter')
+  await desktop.waitForURL('http://127.0.0.1:8787/3d-games/')
+  assert.match(await desktop.title(), /3D Games/)
+  console.log('Mine, ghost, restart, board separation and keyboard navigation passed')
+
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await load(phone)
+  await phone.tap('button[data-run=race]')
+  await phone.tap('#records')
+  await phone.waitForSelector('#scores li')
+  assert.equal(await phone.locator('#scores .mine').count(), 0)
+  await capture(phone, 'touch')
+  await phone.tap('[data-scope=mine]')
+  await phone.waitForFunction(() =>
+    document.querySelector('#board-status').textContent.includes('No saved runs')
+  )
+  await phone.tap('[data-scope=all]')
+  await phone.tap('#scores li button')
+  await phone.waitForSelector('#remove-ghost')
+  await phone.tap('#done')
+  await phone.tap('#start')
+  await phone.waitForSelector('#ghost-gap')
+  await phone.tap('#pause')
+  await capture(phone, 'touch-pause')
+  await phone.getByRole('link', { name: 'Back to game selection' }).tap()
+  await phone.waitForURL('http://127.0.0.1:8787/3d-games/')
+  console.log('Independent browser, touch replay and navigation passed')
+  let offline = true
+  await desktop.route('**/3d-games/api/**', (route) => (offline ? route.abort() : route.fallback()))
+  await desktop.goto(url)
+  await desktop.click('button[data-ride=skis]')
+  await desktop.click('button[data-run=freestyle]')
+  await desktop.click('#records')
+  await desktop.waitForSelector('#board-status button')
+  await desktop.click('#done')
+  await desktop.click('#start')
+  await desktop.waitForFunction(() => document.querySelector('#jump').textContent === '360')
+  await desktop.keyboard.press('ArrowRight')
+  await desktop.waitForSelector('body[data-state=finished]', { timeout: 65000 })
+  const points = await desktop.evaluate(() => Number(localStorage.getItem('ambre-best-freestyle-skis')))
+  assert.ok(points > 0)
+  await desktop.click('#finish-records')
+  await desktop.waitForSelector('#board-status button')
+  await desktop.click('#done')
+  assert.equal(submitted.length, 2)
+  await desktop.click('#finish-records')
+  await desktop.waitForSelector('#board-status button')
+  offline = false
+  await desktop.click('#board-status button')
+  await desktop.waitForFunction(() => document.querySelector('#initials').value === 'X1R')
+  await desktop.click('#post-run button')
+  await desktop.waitForSelector('#post-run[hidden]', { state: 'attached' })
+  assert.equal(submitted.length, 3)
+  assert.equal(submitted[2].board, 'ambre-freestyle-skis')
+  assert.equal(submitted[2].metric, 'points')
+  assert.equal(submitted[2].value, points)
+  console.log('Offline play, optional save, prefill and recovery passed with', points, 'points')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+  await server.close()
+}
