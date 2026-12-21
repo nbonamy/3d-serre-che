@@ -28,6 +28,7 @@ const lines = {
       [211, -5],
       [295, -5],
       [570, -5],
+      [640, -3],
       [774, 5],
       [1168, -5],
       [1407, 7],
@@ -39,6 +40,7 @@ const lines = {
       [308, -5],
       [373, -5],
       [598, -5],
+      [659, -3],
       [901, -5],
       [995, -5],
       [1286, -5],
@@ -55,34 +57,50 @@ const lines = {
       [764, 2],
       [1177, 2],
       [1522, -5],
-      [1630, 3],
+      [1630, 4],
       [1780, 4],
     ],
     birch: [
       [139, 5],
       [417, 6],
+      [564, -4],
       [587, -2],
       [788, -5],
+      [1536, -3],
     ],
     gorge: [
       [641, -3],
       [704, -5],
       [1168, -3],
-      [1322, -5],
+      [1322, 3],
       [1474, 3],
+      [1627, -3],
     ],
     bell: [
       [1334, 2],
+      [1474, 3],
       [1500, 5],
     ],
   },
-  freestyle: { birch: [[845, -5]], gorge: [[774, 5]], bell: [[868, -4]] },
+  freestyle: {
+    birch: [
+      [845, -5],
+      [974, -3],
+      [1369, -3],
+    ],
+    gorge: [[774, 5]],
+    bell: [[868, -4]],
+  },
 }
 function steer(r, target) {
   const approach = r.mode === 'race' ? 51 : 34
   const choice = lines[r.mode][r.course.id]?.find(([s]) => s - r.s < approach && s - r.s > -3)
   const aim = target + (choice?.[1] ?? 0)
-  return clamp((aim - r.x - r.heading * r.speed * 0.62) * 0.19, -1, 1)
+  if (r.blocked) return -r.blocked
+  const race = r.mode === 'race'
+  const gain = race ? 0.19 : r.course.park ? 0.15 : 0.22
+  const miss = aim - r.x - r.heading * r.speed * (race ? 0.76 : 0.82)
+  return clamp(gain * miss - (r.course.park ? 0.28 * r.turn : 0), -1, 1)
 }
 
 test('each descent has its own distance, line and records', () => {
@@ -127,9 +145,9 @@ for (const id of ['cape', 'birch', 'gorge', 'bell']) {
         assert.equal(r.collisions, 0)
         assert.ok(r.time > 70)
         const straight = start(mode, id)
-        while (!straight.finished && straight.time < 180) advance(straight, { tuck: true })
-        assert.ok(straight.finished && straight.collisions >= 2)
-        assert.ok(straight.time > r.time + 10)
+        while (straight.speed && straight.time < 30) advance(straight, { tuck: true })
+        assert.ok(straight.blocked && !straight.finished)
+        assert.equal(straight.speed, 0)
       }
       const result = score(r)
       for (let i = 0; i < 600; i++) coast(r)

@@ -45,6 +45,7 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     direction: 0,
     stumble: 0,
     collisions: 0,
+    blocked: 0,
     braking: 0,
     drift: 0,
     heading: 0, // velocity direction
@@ -101,8 +102,6 @@ function dodge(r) {
   const clearance = abs(dx) - h.radius - (r.ride === 'sled' ? 0.4 : 0)
   const over = r.y - r.course.height(r.x, r.s) > h.top - 0.15
   if (clearance < 0 && !over) {
-    // Deflect the board toward the nearer exit instead of stopping the run.
-    r.heading = (Math.sign(dx) || 1) * 0.84
     stumble(r, 'Clipped')
     r.collisions++
   } else if (r.s < h.s) return
@@ -133,17 +132,33 @@ export const canTrick = (r) => r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1
 // Project the current line onto the lip. Use time to the crest so that
 // a faster run-in gives the player the same opportunity to extend.
 function lipTiming(r, kickerOnly = false) {
-  const lip = r.course.jumps.find((j) => j.s >= r.s)
-  if (!lip || (kickerOnly && lip.roller)) return 0
-  const time = (lip.s - r.s) / (r.speed * cos(r.heading))
-  const offset = abs(r.x + time * r.speed * sin(r.heading) - lip.x)
-  return zone(time, -1, 0.38, 0.24) * clamp(lip.radius - offset)
+  const speed = r.speed * cos(r.heading)
+  if (speed <= 0) return 0
+  // Project along the chosen line. A nearer roller or a jump on a
+  // different line must not mask a park takeoff.
+  const frame = r.course.world?.(r.x, r.s)
+  let timing = 0
+  for (const j of r.course.jumps) {
+    if (j.s < r.s || (kickerOnly && j.roller)) continue
+    if (j.s - r.s > r.speed * 0.8) break
+    let time = (j.s - r.s) / speed
+    let offset = r.x + time * r.speed * sin(r.heading) - j.x
+    if (frame && !j.roller) {
+      const along = (j.e - frame.e) * j.sin + (j.n - frame.n) * j.cos
+      const angle = frame.bearing + r.heading - r.course.yaw(j.s)
+      if (cos(angle) <= 0) continue
+      time = along / (r.speed * cos(angle))
+      offset = (frame.e - j.e) * j.cos - (frame.n - j.n) * j.sin + time * r.speed * sin(angle)
+    }
+    timing = Math.max(timing, zone(time, -1, 0.38, 0.24) * clamp(j.radius - abs(offset)))
+  }
+  return timing
 }
 
 // Long holds can be released to stand up. Keep ollies available when
 // the rider is lined up to clear a rock, log or block of ice.
 export function canPop(r) {
-  if (r.air) return false
+  if (r.air || r.speed <= 0) return false
   if (lipTiming(r) > 0) return true
   const h = r.course.hazards[r.hazard]
   if (!h || h.top >= 5) return false
@@ -232,30 +247,17 @@ function carve(r, bank, brake, scale) {
   const ds = (height(r.x, r.s + 0.5) - height(r.x, r.s - 0.5)) / scale
   const g = 9.81 / (1 + dx * dx + ds * ds)
   const along = -g * (ds * cos(r.heading) + dx * sin(r.heading))
-  // An edge holds against the cross-slope pull more firmly in snow than on ice.
-  const across = g * (ds * sin(r.heading) - dx * cos(r.heading)) * (r.ice ? 0.8 : 0.35)
-  // Twist meets resistance from snow against the tail. As the edge
-  // digs in, more of the turn comes from bending the path under load.
+  // The piste is a moving coordinate frame, never a steering target.
+  // Twist the equipment relative to the rider's velocity. Unweighting
+  // releases the twist without erasing the turn we've already made.
   const powder = r.ice ? 0 : clamp(r.speed / 19)
-  // A low tuck restricts weight transfer. Only the rider sets the edge angle.
   const depth = r.course.depth(r.x, r.s)
   const skis = r.ride === 'skis',
     sled = r.ride === 'sled'
   const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * (1 - 0.17 * depth)
-  // Pivot the nose across the line of travel. The tail slides outward
-  // while the front edge bites, trading forward speed for a tighter arc.
-  const pivot = r.drift * (sled ? 0.56 : 0.63)
-  // At speed a flat board carries its compass bearing into the bend.
-  // The rider can still set an edge immediately, or coast at a relaxed pace.
-  const hold = r.course.world ? 0.79 * clamp((r.speed - 18) / 14) * (1 - abs(r.turn)) : 0
-  const target = hold * r.board + ((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder + pivot) * steer
-  // Damped torsion from the rider twisting the bindings.
-  r.yawRate +=
-    dt *
-    ((skis ? 1.32 : sled ? 0.69 : 1) * (265 - 87 * powder + 150 * r.drift) * (target - r.board) -
-      (23 + powder * r.pressure * 3) * r.yawRate)
-  r.board += r.yawRate * dt
-  const angle = r.board - r.heading
+  const pivot = (skis ? 0.39 : sled ? 0.32 : 0.37) - 0.058 * powder + r.drift * (sled ? 0.48 : 0.6)
+  const stiffness = (skis ? 21 : sled ? 13 : 17) - 3 * powder + 8 * r.drift
+  const angle = approach(r.board - r.heading, pivot * steer, stiffness, dt)
   r.slip = r.speed * sin(angle)
   const grip = (r.ice ? 0.4 : 1) * (1 - 0.9 * r.stumble)
   const limit =
@@ -268,7 +270,13 @@ function carve(r, bank, brake, scale) {
     Math.tanh(
       (r.slip * (skis ? 1.22 : sled ? 0.88 : 1) * (6.8 - 1.65 * powder) * grip) / Math.max(0.5, limit),
     )
-  r.heading = clamp(r.heading + (dt * (side + across)) / r.speed, -1.05, 1.05)
+  // At walking speed the rider can step the tail around, including
+  // when stopped against a bank. Limit input, never a change of map bearing.
+  const pivotRate = (skis ? 2.45 : sled ? 1.9 : 2.2) * r.turn
+  const rate = mix(pivotRate, side / Math.max(4, r.speed), clamp((r.speed - 4) / 5))
+  r.heading += clamp(rate * dt, Math.min(0, -1.38 - r.heading), Math.max(0, 1.38 - r.heading))
+  r.yawRate = (r.heading + angle - r.board) / dt
+  r.board = r.heading + angle
   const load = clamp(abs(side) / 22 + 0.34 * abs(steer) + 0.48 * r.braking)
   r.pressure = approach(r.pressure, load, load > r.pressure ? 16 : 6, dt)
   // Thrown snow builds up on the rider. Hard landings shake some loose.
@@ -282,20 +290,21 @@ function carve(r, bank, brake, scale) {
     !brake &&
     r.stumble < 0.1 &&
     abs(bank) < 0.18 &&
-    abs(r.board) > 0.46 &&
+    abs(steer) > 0.66 &&
     abs(r.lean) > 0.49 &&
-    Math.sign(r.board) !== r.edge
+    Math.sign(steer) !== r.edge
   ) {
     if (r.drift < 0.08 && r.edge && r.time - r.edgeTime < 1.8 && r.time - r.edgeTime > 0.32)
       reward(r, 'Carve', 3.65)
     r.edgeTime = r.time
-    r.edge = Math.sign(r.board)
+    r.edge = Math.sign(steer)
   }
   // Crossing a deep shoulder costs speed. Aim back into the turn early
   // to ride out cleanly instead of letting the course boundary steer.
   const scrub = bank ** 2 * Math.max(0, r.speed - 11) * 0.5
   const skid = r.drift * abs(r.slip) * (r.ice ? 0.13 : 0.38)
-  const plough = skid + scrub + (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
+  const plough =
+    skid + scrub + (0.128 * abs(side * r.slip)) / Math.max(r.speed, 1) + 0.39 * abs(steer) + 1.65 * abs(bank)
   const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.course.drag + 0.0016 * depth) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   // Track thrust falls as the engine reaches top speed. Brake cuts
@@ -325,7 +334,7 @@ function move(r, input) {
   const bank = Math.sign(edge) * clamp((abs(edge) - 0.66) / 0.34)
   // Let the sidecut run out under its own momentum. A deliberate edge
   // change still loads the opposite edge as quickly as the initial turn.
-  r.turn = approach(r.turn, turn, turn === 0 ? (r.ride === 'skis' ? 4.6 : 3.25) : 10, dt)
+  r.turn = approach(r.turn, clamp(turn, -1, 1), r.ride === 'skis' ? 16 : 12, dt)
   const sliding = input.drift && turn && !brake && !r.air && !jump
   r.drift = approach(r.drift, sliding ? 1 : 0, sliding ? 15 : 9, dt)
   const preload = r.tuck
@@ -374,9 +383,10 @@ function move(r, input) {
   }
   const frame = r.course.world?.(r.x, r.s)
   const scale = frame?.scale ?? 1
+  const before = r.speed
   if (!r.air) {
     carve(r, bank, brake, scale)
-    if (jump) {
+    if (jump && before > 0) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
       const hop = r.vy + (r.ride === 'sled' ? 3.35 : 4.93) + 1.65 * preload
@@ -390,42 +400,39 @@ function move(r, input) {
   // Only the fraction of this step before the line contributes to
   // displacement. Dividing the clipped drop by a full tick would produce
   // a false takeoff on the first frame of the braking run.
-  const ds = (r.speed * cos(r.heading) * dt) / scale
+  const ds = (r.speed * Math.max(0, cos(r.heading)) * dt) / scale
   const crossing = !r.finished && prev + ds >= finish
   const step = crossing && finish > prev ? (dt * (finish - prev)) / ds : dt
-  if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * step
   r.s = crossing ? finish : prev + ds
-  if (frame) {
-    // Transport the velocity and board into the new frame. A change of
-    // bearing alone must not turn a rider, especially during a jump.
-    const bend = r.course.yaw(r.s) - frame.bearing
-    r.heading = clamp(r.heading - bend, -1.32, 1.32)
-    r.board -= bend
-  }
   const mid = centre(r.s),
     bound = width(r.s)
-  const travel = r.x + r.speed * sin(r.heading) * step
+  const bend = frame ? r.course.yaw(r.s) - frame.bearing : 0
+  const travel = r.x + r.speed * sin(r.heading - 0.5 * bend) * step
   r.x = clamp(travel, mid - bound, mid + bound)
   const contact = r.x !== travel
-  if (contact) {
-    // Project velocity onto the actual moving edge of the run. Retain
-    // tangential speed and return a small part of the normal impulse.
+  if (contact && !r.air && !r.finished) {
+    // Deep snow stops a rider pushing out of bounds. Never reflect the
+    // board or rotate it onto the tangent. Let the player turn out.
     const side = Math.sign(travel - mid)
-    const tangent = Math.atan(
-      (mid - centre(prev) + side * (bound - width(prev))) / ((r.s - prev) * scale || dt),
-    )
-    const angle = r.heading - tangent
-    const hit = abs(sin(angle))
-    r.speed -= Math.max(0, r.speed - 10) * 0.6 * hit
-    r.heading = tangent - side * (0.22 + 0.45 * hit)
-    r.yawRate += (r.heading - r.board) * 9
-    r.impact = Math.max(r.impact, 0.55 * hit)
+    const hit = clamp(abs(travel - r.x) / (r.speed * dt || 1))
+    r.speed = Math.max(0, Math.min(before, r.speed) - dt * (13 + r.speed * (1.7 + 7 * hit)))
+    if (before) r.impact = Math.max(r.impact, 0.55 * hit)
+    r.blocked = side
+    if (!before) {
+      r.x = prevX
+      r.s = prev
+    }
+  } else r.blocked = 0
+  if (frame && r.s !== prev) {
+    r.heading -= bend
+    r.board -= bend
   }
+  if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * step
   const ground = height(r.x, r.s),
     down = (ground - r.y) / step
   r.impact *= Math.exp(-7 * dt)
   // Carry the velocity of the takeoff face over crests. Ignore tiny chatter.
-  let takeoff = !r.air && !contact && r.vy - down > 1.65
+  let takeoff = !r.air && !contact && before > 0 && r.vy - down > 1.65
   if (takeoff) {
     if (park && r.course.jumps.some((j) => !j.roller && abs(r.s - j.s) < 0.4 && abs(r.x - j.x) < j.radius))
       r.vy = clamp(r.vy, Math.min(4.35, r.speed * 0.218), 5.2)
@@ -440,7 +447,7 @@ function move(r, input) {
   }
   if (r.air || takeoff) {
     r.air += step
-    r.board = approach(r.board, r.heading + 0.38 * r.turn, 5, dt)
+    r.board = approach(r.board, r.heading, 8, dt)
     r.yawRate = r.pressure = r.slip = 0
     r.lean = approach(r.lean, r.turn * 0.5, 6, dt)
     r.vy -= gravity * step

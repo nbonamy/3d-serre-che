@@ -1,11 +1,12 @@
+import { driverBuild, steerToFinish } from './driving.js'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 
 // Test one stable bundle even while the linked engine is being edited.
-await build({ logLevel: 'warn' })
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+await build(driverBuild)
+const server = await preview({ build: driverBuild.build, preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 })
@@ -108,6 +109,7 @@ try {
         assert.equal(await p.textContent('#jump'), 'Jump')
         assert.equal(await p.isDisabled('#jump'), false)
       }
+      await steerToFinish(p)
       await p.waitForSelector('body[data-state=finished]', { timeout: 100000 })
       console.log(mode, await p.textContent('h1'), await p.textContent('#result'))
       if (mode === 'freestyle') {
@@ -212,9 +214,10 @@ try {
     }
     requestAnimationFrame(tick)
   })
-  for (const [pct, name, dir] of [
+  await steerToFinish(page)
+  for (const [pct, name] of [
     [17, 'gully'],
-    [25, 'left', 'ArrowLeft'],
+    [25, 'left'],
     [37, 'forest'],
     [58, 'ice'],
     [78, 'pines'],
@@ -226,12 +229,7 @@ try {
       pct,
       { timeout: 90000 },
     )
-    if (dir) {
-      await key.down(dir)
-      await page.waitForTimeout(440)
-    }
     await capture(name)
-    if (dir) await key.up(dir)
     console.log(
       name,
       await page.textContent('time'),

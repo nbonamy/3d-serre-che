@@ -62,6 +62,8 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | Frontflip or backflip | Tap ↑ or ↓ in the air                       | Swipe up or down          |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 
+Release the steering keys to keep your line. Turn the other way to straighten out. If you stop in deep snow at the edge, steer back onto the piste.
+
 Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.
 
 Tucking adds a little speed and widens your turns. Hold through a crest to stay low and soften the landing. Release just before the lip for extra air or on approach to clear a low obstacle. On open snow, release a long tuck to stand up and turn more sharply.

@@ -1,3 +1,4 @@
+import { driverBuild, steerToFinish } from './driving.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
@@ -5,8 +6,8 @@ import { build, preview } from 'vite'
 
 // Use a fresh browser identity and the local Vite proxy only.
 await mkdir('.check', { recursive: true })
-await build({ logLevel: 'warn' })
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+await build(driverBuild)
+const server = await preview({ build: driverBuild.build, preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 })
@@ -66,6 +67,7 @@ try {
   await desktop.waitForTimeout(300)
   await capture(desktop, 'setup')
   await desktop.click('#start')
+  await steerToFinish(desktop)
   await desktop.waitForSelector('body[data-state=finished]', { timeout: 65000 })
   const saved = (board) => desktop.evaluate((id) => JSON.parse(localStorage.getItem('alpenglow.best.' + id)), board)
   assert.equal(await saved('ambre-race-board'), null)
@@ -175,6 +177,7 @@ try {
   await phone.evaluate(() => localStorage.setItem('3d-games.name.v1', 'OLD'))
   await phone.tap('#start')
   await phone.waitForSelector('#ghost-gap')
+  await steerToFinish(phone)
   await phone.waitForSelector('#arcade.celebrating[open]', { timeout: 65000 })
   assert.equal(await phone.inputValue('#initials'), 'OLD')
   await phone.keyboard.type('a7z')
@@ -190,6 +193,11 @@ try {
   assert.match(await phone.textContent('#scores .mine'), /A7Z/)
   await phone.tap('#done')
   await phone.tap('#go')
+  // Deliberately lose time on the replay to keep the first best.
+  await phone.keyboard.down('ArrowDown')
+  await steerToFinish(phone)
+  await phone.waitForFunction(() => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.07)
+  await phone.keyboard.up('ArrowDown')
   await phone.waitForSelector('body[data-state=finished]', { timeout: 65000 })
   assert.ok(await phone.isHidden('#arcade'))
   await phone.tap('#go')
@@ -210,6 +218,7 @@ try {
   await desktop.click('#start')
   await desktop.waitForFunction(() => document.querySelector('#jump').textContent === '360')
   await desktop.keyboard.press('ArrowRight')
+  await steerToFinish(desktop)
   await desktop.waitForSelector('body[data-state=finished]', { timeout: 65000 })
   const points = parseInt((await desktop.textContent('#record-value')).replaceAll(',', ''))
   assert.ok(points > 0)

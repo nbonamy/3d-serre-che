@@ -280,19 +280,15 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     const speed = r.time ? clamp(r.speed / 31) : 0.18
     rush = approach(rush, r.boost, 12, delta)
-    const lead = 0.88 * r.speed
-    const bend = Math.atan2(course.centre(r.s + lead) - course.centre(r.s), lead)
-    const look = id === 'ambre' ? 0 : 0.37 * clamp(r.time) * bend
+    // Keep the chase camera on the actual line as the piste turns away.
+    const facing = bearing + r.heading
+    pan = reset ? facing : approach(pan, facing, 5.6, delta)
     if (frame) {
-      // Keep the horizon steady as the line crosses the fall line.
-      const ahead = course.yaw(r.s + lead) - bearing
-      const target = bearing + r.heading * 0.56 + clamp(0.4 * ahead + look, -0.36, 0.36)
-      pan = reset ? bearing : approach(pan, target, 6.8, delta)
       const fall =
         (elevation(east, north) - elevation(east + 13 * Math.sin(pan), north + 13 * Math.cos(pan))) / 13
       const pitch = clamp(Math.atan(fall), -0.05, 0.89)
       grade = reset ? pitch : approach(grade, pitch, 5.1, delta)
-    } else pan = approach(pan, r.heading * 0.57 + look, 5, delta)
+    }
     tilt = approach(tilt, r.lean * 0.067 + r.stumble * 0.085 * Math.sin(42 * t), 5, delta)
     lift = approach(lift, (r.y - height(r.x, r.s)) * 0.22, 7, delta)
     const portrait = clamp((1.1 - camera.aspect) * 1.6)

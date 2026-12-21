@@ -1,3 +1,4 @@
+import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start, advance, dt, slopes } from '../src/run.js'
@@ -41,8 +42,8 @@ test('arcade boards separate slope, mode and equipment and include time penaltie
 test('ghost samples replay the actual line, independent of penalties and collision physics', () => {
   const r = start('race')
   const capture = recorder()
-  while (!r.finished) {
-    advance(r, {})
+  while (!r.finished && r.time < 120) {
+    advance(r, { turn: follow(r) })
     capture(r)
   }
   const ghost = capture(r)
@@ -66,8 +67,8 @@ test('ghost samples replay the actual line, independent of penalties and collisi
 test('reject malformed, implausible and wrong-slope ghosts', () => {
   const r = start('freeride')
   const capture = recorder()
-  while (!r.finished) {
-    advance(r, {})
+  while (!r.finished && r.time < 120) {
+    advance(r, { turn: follow(r) })
     capture(r)
   }
   const ghost = capture(r)
@@ -114,7 +115,7 @@ test('every slope, mode and ride produces a playable trail', () => {
         const r = start(mode, id, ride)
         const capture = recorder()
         while (!r.finished && r.time < 420) {
-          advance(r, {})
+          advance(r, { turn: follow(r) })
           capture(r)
         }
         assert.ok(validTrail(capture(r), r.course), eventFor({ slope: id, run: mode, ride }).board)

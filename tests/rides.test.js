@@ -1,3 +1,4 @@
+import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start, advance, slopes, coast, canPop } from '../src/run.js'
@@ -37,7 +38,7 @@ for (const ride of ['skis', 'sled']) {
       for (const mode of ['race', 'freeride', 'freestyle']) {
         const r = start(mode, id, ride)
         assert.equal(r.ride, ride)
-        while (!r.finished && r.time < 200) advance(r, { tuck: true })
+        while (!r.finished && r.time < 200) advance(r, { tuck: true, turn: follow(r) })
         assert.ok(r.finished, id + ' ' + mode)
         for (let i = 0; i < 720; i++) coast(r)
         assert.equal(r.speed, 0)

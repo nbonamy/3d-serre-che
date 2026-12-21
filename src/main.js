@@ -99,7 +99,8 @@ function updateStats() {
   const tuckLabel = coasting ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
   halfTurn.hidden = !clear
   const stance = coasting ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
-  $('#stance').textContent = clear && !touch.matches ? 'X · 180°' : stance
+  const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
+  $('#stance').textContent = exit || (clear && !touch.matches ? 'X · 180°' : stance)
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = clear ? '360' : tuckLabel
   else jumpButton.textContent = coasting ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'

@@ -1,3 +1,4 @@
+import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -31,7 +32,7 @@ function ride(input, time = 100) {
 }
 
 test('gravity carries the rider through the finish, including natural air off lips', () => {
-  const { r, flight, peak } = ride(() => ({}))
+  const { r, flight, peak } = ride((r) => ({ turn: follow(r) }))
   assert.equal(r.s, finish)
   assert.ok(r.time > 35 && r.time < 65, r.time)
   assert.ok(flight > 1 && peak > 0.6 && peak < 6, String([flight, peak]))
@@ -46,7 +47,8 @@ test('carving moves across the fall line, edge braking sheds speed', () => {
     const { r } = ride(() => ({ turn }), 1.65)
     assert.ok((r.x - free.x) * turn > 4)
     assert.ok(r.speed < free.speed)
-    assert.equal(ride(() => ({ turn }), 300).r.s, finish)
+    const stopped = ride(() => ({ turn }), 6).r
+    assert.ok(stopped.s < 45 && stopped.blocked === turn && !stopped.speed)
   }
   assert.ok(ride(() => ({ brake: true }), 1.65).r.speed < free.speed * 0.6)
 })
@@ -59,14 +61,14 @@ test('one jump per grounded press, land and settle', () => {
 test('a rider following the markers can clear each pair', () => {
   const { r } = ride((r) => {
     const gate = gates[r.next]
-    return { turn: gate ? Math.max(-1, Math.min(1, (gate.x - r.x - r.heading * 9) * 0.18)) : 0 }
+    return { turn: gate ? Math.max(-1, Math.min(1, (gate.x - r.x - r.heading * r.speed * 0.62) * 0.25)) : 0 }
   })
   assert.equal(r.hits, gates.length)
   assert.ok(icy(centre(600), 600))
 })
 
 test('coasts and settles past the finish even after a late jump, keeping the score', () => {
-  const { r } = ride((r) => ({ jump: r.s > 1016 }))
+  const { r } = ride((r) => ({ turn: follow(r), jump: r.s > 1016 }))
   const result = r.time
   assert.ok(r.air)
   for (let i = 0; i < 4 / dt; i++) coast(r)
@@ -242,7 +244,7 @@ test('there is a continuous carveable line through all freeride obstacles at spe
   const r = start('freeride')
   while (!r.finished && r.time < 55) {
     const aim = centre(r.s + 12)
-    advance(r, { turn: Math.max(-1, Math.min(1, 0.14 * (aim - r.x) - 0.32 * r.heading)) })
+    advance(r, { turn: Math.max(-1, Math.min(1, 0.19 * (aim - r.x - r.heading * r.speed * 0.53))) })
   }
   assert.equal(r.collisions, 0)
   assert.ok(r.finished && r.peak > 26)
@@ -289,9 +291,9 @@ test('release glides out of the carve, countersteering still changes edge quickl
   }
   assert.ok(r.board > board * 0.52)
   assert.ok(r.heading > 0.34)
-  assert.ok(reverse.board < -0.15)
+  assert.ok(reverse.board < reverse.heading - 0.15 && reverse.heading < r.heading - 0.14)
   for (let i = 0; i < 105; i++) advance(r, {})
-  assert.ok(Math.abs(r.board) < 0.12)
+  assert.ok(r.board > 0.34 && Math.abs(r.board - r.heading) < 0.001)
 })
 
 test('a loaded ollie clears more snow than a tap', () => {
@@ -611,7 +613,7 @@ test('the edge of the course cannot steer a neutral rider on flat snow', () => {
   }
 })
 
-test('edges resist sideways drift while the fall line still builds speed', () => {
+test('a crossfall changes downhill acceleration without steering a flat board', () => {
   for (const side of [-1, 1]) {
     const r = start('freeride')
     const grade = (x, s) => side * 0.35 * x - 0.4 * s
@@ -621,6 +623,7 @@ test('edges resist sideways drift while the fall line still builds speed', () =>
     const initial = r.speed
     for (let i = 0; i < 120; i++) advance(r, {})
     assert.ok(r.speed > initial)
-    assert.ok(-side * r.x > 0.05 && -side * r.x < 0.2, String(r.x))
+    assert.equal(r.x, 0)
+    assert.equal(r.heading, 0)
   }
 })
