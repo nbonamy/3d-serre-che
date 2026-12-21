@@ -306,6 +306,13 @@ aside #duel-scores {
 #rival span {
   color: #7fd6ff;
 }
+#duel-scores small:not(:empty) {
+  display: block;
+  margin-top: 5px;
+  color: #ffbe98;
+  font-size: clamp(11px, 1vw, 14px);
+  font-weight: 750;
+}
 #my-score,
 #rival-score {
   display: block;
@@ -406,6 +413,33 @@ body[data-room][data-state='finished'] #result {
   }
   [data-room][data-state='finished'] #go {
     justify-content: center;
+  }
+}
+/* Keep long trick names clear of the scoreboard. */
+@media (orientation: landscape) {
+  [data-room] #callout.banked {
+    padding-inline: 0;
+    inset-inline: 31vw;
+    font-size: clamp(14px, min(2.65vw, 5dvh), 44px);
+  }
+}
+@media (orientation: landscape) and (max-width: 1000px) {
+  [data-run='freestyle'] aside #duel-scores {
+    --size: clamp(20px, 3.55vw, 30px);
+    width: min(246px, 31vw - 16px);
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  [data-room] #callout.banked {
+    font-size: min(5.5vw, 3.5dvh);
+  }
+}
+@media (orientation: landscape) and (max-width: 650px) {
+  [data-run='freestyle'] #duel-scores small:not(:empty) {
+    font-size: 9px;
+  }
+  [data-run='freestyle'] #duel-gap {
+    font-size: 13px;
   }
 }
 @media (max-width: 360px) {

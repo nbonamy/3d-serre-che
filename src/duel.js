@@ -1,4 +1,4 @@
-import { advance, coast, dt, score, start } from './run.js'
+import { advance, coast, dt, gatePenalty, start } from './run.js'
 import { resultFor } from './arcade.js'
 import { destinations } from './tour/index.js'
 
@@ -14,15 +14,31 @@ export function validSetup(s) {
   )
 }
 
+export const latePointsPerSecond = 100
+
+// Each run clock freezes at the line. Their difference excludes pauses,
+// countdowns and network delay, and leaves earned trick points intact.
+function freestyleScore(r, rival) {
+  if (!rival.finished || r.time <= rival.time) return r.points
+  const lateMs = Math.round((r.time - rival.time) * 1000)
+  return r.points - Math.round((lateMs * latePointsPerSecond) / 1000)
+}
+
+function freestyleStandings(me, other) {
+  const you = freestyleScore(me, other)
+  const rival = freestyleScore(other, me)
+  return { you, rival, gap: you - rival }
+}
+
 export function winner(me, other) {
   if (!me.finished || !other.finished) return null
-  const lead = (resultFor(me) - resultFor(other)) * (me.mode === 'freestyle' ? 1 : -1)
+  const lead = me.mode === 'freestyle' ? freestyleStandings(me, other).gap : resultFor(other) - resultFor(me)
   return lead === 0 ? 'Tie' : lead > 0 ? 'You win' : 'Rival wins'
 }
 
 // One integer for every physics tick. Eight bits of analog steering,
-// two per rotation axis and five buttons. A one-tick pop survives batching.
-function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab }) {
+// two per rotation axis and six buttons. Single-tick taps survive batching.
+function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, switchStance }) {
   return (
     (127 + Math.round(127 * turn)) |
     ((1 + spin) << 8) |
@@ -31,14 +47,15 @@ function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab }) 
     (jump << 13) |
     (tuck << 14) |
     (drift << 15) |
-    (grab << 16)
+    (grab << 16) |
+    (switchStance << 17)
   )
 }
 function validKey(n) {
   return (
     Number.isInteger(n) &&
     n >= 0 &&
-    n < 131072 &&
+    n < 262144 &&
     (n & 255) < 255 &&
     ((n >> 8) & 3) < 3 &&
     ((n >> 10) & 3) < 3
@@ -54,6 +71,7 @@ function unpack(n) {
     tuck: !!(n & 16384),
     drift: !!(n & 32768),
     grab: !!(n & 65536),
+    switchStance: !!(n & 131072),
   }
 }
 
@@ -75,15 +93,26 @@ function pose({ course, mode, ride, ...data }) {
 }
 const schema = pose(start())
 const fields = Object.keys(schema)
+// Older hosts applied boosts and missed gates immediately and had no ground pivot.
+function compatiblePose(data) {
+  return data && { pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, ...data }
+}
 function validPose(data, course) {
   if (
     !data ||
     data.s < 0 ||
     data.s > course.finish + 500 ||
     Math.abs(data.x) > 20000 ||
+    data.pivot < 0 ||
+    data.pivot > 1 ||
     data.next < 0 ||
     data.next > course.gates.length ||
-    !Number.isInteger(data.next)
+    !Number.isInteger(data.next) ||
+    !Number.isInteger(data.hits) ||
+    data.hits < 0 ||
+    !Number.isInteger(data.pendingGates) ||
+    data.pendingGates < 0 ||
+    data.hits + data.pendingGates > data.next
   )
     return false
   return fields.every((k) => {
@@ -145,14 +174,14 @@ export class Heat {
   // then include the penalties already on each rider's clock.
   standings() {
     const { me, other } = this
-    if (me.mode === 'freestyle') return { you: me.points, rival: other.points, gap: me.points - other.points }
+    if (me.mode === 'freestyle') return freestyleStandings(me, other)
     const mark = Math.min(me.s, other.s, me.course.finish)
     // Subtract the displayed times so rounding cannot change the margin.
     // At the finish use the same millisecond precision as the official result.
     const done = me.finished && other.finished
     const scale = done ? 1000 : 100
     const split = (r, times) =>
-      done ? resultFor(r) : Math.round((times.at(r, mark) + (score(r) - r.time)) * scale)
+      done ? resultFor(r) : Math.round((times.at(r, mark) + gatePenalty(r)) * scale)
     const you = split(me, this.mine)
     const rival = split(other, this.theirs)
     return { you: you / scale, rival: rival / scale, gap: (rival - you) / scale, mark }
@@ -197,9 +226,8 @@ export class Heat {
     }
   }
   sync({ tick, key, leader, ack, guest }) {
-    // Hosts with instant carve rewards have already applied the entire push.
-    if (leader && leader.pendingBoost === undefined) leader = { ...leader, pendingBoost: 0 }
-    if (guest && guest.pendingBoost === undefined) guest = { ...guest, pendingBoost: 0 }
+    leader = compatiblePose(leader)
+    guest = compatiblePose(guest)
     if (
       this.host ||
       !Number.isSafeInteger(tick) ||
@@ -226,10 +254,9 @@ export class Heat {
     return true
   }
   opponent() {
-    // Bridge short network gaps at render rate. Never predict a second jump
-    // or feed the estimated position back into scoring or collision logic.
+    // Extrapolate held controls only. Never repeat a jump or stance switch.
     const preview = { ...this.other }
-    const held = this.peerKey & ~8192
+    const held = this.peerKey & ~(8192 | 131072)
     for (let i = 0; i < Math.min(this.tick - this.peerTick, 30); i++) simulate(preview, held)
     return preview
   }

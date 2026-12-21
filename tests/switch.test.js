@@ -17,6 +17,32 @@ function land(r, spin, input = {}) {
 }
 
 for (const ride of ['board', 'skis', 'sled']) {
+  test(ride + ' pivots on the snow without changing line or scoring an aerial trick', () => {
+    const r = start('freestyle', 'ambre', ride)
+    const line = { ...r }
+    for (const backwards of [true, false]) {
+      let sideways = false
+      for (let i = 0; i < 90; i++) {
+        const yaw = ridingYaw(r)
+        advance(r, { switchStance: i === 0 })
+        advance(line, {})
+        assert.equal(r.backwards, backwards)
+        assert.equal(r.air, 0)
+        assert.equal(r.heading, line.heading)
+        assert.equal(r.x, line.x)
+        assert.equal(r.s, line.s)
+        assert.ok(Math.abs(ridingYaw(r) - yaw) < 0.11, 'continuous turn')
+        if (Math.abs(Math.cos(ridingYaw(r))) < 0.1) sideways = true
+      }
+      assert.ok(sideways)
+      assert.equal(ridingYaw(r), backwards ? Math.PI : 0)
+    }
+    assert.equal(r.landings, 0)
+    assert.equal(r.points, 0)
+    assert.equal(r.chain, 0)
+    assert.equal(r.move, '')
+  })
+
   test(ride + ' lands a half turn in either direction and keeps carving downhill in switch', () => {
     for (const sign of [-1, 1]) {
       const r = land(takeoff(ride), sign * 0.5)
@@ -48,6 +74,44 @@ for (const ride of ['board', 'skis', 'sled']) {
     assert.equal(full.move, 'Switch 360')
   })
 }
+
+test('a quick second tap reverses the ground pivot smoothly, and an airborne tap does nothing', () => {
+  const r = start('race')
+  advance(r, { switchStance: true })
+  for (let i = 0; i < 15; i++) advance(r, {})
+  const yaw = ridingYaw(r)
+  assert.ok(yaw > 0.5)
+  advance(r, { switchStance: true })
+  assert.ok(ridingYaw(r) < yaw && ridingYaw(r) > yaw - 0.11)
+  for (let i = 0; i < 30; i++) advance(r, {})
+  assert.equal(ridingYaw(r), 0)
+  const flying = takeoff('skis')
+  const original = { ...flying }
+  advance(flying, { switchStance: true })
+  advance(original, {})
+  assert.deepEqual(flying, original)
+})
+
+test('ground switch cuts the throttle and keeps a backwards sled coasting', () => {
+  const r = start('freeride', 'ambre', 'sled')
+  for (let i = 0; i < 30; i++) advance(r, { tuck: true })
+  advance(r, { switchStance: true })
+  const free = { ...r }
+  for (let i = 0; i < 100; i++) {
+    advance(r, { tuck: true })
+    advance(free, {})
+  }
+  assert.equal(r.tuck, 0)
+  assert.equal(r.speed, free.speed)
+  assert.ok(r.s > 0)
+  advance(r, { switchStance: true })
+  advance(free, { switchStance: true })
+  for (let i = 0; i < 105; i++) {
+    advance(r, { tuck: true })
+    advance(free, {})
+  }
+  assert.ok(r.speed > free.speed)
+})
 
 test('a late hold released near 180 earns exactly half a turn', () => {
   const r = takeoff('board')

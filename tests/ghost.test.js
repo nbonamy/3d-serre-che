@@ -5,7 +5,7 @@ import { createModelBuilder } from '@nbonamy/3d'
 import { recorder } from '../src/arcade.js'
 import { ghostPose, ghostOpacity } from '../src/ghost.js'
 import { rider } from '../src/rider.js'
-import { start, ridingYaw, ridingPitch } from '../src/run.js'
+import { start, advance, ridingYaw, ridingPitch } from '../src/run.js'
 
 const flat = { height: () => 0 }
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) < tol, a + ' expected near ' + b)
@@ -87,6 +87,20 @@ test('recorded stance and grabs replay independently of the player and rotate ac
   near(g.y, 3)
   capture({ ...r, time: 0.3, s: 6, y: 0, air: 0, backwards: true, spin: 0, flip: 0 })
   near(Math.cos(ridingYaw(ghostPose(frames, flat, 0.3))), -1)
+})
+
+test('a recorded ground switch pivots through a half turn without a ghost jump', () => {
+  const capture = recorder()
+  const r = start('freeride')
+  const { frames } = capture(r)
+  for (let i = 0; i < 80; i++) {
+    advance(r, { switchStance: i === 0 })
+    capture(r)
+  }
+  const halfway = ghostPose(frames, r.course, 0.225)
+  near(ridingYaw(halfway), Math.PI / 2, 0.05)
+  assert.equal(halfway.air, 0)
+  near(ridingYaw(ghostPose(frames, r.course, 0.5)), Math.PI)
 })
 
 test('a replay fades near the camera, directly on top of the player and far ahead', () => {

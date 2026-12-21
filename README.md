@@ -31,7 +31,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
-- **Race** runs through timed gates. Each miss costs two seconds. Dodge trees and jump over logs and boulders.
+- **Race** runs through timed gates. Each miss adds two seconds to your clock at the next clean gate or the finish. Dodge trees and jump over logs and boulders.
 
 ## Multiplayer
 
@@ -39,7 +39,7 @@ Choose **Multiplayer → Create game** and tap the six-character room code to co
 
 You always wear orange. Your rival wears blue. You can pass through each other. Fastest time wins in Freeride and Race, including missed gates in Race. Most points wins in Freestyle. Multiplayer results stay in the room, separate from solo records and ghosts.
 
-The scoreboard shows how far ahead or behind you are. Timed runs compare both riders at the same distance, including any penalties. Freestyle compares points from landed tricks.
+The scoreboard shows how far ahead or behind you are. Timed runs compare both riders at the same distance, including any penalties. In Freestyle, once one rider finishes, the other loses 100 points per second until they cross the line. You can still score tricks, and your total can go below zero.
 
 Either rider can pause. The host can resume or select the slope name to change the setup. A brief disconnect pauses the run while the rider reconnects. At the finish, the host can choose **Rematch** or **Change run**. Both riders stay in the same room with the same code.
 
@@ -73,7 +73,7 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 
 Release the steering keys to keep your line. Turn the other way to straighten out. Read the yellow arrows ahead of each sharp turn. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
 
-Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.
+Tap **Shift** alone on the snow to pivot into switch. Tap it again to face forward. Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.
 
 In Freestyle, follow the blue markings to line up with a ramp.
 
@@ -81,7 +81,7 @@ Tucking adds a little speed and widens your turns. Hold through a crest to stay 
 
 Hold a direction through takeoff to start rotating once you clear 1.75 m of snow. New tricks close in the last 0.32 s. Combine axes for a spinning flip, release either direction to stop that rotation, or hold the opposite direction to correct an overshoot. On touch, lift your finger or drag back to the starting point.
 
-Watch for **Release** and let go before touchdown. You can land up to 45° short or long on a half turn, a full turn or a flip. Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. A backwards snowmobile coasts downhill with the throttle disengaged until you land facing forward.
+Watch for **Release** and let go before touchdown. You can land up to 45° short or long on a half turn, a full turn or a flip. Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. A backwards snowmobile coasts downhill with the throttle disengaged until you face forward again.
 
 Hold Space or **Tuck** in the air to cushion the landing. Release grabs before touchdown. Landing sideways or still rotating costs speed and loses the trick.
 
@@ -89,7 +89,7 @@ Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or res
 
 ## Freestyle scoring
 
-Gold shows the pending base score and multiplier. A clean landing banks the green points. A rough landing loses the pending score and breaks the chain.
+Gold by the speedometer shows the pending base score and multiplier. Land cleanly to see your trick and earned points above the rider. A rough landing loses the pending score and breaks the chain.
 
 | Move                    | Points                       |
 | ----------------------- | ---------------------------- |

@@ -139,7 +139,7 @@
           </div>
           <div class="hints keys">
             <span><kbd>←</kbd><kbd>→</kbd> <em class="steer">Carve</em></span>
-            <span><kbd>Shift</kbd> Drift</span>
+            <span><kbd>Shift</kbd> Switch / drift</span>
             <span><kbd>↓</kbd> Brake</span>
             <span><kbd>Space</kbd> <i>Jump / tuck</i></span>
             <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
@@ -222,7 +222,7 @@
         <h1>Alpenglow</h1>
         <div class="hints keys">
           <span><kbd>←</kbd><kbd>→</kbd> <em class="steer">Carve</em></span>
-          <span><kbd>Shift</kbd> Drift</span>
+          <span><kbd>Shift</kbd> Tap to switch · Steer to drift</span>
           <span><kbd>↓</kbd> Brake</span>
           <span><kbd>Space</kbd> <i>Tap to hop · Hold to tuck · Release at the lip</i></span>
           <span class="grab-hint"><kbd>G</kbd> <i>Grab</i></span>
@@ -244,8 +244,8 @@
     </main>
     <aside>
       <div id="duel-scores" role="group" aria-label="Head to head">
-        <div><span>You</span><b id="my-score"></b></div>
-        <div id="rival"><span>Rival</span><b id="rival-score"></b></div>
+        <div><span>You</span><b id="my-score"></b><small id="my-penalty"></small></div>
+        <div id="rival"><span>Rival</span><b id="rival-score"></b><small id="rival-penalty"></small></div>
         <div id="duel-delta"><span id="duel-mark"></span><b id="duel-gap"></b></div>
       </div>
       <div id="pace">
@@ -257,6 +257,7 @@
       </div>
       <div id="stats">
         <div id="stance"></div>
+        <div id="penalty"></div>
         <time></time>
         <div id="gates"></div>
       </div>

@@ -149,12 +149,45 @@ test('a malformed host pose cannot change the run state', () => {
     { key: -1 },
     { ack: 1000 },
     { leader: { ...data.leader, s: -1 } },
+    { leader: { ...data.leader, hits: -1 } },
+    { guest: { ...data.guest, pendingGates: 1 } },
     { guest: { ...data.guest, next: -42 } },
   ]) {
     b.emit('snapshot', { data: { ...data, ...change, phase: 'paused' } })
     assert.equal(guest.phase, 'running')
     assert.equal(guest.heat.other.s, 0)
   }
+})
+
+test('a late freestyle finish ignores pauses, reconnection time and the next countdown', () => {
+  const { host, guest, a, b, tick } = open()
+  host.choose({ ...options, run: 'freestyle' })
+  host.start()
+  ready(host)
+  ready(guest)
+  tick(3000)
+  const first = host.heat.me
+  Object.assign(first, { s: first.course.finish, finished: true, speed: 0 })
+  function check(ms, penalty) {
+    tick(ms)
+    host.frame(idle)
+    guest.frame(idle)
+    assert.equal(host.heat.standings().rival, -penalty)
+    assert.equal(guest.heat.standings().you, -penalty)
+  }
+  check(501, 50)
+  guest.pause()
+  check(5000, 50)
+  host.resume()
+  check(3000, 50)
+  check(251, 75)
+  b.players[1].connected = false
+  a.emit('players')
+  check(7000, 75)
+  b.players[1].connected = true
+  b.emit('reconnected')
+  host.resume()
+  check(3251, 100)
 })
 
 test('both riders can rematch or change the event in the same room after a finish', () => {

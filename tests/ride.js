@@ -15,6 +15,29 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const url = server.resolvedUrls.local[0]
 const state = () => page.getAttribute('body', 'data-state')
 const capture = async (name) => page.screenshot({ path: '.check/' + name + '.jpg', quality: 94 })
+async function checkTrickPosition(p, landed) {
+  const boxes = await p.evaluate(() => {
+    return ['#move', '#award'].map((selector) => {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector(selector))
+      const box = range.getBoundingClientRect()
+      return {
+        x: box.x + box.width / 2 - innerWidth / 2,
+        left: box.left / innerWidth,
+        top: box.top / innerHeight,
+        bottom: box.bottom / innerHeight,
+      }
+    })
+  })
+  for (const box of boxes) {
+    if (landed) {
+      assert.ok(Math.abs(box.x) <= 1, JSON.stringify(box))
+      assert.ok(box.top > 0.1 && box.bottom < 0.4, JSON.stringify(box))
+    } else {
+      assert.ok(box.left < 0.08 && box.top > 0.65, JSON.stringify(box))
+    }
+  }
+}
 const key = page.keyboard
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => {
@@ -77,11 +100,11 @@ try {
         await p.waitForTimeout(180)
         assert.doesNotMatch(await p.textContent('#move'), /Grab/)
         await p.keyboard.up('ShiftLeft')
-        await p.keyboard.down('g')
+        await p.keyboard.down('ShiftRight')
         await p.waitForFunction(() => document.querySelector('#move').textContent.includes('Grab'))
         assert.equal(await p.textContent('time'), '0 pts')
         await p.screenshot({ path: '.check/grab.jpg' })
-        await p.keyboard.up('g')
+        await p.keyboard.up('ShiftRight')
         await p.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 337)
         await p.keyboard.up('ArrowLeft')
         await p.waitForFunction(
@@ -89,6 +112,9 @@ try {
         )
         await p.keyboard.up('ArrowDown')
         await p.waitForFunction(() => document.querySelector('#award').textContent.includes('×1'))
+        await checkTrickPosition(p, false)
+        for (const id of ['#spin', '#grab', '#jump']) assert.ok(await p.isHidden(id))
+        await p.screenshot({ path: '.check/pending-trick.jpg' })
         await p.waitForFunction(
           () =>
             document.querySelector('#move').textContent.includes('360 + Backflip + Grab') &&
@@ -97,6 +123,8 @@ try {
           { timeout: 4000 },
         )
         assert.match(await p.textContent('#award'), /\+/)
+        assert.equal(await p.textContent('#stance'), '')
+        await checkTrickPosition(p, true)
         await p.screenshot({ path: '.check/trick.jpg' })
         // Ride over the next kicker without popping. Let go just after
         // contact and verify that the board stays down.
@@ -128,6 +156,21 @@ try {
   otherModes.catch((e) => errors.push(e.message))
 
   await key.press('r')
+  await key.press('ShiftLeft')
+  await page.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
+  await page.waitForTimeout(210)
+  await capture('pivot')
+  await page.waitForTimeout(320)
+  await capture('flat-switch')
+  assert.equal(await page.textContent('#stance'), 'Switch')
+  await key.press('ShiftRight')
+  await page.waitForFunction(() => document.querySelector('#stance').textContent === '')
+  await key.down('ArrowLeft')
+  await key.press('ShiftLeft')
+  await key.up('ArrowLeft')
+  await page.waitForTimeout(100)
+  assert.equal(await page.textContent('#stance'), '')
+  await key.press('r')
   await key.down('ShiftRight')
   await key.down('ArrowRight')
   await page.waitForTimeout(550)
@@ -135,6 +178,8 @@ try {
   await capture('drift')
   await key.up('ArrowRight')
   await key.up('ShiftRight')
+  await page.waitForTimeout(100)
+  assert.equal(await page.textContent('#stance'), '')
   await key.press('r')
   await key.down('ArrowRight')
   await page.waitForTimeout(550)
@@ -143,8 +188,10 @@ try {
   await capture('right')
   await key.up('ArrowRight')
   await key.down('Space')
+  await key.press('ShiftRight')
   await page.waitForTimeout(540)
   assert.equal(await page.textContent('#jump'), 'Tuck')
+  assert.equal(await page.textContent('#stance'), '')
   await capture('tuck')
   await key.up('Space')
   await page.waitForTimeout(200)
@@ -291,6 +338,15 @@ try {
   assert.equal(await phone.textContent('#jump'), 'Release')
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
+  const controls = await phone.locator('#jump, #grab, #spin').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const style = getComputedStyle(button)
+      return (
+        button.offsetWidth >= 44 && button.offsetHeight >= 44 && style.backgroundColor === 'rgba(0, 0, 0, 0)'
+      )
+    }),
+  )
+  assert.deepEqual(controls, [true, true, true])
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 550 }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 105, y: 460 }] })
   await phone.waitForFunction(
@@ -303,8 +359,17 @@ try {
     { timeout: 1900 },
   )
   assert.notEqual(await phone.textContent('time'), '0 pts')
+  await checkTrickPosition(phone, true)
+  assert.ok(await phone.isHidden('#grab'))
+  assert.ok(await phone.isHidden('#spin'))
   await phone.screenshot({ path: '.check/mobile-ride.jpg' })
   assert.equal(await phone.getAttribute('body', 'data-state'), 'riding')
+  const earned = await phone.textContent('time')
+  await phone.tap('#jump')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
+  assert.equal(await phone.textContent('#award'), '')
+  assert.equal(await phone.textContent('time'), earned)
   await phone.keyboard.press('r')
   await phone.tap('#jump')
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')

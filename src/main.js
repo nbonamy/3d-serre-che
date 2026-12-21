@@ -4,6 +4,9 @@ import {
   start,
   advance,
   score,
+  coasting,
+  gatePenalty,
+  gateSeconds,
   coast,
   dt,
   clamp,
@@ -17,7 +20,7 @@ import {
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
 import { openRecords } from './records.js'
 import { destinations, tour, courseFor } from './tour/index.js'
-import { Heat, winner } from './duel.js'
+import { Heat, latePointsPerSecond, winner } from './duel.js'
 import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
@@ -38,6 +41,8 @@ let r = start('freeride'),
   pointer,
   preload,
   spinFinger,
+  soloShift,
+  switchStance = false,
   jump = false,
   accumulator = 0,
   elapsed = 0,
@@ -74,7 +79,7 @@ function change(next) {
   if (state === 'finished') {
     finish = { value: resultFor(r), ghost: capture(r) }
     const result = {
-      race: r.hits + '/' + r.course.gates.length + ' gates · +' + (r.next - r.hits) * 2 + 's',
+      race: r.hits + '/' + r.course.gates.length + ' gates · +' + gatePenalty(r) + 's',
       freeride: Math.round(r.peak * 3.6) + ' km/h · ×' + r.bestChain + ' chain',
       freestyle: r.landings + ' landed · Best chain ' + r.bestChain,
     }
@@ -92,6 +97,8 @@ function clearControls() {
   pointer = null
   preload = null
   spinFinger = null
+  soloShift = null
+  switchStance = false
   jump = false
   grab = false
 }
@@ -122,21 +129,22 @@ function updateStats() {
   const clear = canTrick(r)
   $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
-  const coasting = r.ride === 'sled' && r.backwards
-  const tuckLabel = coasting ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
+  const gasOff = coasting(r)
+  const tuckLabel = gasOff ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
   spinButton.hidden = !clear && spinFinger == null
-  const stance = coasting ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
+  const stance = gasOff ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
   const rotating = r.air && (r.spinInput || r.flipInput || Math.abs(r.spin) + Math.abs(r.flip) > 0.01)
   $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = tuckLabel
-  else jumpButton.textContent = coasting ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
+  else jumpButton.textContent = gasOff ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
   const age = r.time - r.eventTime
   const airtime = r.air > 0.12 && ((park && clear) || rotating || r.grabTime)
+  const banked = park && !r.air && r.award?.name === r.move
   move.textContent = airtime
     ? airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
     : r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
@@ -151,25 +159,33 @@ function updateStats() {
       ' ×' +
       pending.multiplier +
       (pending.multiplier < 1 ? ' · Repeat' : '')
-  } else if (park && !airtime) {
-    if (r.award) value = '+' + points(r.award.points) + (r.award.multiplier < 1 ? ' · Repeat' : '')
-    else if (r.move === 'Rough landing') value = '0 pts · Chain lost'
+  } else if (banked) {
+    value = '+' + points(r.award.points) + (r.award.multiplier < 1 ? ' · Repeat' : '')
+  } else if (park && !r.air && r.move === 'Rough landing') {
+    value = '0 pts · Chain lost'
   }
   $('#award').textContent = value
-  callout.classList.toggle('banked', !!r.award && !airtime)
-  callout.style.opacity = airtime ? 1 : clamp(((park ? 1.67 : 1.05) - age) * 4)
+  callout.classList.toggle('banked', banked)
+  callout.style.opacity = airtime ? 1 : clamp(((banked ? 1.67 : 1.05) - age) * 4)
   callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
   $('strong').textContent = Math.round(r.speed * 3.6)
   $('time').textContent = park ? points(r.points) : clock(score(r))
   const status = $('#gates')
+  const penalty = $('#penalty')
+  let cost = ''
   status.style.color = ''
   if (r.mode === 'race') {
-    const split = r.time - r.split < 0.8
-    status.textContent = split && !r.passed ? '+2s' : r.hits + ' / ' + r.course.gates.length + ' gates'
+    const split = r.next > 0 && r.time - r.split < 1.25
+    status.textContent = r.hits + ' / ' + r.course.gates.length + ' gates'
     if (split) status.style.color = r.passed ? '#aaffcb' : '#ffb18e'
+    if (split && r.splitPenalty) cost = '+' + r.splitPenalty + 's penalty'
+    else if (r.pendingGates) cost = '+' + r.pendingGates * gateSeconds + 's pending'
+    else if (gatePenalty(r)) cost = '+' + gatePenalty(r) + 's total'
   } else if (park) {
     status.textContent = r.chain ? 'Chain ' + r.chain + ' · ×' + multiplier(r) : 'Run score'
+    if (match?.heat?.other.finished) cost = 'Rival finished · −' + latePointsPerSecond + ' pts/s'
   } else status.textContent = r.chain > 1 ? 'Chain ×' + r.chain : r.mode
+  if (penalty.textContent !== cost) penalty.textContent = cost
   const gap = $('#ghost-gap')
   gap.hidden = !current.ghost
   if (current.ghost) {
@@ -221,7 +237,12 @@ $('#grab').onlostpointercapture = () => {
   grab = false
 }
 const held = (...codes) => codes.some((c) => keys.has(c))
+// Decide on release so pressing Shift before a direction still starts a drift.
+addEventListener('pointerdown', () => {
+  soloShift = null
+})
 addEventListener('keydown', (e) => {
+  if (!e.repeat) soloShift = null
   if (picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
@@ -229,6 +250,13 @@ addEventListener('keydown', (e) => {
   if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
+  if (active()) {
+    if (c === 'ShiftLeft' || c === 'ShiftRight') {
+      if (r.air) grabShifts.add(c)
+      else if (!keys.size && !pointer && !preload) soloShift = c
+    }
+    keys.add(c)
+  }
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return ride(true)
@@ -249,12 +277,15 @@ addEventListener('keydown', (e) => {
     ['Enter', 'Space', 'ArrowUp', 'KeyW', 'ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(c)
   ) {
     ride()
+    keys.add(c)
   } else if (active() && (c === 'Space' || (forward && !r.air))) pressJump(c)
-  // Shift held from a skid must not turn into a grab at takeoff.
-  if ((c === 'ShiftLeft' || c === 'ShiftRight') && r.air) grabShifts.add(c)
-  keys.add(c)
 })
 addEventListener('keyup', (e) => {
+  if (e.code === soloShift) {
+    // Two taps between frames cancel each other.
+    if (active() && !r.air) switchStance = !switchStance
+    soloShift = null
+  }
   keys.delete(e.code)
   grabShifts.delete(e.code)
   releaseJump(e.code)
@@ -377,6 +408,9 @@ function refresh() {
   $('#terrain-title').style.backgroundImage = 'url(' + image + '.webp)'
   $('#mode-title').style.backgroundImage =
     'url(setup/' + (ride === 'board' ? '' : ride + '-') + run + '.webp)'
+  $('#modes [data-run=freestyle] small').textContent = match
+    ? 'Last down −' + latePointsPerSecond + ' pts/s'
+    : 'Tricks & jumps'
   $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
   $('#weather span').textContent = night ? 'Clear' : 'Sunny'
   $('#night').setAttribute('aria-pressed', String(night))
@@ -422,6 +456,12 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
   refresh()
   if (button.dataset.slope) revealRoute()
 }
+function deduction(rider, net) {
+  if (rider.mode === 'freestyle') return net < rider.points ? '−' + points(rider.points - net) + ' late' : ''
+  const seconds = gatePenalty(rider)
+  return seconds ? '+' + seconds + 's penalty' : ''
+}
+
 function updateScores(heat) {
   const { you, rival, gap, mark } = heat.standings()
   const freestyle = heat.me.mode === 'freestyle'
@@ -430,6 +470,8 @@ function updateScores(heat) {
   const format = freestyle ? (value) => value.toLocaleString('en-US') : (value) => clock(value, digits)
   $('#my-score').textContent = format(you)
   $('#rival-score').textContent = format(rival)
+  $('#my-penalty').textContent = deduction(heat.me, you)
+  $('#rival-penalty').textContent = deduction(heat.other, rival)
   $('#duel-mark').textContent = freestyle ? '' : finished ? 'Finish' : 'Split · ' + distance(Math.floor(mark))
   const amount = Math.abs(gap)
   const label = gap === 0 ? 'Level' : gap > 0 ? 'Ahead' : 'Behind'
@@ -618,7 +660,7 @@ async function loadRun(session) {
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Drag and hold to spin or flip. Lift to land.'
         : 'Hold ← → to spin or ↑ ↓ to flip. Release to land.',
-      race: 'Miss a gate and add two seconds.',
+      race: 'Each miss adds ' + gateSeconds + 's at the next clean gate or finish.',
     }[mode]
     accumulator = 0
     if (multiplayer) {
@@ -647,6 +689,7 @@ function readControls() {
     flip: heldFlip || pointer?.flip || 0,
     brake: (back || !!pointer?.brake) && !r.air,
     jump,
+    switchStance,
     tuck: preload != null,
     drift: held('ShiftLeft', 'ShiftRight'),
     grab: grab || held('KeyG') || grabShifts.size > 0,
@@ -656,7 +699,9 @@ function afterTick() {
   // Keep the hold through natural air. Give the rider a moment to
   // stand up on landing without springing straight back off the snow.
   if (preload && r.air) preload.readyAt = r.time + 0.25
+  if (r.air) soloShift = null
   if (!r.air && grabShifts.size) grabShifts.clear()
+  switchStance = false
   jump = false
 }
 function run() {

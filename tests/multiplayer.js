@@ -30,7 +30,7 @@ const line = new Heat(true, start('race'))
 const updates = [[], []]
 const received = [0, 0]
 const rtt = [[], []]
-let result
+let result, freestyleResult
 
 async function observe(page, i) {
   page.on('pageerror', (e) => errors.push(e.message))
@@ -61,6 +61,7 @@ async function observe(page, i) {
       const packet = JSON.parse(payload)
       if (packet.type === 'ping') ping = performance.now()
       const data = packet.body?.data
+      if (data?.round === 2 && data.phase === 'finished') freestyleResult = data
       if (data?.round !== 1) return
       if (data.phase === 'finished') result = data
       if (data.phase !== 'running' && data.action !== 'input') return
@@ -138,6 +139,18 @@ try {
   const values = times.map((text) => text.match(/\d+:\d+\.\d{3}/g))
   assert.equal(values[0].length, 2)
   assert.deepEqual(values[0], values[1].reverse())
+  for (const [i, rider] of [result.leader, result.guest].entries()) {
+    const seconds = 2 * (rider.next - rider.hits)
+    assert.equal(rider.pendingGates, 0)
+    assert.equal(
+      await host.textContent(i ? '#rival-penalty' : '#my-penalty'),
+      seconds ? '+' + seconds + 's penalty' : '',
+    )
+    assert.equal(
+      await guest.textContent(i ? '#my-penalty' : '#rival-penalty'),
+      seconds ? '+' + seconds + 's penalty' : '',
+    )
+  }
   const gaps = await both((p) => p.textContent('#duel-gap'))
   const ms = (time) => {
     const [minutes, seconds, thousandths] = time.split(/[:.]/).map(Number)
@@ -182,6 +195,66 @@ try {
     assert.equal(await p.textContent('#room-code'), code)
     assert.equal(await p.isDisabled('#start'), !!i)
   })
+  // Bank a grab for the guest, then brake on the runout so the host
+  // overtakes on points while already watching from the finish screen.
+  await host.click('[data-run=freestyle]')
+  await host.click('#start')
+  await state('riding')
+  await guest.keyboard.press('ShiftRight')
+  await guest.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
+  assert.equal(await guest.textContent('#my-score'), '0')
+  await guest.keyboard.down('g')
+  await guest.waitForFunction(() => /grab/i.test(document.querySelector('#move').textContent))
+  await guest.keyboard.up('g')
+  await guest.waitForSelector('#duel-gap[data-lead=Ahead]')
+  const banked = Number(await guest.textContent('#my-score'))
+  assert.ok(banked > 0)
+  assert.equal(await guest.textContent('#move'), 'Switch Grab')
+  assert.equal(await guest.textContent('#callout.banked #award'), '+' + banked + ' pts')
+  assert.ok(await host.isHidden('#callout.banked'))
+  const toast = await guest.locator('#callout.banked').boundingBox()
+  const scores = await guest.locator('#duel-scores').boundingBox()
+  assert.ok(toast.y > scores.y + scores.height)
+  assert.equal(toast.x + toast.width / 2, guest.viewportSize().width / 2)
+  await shot(guest, 'grab')
+  await guest.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.935,
+    null,
+    { timeout: 80000 },
+  )
+  await guest.keyboard.down('ArrowDown')
+  await host.waitForSelector('body[data-state=finished] #rival-penalty:not(:empty)')
+  await guest.waitForSelector('body[data-state=riding] #my-penalty:not(:empty)')
+  assert.match(await guest.textContent('#penalty'), /100 pts\/s/)
+  assert.equal(await guest.textContent('#rival-penalty'), '')
+  const after = Number(await guest.textContent('#my-score'))
+  assert.ok(after < banked)
+  await both((p, i) => shot(p, 'late-' + i))
+  await host.waitForSelector('#duel-gap[data-lead=Ahead]')
+  await guest.waitForSelector('#duel-gap[data-lead=Behind]')
+  await state('finished')
+  await guest.keyboard.up('ArrowDown')
+  await host.waitForSelector('#go:enabled')
+  await guest.getByRole('heading', { name: 'Rival wins' }).waitFor()
+  assert.equal(await host.textContent('h1'), 'You win')
+  const { leader, guest: second } = freestyleResult
+  assert.equal(second.backwards, true)
+  assert.equal(second.bestTrick.name, 'Switch Grab')
+  const penalty = Math.round(Math.round((second.time - leader.time) * 1000) / 10)
+  assert.equal(second.points, banked)
+  assert.ok(penalty > banked)
+  await both(async (p, i) => {
+    assert.equal(await p.textContent(i ? '#my-score' : '#rival-score'), String(banked - penalty))
+    assert.equal(
+      await p.textContent(i ? '#my-penalty' : '#rival-penalty'),
+      '−' + penalty.toLocaleString('en-US') + ' pts late',
+    )
+    assert.equal(await p.textContent('#duel-gap'), (i ? 'Behind ' : 'Ahead ') + (penalty - banked) + ' pts')
+    await shot(p, 'late-finish-' + i)
+  })
+  console.log('Late finish changed the winner on both devices', { banked, penalty })
+  await change.click()
+  await both((p) => p.waitForSelector('#slopes[open]'))
   await host.click('[data-collection=world]')
   await host.click('[data-slope=hirafu]')
   await host.click('[data-ride=skis]')
@@ -205,12 +278,15 @@ try {
   })
   await both(async (p) => {
     assert.equal(await p.textContent('#rival-score'), '0')
+    assert.equal(await p.textContent('#my-penalty'), '')
+    assert.equal(await p.textContent('#rival-penalty'), '')
     assert.equal(await p.textContent('#duel-gap'), 'Level')
   })
   // The straight line off Hirafu's first ramp gives both skiers air.
   // A grab in progress must not put either skier ahead before landing.
   await host.keyboard.down('g')
   await host.waitForFunction(() => /grab/i.test(document.querySelector('#move').textContent))
+  assert.ok(await host.isHidden('#callout.banked'))
   assert.equal(await host.textContent('#my-score'), '0')
   assert.equal(await guest.textContent('#rival-score'), '0')
   await host.keyboard.up('g')

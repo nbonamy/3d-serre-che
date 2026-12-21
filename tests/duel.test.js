@@ -64,6 +64,28 @@ for (const ride of ['board', 'skis', 'sled']) {
     },
   )
 }
+test('a ground switch survives duplicate input and mid-turn checkpoints without repeating in prediction', () => {
+  const [host, guest] = pair()
+  host.step(10, straight)
+  guest.step(9, straight)
+  guest.step(10, () => ({ switchStance: true }))
+  const tap = copy(guest.inputs())
+  host.accept(tap)
+  host.accept(tap)
+  assert.equal(host.other.backwards, true)
+  assert.deepEqual(host.other, guest.me)
+  host.step(24, straight)
+  assert.equal(host.opponent().backwards, true)
+  guest.step(24, straight)
+  assert.deepEqual(host.opponent(), guest.me)
+  host.accept(guest.inputs())
+  guest.step(41, straight)
+  const at = { ...guest.me }
+  guest.me.backwards = false
+  assert.ok(guest.sync(copy(host.snapshot(true))))
+  assert.deepEqual(guest.me, at)
+})
+
 test('guest movement is limited by host ticks, ignoring forged progress, gaps and malformed controls', () => {
   const [host, guest] = pair()
   const original = { ...host.other }
@@ -177,7 +199,7 @@ test('the live gap compares times at the same distance, even when the network de
   assert.equal(heat.standings().rival, 64.492)
 })
 
-test('the freestyle lead uses only landed points, and each new heat starts level', () => {
+test('before either rider finishes, only landed points count in freestyle', () => {
   const [host, guest] = pair('skis', 'freestyle')
   host.me.points = 1430
   host.other.points = 2010
@@ -185,4 +207,66 @@ test('the freestyle lead uses only landed points, and each new heat starts level
   assert.equal(host.standings().gap, -580)
   assert.equal(guest.standings().gap, 580)
   assert.equal(pair()[0].standings().gap, 0)
+})
+
+test('the first freestyle finish starts a 100 pt/s deduction that stops at the second finish', () => {
+  const [host, guest] = pair('skis', 'freestyle')
+  const first = host.me
+  const late = host.other
+  Object.assign(first, { points: 1000, time: 40, finished: true })
+  Object.assign(late, { points: 1200, time: 39.9 })
+  function check(remaining) {
+    assert.ok(guest.sync(copy(host.snapshot(true))))
+    assert.deepEqual(host.standings(), { you: 1000, rival: remaining, gap: 1000 - remaining })
+    assert.deepEqual(guest.standings(), { you: remaining, rival: 1000, gap: remaining - 1000 })
+  }
+  check(1200) // The peer's confirmed clock hasn't caught up yet.
+  late.time = 40.25
+  check(1175)
+  assert.equal(winner(first, late), null)
+  late.points += 150
+  late.time = 41.5
+  check(1200)
+  late.time = 43.5
+  check(1000)
+  late.finished = true
+  assert.equal(winner(first, late), 'Tie')
+  late.time = 43.525
+  check(997)
+  assert.equal(winner(first, late), 'You win')
+  assert.equal(winner(guest.me, guest.other), 'Rival wins')
+  host.step(120, straight)
+  check(997)
+  assert.equal(late.points, 1350)
+})
+
+test('finishing first wins a scoreless freestyle duel and a rematch has no time debt', () => {
+  const [host] = pair('board', 'freestyle')
+  Object.assign(host.other, { finished: true, time: 50 })
+  host.me.time = 51
+  assert.deepEqual(host.standings(), { you: -100, rival: 0, gap: -100 })
+  host.me.finished = true
+  assert.equal(winner(host.me, host.other), 'Rival wins')
+  host.me.time = 50
+  assert.equal(winner(host.me, host.other), 'Tie')
+  assert.deepEqual(pair('board', 'freestyle')[0].standings(), { you: 0, rival: 0, gap: 0 })
+})
+
+test('pending gates survive checkpoints but only settled misses change the shared split', () => {
+  const [host, guest] = pair()
+  Object.assign(host.me, { next: 2, hits: 0, pendingGates: 2, time: 12, s: 160 })
+  Object.assign(host.other, { next: 2, hits: 2, time: 12, s: 160 })
+  assert.ok(guest.sync(copy(host.snapshot(true))))
+  assert.equal(host.standings().gap, 0)
+  assert.equal(guest.standings().gap, 0)
+  Object.assign(host.me, { next: 3, hits: 1, pendingGates: 0, time: 14, s: 190 })
+  Object.assign(host.other, { next: 3, hits: 3, time: 14, s: 190 })
+  assert.ok(guest.sync(copy(host.snapshot(true))))
+  assert.equal(host.standings().gap, -4)
+  assert.equal(guest.standings().gap, 4)
+  const old = copy(host.snapshot(true))
+  delete old.leader.pendingGates
+  delete old.leader.splitPenalty
+  assert.ok(guest.sync(old))
+  assert.equal(guest.standings().gap, 4)
 })

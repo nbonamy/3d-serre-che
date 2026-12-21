@@ -42,6 +42,7 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     eventTime: -10,
     hazard: 0,
     backwards: false,
+    pivot: 0,
     stumble: 0,
     collisions: 0,
     blocked: 0,
@@ -62,6 +63,8 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     time: 0,
     next: 0,
     hits: 0,
+    pendingGates: 0,
+    splitPenalty: 0,
     passed: false,
     split: -1,
     finished: false,
@@ -69,7 +72,9 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
   }
 }
 
-export const score = (r) => (r.mode === 'freestyle' ? r.points : r.time + 2 * (r.next - r.hits))
+export const gateSeconds = 2
+export const gatePenalty = ({ next, hits, pendingGates = 0 }) => gateSeconds * (next - hits - pendingGates)
+export const score = (r) => (r.mode === 'freestyle' ? r.points : r.time + gatePenalty(r))
 
 function reward(r, name, gain) {
   if (r.mode === 'freestyle' && name === 'Carve') return
@@ -196,8 +201,23 @@ export function releasePose(r) {
   return pose
 }
 
+function changeStance(r) {
+  r.backwards = !r.backwards
+  if (r.ride === 'sled') r.tuck = 0
+}
+
+export const coasting = (r) => r.ride === 'sled' && (r.backwards || r.pivot > 0)
+
+// The pivot turns the equipment under the rider, independently of the
+// direction of travel and the spin that will be judged at touchdown.
+function stanceYaw(r) {
+  const t = r.pivot ?? 0
+  const remaining = t * t * (3 - 2 * t)
+  return Math.PI * (r.backwards ? 1 - remaining : remaining)
+}
+
 export function ridingYaw(r) {
-  return (r.backwards ? Math.PI : 0) + r.settle - tau * r.spin
+  return stanceYaw(r) + r.settle - tau * r.spin
 }
 
 export function ridingPitch(r) {
@@ -281,10 +301,7 @@ function landed(r, brake, bank) {
     } else if (pose.spins || pose.flips) reward(r, trickName(r, pose), 4.2)
     else if (!brake && r.air > 0.63 && abs(r.turn) < 0.47 && !bank) reward(r, 'Smooth landing', 1.4)
   }
-  if (pose.spins % 1) {
-    r.backwards = !r.backwards
-    if (r.ride === 'sled') r.tuck = 0
-  }
+  if (pose.spins % 1) changeStance(r)
   r.spin = r.flip = r.spinRate = r.flipRate = 0
   r.spinInput = r.flipInput = r.grabTime = 0
   r.grabbing = false
@@ -368,7 +385,7 @@ function carve(r, bank, brake, frame) {
   // drive immediately, even before the rider lifts off the throttle.
   const ceiling = r.course.limit + (sled ? 4 : 0)
   const motor =
-    sled && !r.backwards && !brake && !r.finished
+    sled && !coasting(r) && !brake && !r.finished
       ? r.tuck * 8.4 * clamp((ceiling - r.speed) / 12) * (r.ice ? 0.62 : 1) * (1 - r.stumble)
       : 0
   // Ease into the push and taper off over the last 1.45 m/s. Overlapping
@@ -379,6 +396,8 @@ function carve(r, bank, brake, frame) {
   const push = Math.min(r.pendingBoost, 10 * r.boost * dt)
   r.pendingBoost -= push
   r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop) + push, r.finished ? 0 : 4, ceiling)
+  // The unweighted tail still throws snow as it swings across the fall line.
+  if (r.pivot) r.slip += (r.backwards ? -1 : 1) * r.speed * 0.4 * sin(stanceYaw(r))
 }
 
 function move(r, input) {
@@ -386,6 +405,11 @@ function move(r, input) {
   const { height, width, centre, finish, icy } = r.course
   const park = r.mode === 'freestyle'
   const clear = canTrick(r)
+  if (input.switchStance && !r.air && !r.finished && !jump) {
+    changeStance(r)
+    r.pivot = 1 - r.pivot
+  }
+  r.pivot = Math.max(0, r.pivot - dt / (r.ride === 'sled' ? 0.65 : 0.45))
   // Crossing back below the threshold doesn't release an existing grab.
   r.grabbing = park && grab && (clear || r.grabbing)
   r.grab = approach(r.grab, r.grabbing ? 1 : 0, 15, dt)
@@ -403,7 +427,7 @@ function move(r, input) {
   const sliding = input.drift && turn && !brake && !r.air && !jump
   r.drift = approach(r.drift, sliding ? 1 : 0, sliding ? 15 : 9, dt)
   const preload = r.tuck
-  const load = tuck && !(r.ride === 'sled' && r.backwards)
+  const load = tuck && !coasting(r)
   // Pull the knees up quickly for landing. Keep the slower buildup on snow.
   const tuckRate = r.air && r.ride !== 'sled' ? 11 : 5
   r.tuck = approach(r.tuck, load && !brake ? 1 : 0, load ? tuckRate : 12, dt)
@@ -466,7 +490,7 @@ function move(r, input) {
     r.heading -= bend
     r.board -= bend
   }
-  if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * step
+  if (r.ride === 'sled') r.trackTravel += cos(stanceYaw(r)) * r.speed * step
   const ground = height(r.x, r.s),
     down = (ground - r.y) / step
   r.impact *= Math.exp(-7 * dt)
@@ -489,6 +513,10 @@ function move(r, input) {
     }
   }
   if (r.air || takeoff) {
+    if (r.award && !r.finished) {
+      if (r.move === r.award.name) r.move = ''
+      r.award = null
+    }
     r.air += step
     r.board = approach(r.board, r.heading, 8, dt)
     r.yawRate = r.pressure = r.slip = 0
@@ -510,21 +538,37 @@ export function coast(r) {
   if (r.finished && (r.speed || r.air)) move(r, { brake: true })
 }
 
+// A clean gate settles the misses since the previous one. Keep elapsed time
+// untouched for physics and replays, even when a shortcut skips several gates.
+function crossGates(r, s, x) {
+  const { gates } = r.course
+  const before = gatePenalty(r)
+  while (r.next < gates.length && gates[r.next].s <= r.s) {
+    const g = gates[r.next++]
+    const crossingX = r.s === s ? r.x : mix(x, r.x, (g.s - s) / (r.s - s))
+    r.passed = g.s >= s && abs(crossingX - g.x) <= gateRadius
+    if (r.passed) {
+      r.hits++
+      r.pendingGates = 0
+      reward(r, 'Gate', 2)
+    } else {
+      r.chain = 0
+      r.pendingGates++
+    }
+  }
+  if (r.finished) r.pendingGates = 0
+  r.splitPenalty = gatePenalty(r) - before
+  r.split = r.time
+}
+
 export function advance(r, input) {
   if (r.finished) return
+  const { s, x } = r
   move(r, input)
   r.time += dt
   dodge(r)
-  const g = r.course.gates[r.next]
-  if (g && r.s >= g.s) {
-    r.next++
-    r.passed = abs(r.x - g.x) <= gateRadius
-    if (r.passed) {
-      r.hits++
-      reward(r, 'Gate', 2)
-    } else r.chain = 0
-    r.split = r.time
-  }
   r.peak = Math.max(r.peak, r.speed)
   r.finished = r.s === r.course.finish
+  const gate = r.course.gates[r.next]
+  if ((gate && r.s >= gate.s) || (r.finished && r.pendingGates)) crossGates(r, s, x)
 }

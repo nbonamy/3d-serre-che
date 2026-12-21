@@ -35,7 +35,9 @@ export function track(b, index = 0) {
       const skis = r.ride === 'skis',
         sled = r.ride === 'sled'
       const sweep = (skis ? 0.23 : sled ? 0.12 : 0.48) * sin(r.board - r.heading)
-      const k = 0.85 + abs(sweep) * 1.4 + r.pressure * 0.22
+      // The broadside of the equipment brushes out a wider strip in a switch.
+      const pivot = r.pivot ? sin(Math.PI * r.pivot) : 0
+      const k = 0.85 + abs(sweep) * 1.4 + r.pressure * 0.22 + 1.3 * pivot
       const section = []
       for (let j = 0; j < cross.length; j++) {
         const side = Math.sign(cross[j])
@@ -43,9 +45,9 @@ export function track(b, index = 0) {
         const berm = clamp(-side * (r.slip * 0.17 + r.lean * 0.61))
         const d =
           (skis
-            ? side * (spread - skiCross[index])
+            ? side * (spread + 0.42 * pivot - skiCross[index])
             : sled
-              ? cross[j] * 1.46
+              ? cross[j] * (1.46 + 1.5 * pivot)
               : cross[j] * k * (1 + berm * 0.37 + random() * 0.27)) - sweep
         const x = r.x + d * cos(r.heading),
           s = r.s - d * sin(r.heading)

@@ -70,8 +70,9 @@ export function edgeMotion() {
     const snow = height(x, s)
     const flight = clamp(r.air * 4.5) * clamp((y - snow) / max(0.72, -r.vy * 0.14))
     const switchSide = (1 - facing) * 0.5 * (1 - flight)
+    const pivot = r.pivot ? sin(Math.PI * r.pivot) : 0
     const turn = r.turn * facing
-    const pressure = r.pressure * (0.48 + 0.52 * speed)
+    const pressure = max(r.pressure, 0.72 * pivot) * (0.48 + 0.52 * speed)
     const intent =
       clamp(0.65 * r.lean * facing + 0.35 * turn, -1, 1) * (0.44 + 0.56 * speed) * (1 - 0.69 * flight)
     edge = approach(edge, intent, 27, delta)
@@ -100,12 +101,15 @@ export function edgeMotion() {
     const stance = (u, h, d) => local(u, h, d).lerp(v(u, h, d).applyMatrix4(surface), incline)
     const airPull = flight * clamp((y - snow) / 2.4)
     const tuckIn = tuck * (1 - 0.5 * flight)
-    const counter = (r.board - heading) * (0.8 - 0.55 * flight) - braking * 0.62
+    // Lead a flat switch with the shoulders and soften the knees as the
+    // equipment slides sideways. Let the spring absorb the edge catch.
+    const windup = 0.48 * facing * pivot
+    const counter = (r.board - heading) * (0.8 - 0.55 * flight) - braking * 0.62 + windup
     // A loaded edge compresses the legs. Let them push up as steering
     // releases, before the hips cross over to the opposite side.
     const release = clamp(2.4 * shift * (shift - turn))
     const bite = clamp(0.17 * abs(shift) + shift * turn)
-    const target = (0.3 * bite - 0.14 * release) * load * (1 - 0.64 * tuckIn) * (1 - flight)
+    const target = ((0.3 * bite - 0.14 * release) * load + 0.125 * pivot) * (1 - 0.64 * tuckIn) * (1 - flight)
     if (delta > 0) {
       const rate = 25,
         decay = Math.exp(-rate * delta)
