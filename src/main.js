@@ -280,7 +280,7 @@ const distance = (m) => m.toLocaleString('en-US') + ' m'
 let current = { ride: 'board', slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
 let pending
 if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
-  $('#back-menu').href = 'http://127.0.0.1:8787/3d-games/'
+  for (const link of document.querySelectorAll('.back-menu')) link.href = 'http://127.0.0.1:8787/3d-games/'
 $('#records').onclick = () => openRecords(pending, null, refresh)
 $('#finish-records').onclick = () => openRecords(current, finish, refreshFinish)
 function refreshFinish() {
@@ -297,6 +297,7 @@ function setup() {
   $('#close').hidden = !draw
   refresh()
   picker.showModal()
+  picker.scrollTop = 0
   $('#start').focus({ preventScroll: true })
 }
 $('#slope').onclick = setup

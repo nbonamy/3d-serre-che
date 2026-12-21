@@ -14,6 +14,7 @@
       <progress id="load-progress" value="0" max="1"></progress>
     </div>
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
+    <a class="back-menu" id="back-menu" href="/3d-games/">← Back to game selection</a>
     <nav>
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
@@ -30,6 +31,7 @@
       </button>
     </nav>
     <dialog id="slopes" aria-labelledby="slopes-title">
+      <a class="back-menu" href="/3d-games/">← Back to game selection</a>
       <section id="setup">
         <header>
           <img src="/peak.svg" alt="" />
@@ -189,7 +191,6 @@
       <div class="actions">
         <div id="objective"></div>
         <button id="finish-records" aria-haspopup="dialog">Save run &amp; records</button>
-        <a id="back-menu" href="/3d-games/">← Back to game selection</a>
         <button id="go">
           <span>Drop in</span><svg viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m7-12 6 6-6 6" /></svg>
         </button>

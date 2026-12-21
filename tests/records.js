@@ -14,6 +14,15 @@ const url = server.resolvedUrls.local[0]
 const errors = []
 const desktop = await browser.newPage({ viewport: { width: 1100, height: 700 } })
 const capture = (p, name) => p.screenshot({ path: '.check/arcade-' + name + '.jpg', quality: 90 })
+async function backToGames(page, touch = false) {
+  const link = page.getByRole('link', { name: 'Back to game selection' })
+  const box = await link.boundingBox()
+  assert.ok(box && box.x >= 0 && box.x < 64 && box.y >= 0 && box.y < 40)
+  if (touch) await link.tap()
+  else await link.press('Enter')
+  await page.waitForURL('http://127.0.0.1:8787/3d-games/')
+  assert.match(await page.title(), /3D Games/)
+}
 async function load(p) {
   p.on('pageerror', (e) => errors.push(e.message))
   await p.route('**/*', (route) => {
@@ -139,9 +148,9 @@ try {
   await desktop.keyboard.press('r')
   await desktop.waitForSelector('#ghost-gap')
   await desktop.keyboard.press('Escape')
-  await desktop.getByRole('link', { name: 'Back to game selection' }).press('Enter')
-  await desktop.waitForURL('http://127.0.0.1:8787/3d-games/')
-  assert.match(await desktop.title(), /3D Games/)
+  await backToGames(desktop)
+  await desktop.goto(url)
+  await backToGames(desktop)
   console.log('Mine, ghost, restart, board separation and keyboard navigation passed')
 
   const phone = await browser.newPage({
@@ -186,8 +195,9 @@ try {
   await phone.tap('#go')
   await phone.tap('#pause')
   await capture(phone, 'touch-pause')
-  await phone.getByRole('link', { name: 'Back to game selection' }).tap()
-  await phone.waitForURL('http://127.0.0.1:8787/3d-games/')
+  await backToGames(phone, true)
+  await phone.goto(url)
+  await backToGames(phone, true)
   console.log('Independent browser, touch replay and navigation passed')
   let offline = true
   await desktop.route('**/3d-games/api/**', (route) => (offline ? route.abort() : route.fallback()))
