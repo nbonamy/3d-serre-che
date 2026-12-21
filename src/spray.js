@@ -1,4 +1,3 @@
-import { trailSprites } from './arcade.js'
 import { clamp, chute, glade } from './run.js'
 
 const { sin, cos, random, abs } = Math
@@ -139,13 +138,13 @@ function snowfall(sprites, r, t) {
   }
 }
 
-export function powder(random = Math.random, weather = 'sunny', night = false) {
+export function powder(random = Math.random, weather = 'sunny', night = false, density = 1) {
   let particles = [],
     last = 0
-  return (scene, r, t, delta, brake, ghost, spread = 0.202, extra) => {
+  return (scene, r, t, delta, brake, spread = 0.202, extra) => {
     const { height } = r.course
-    if (r.time < last) particles = []
     const dt = r.time - last
+    if (dt < 0 || dt >= 0.2) particles = []
     last = r.time
     const speed = r.speed / 23
     // Open ridges catch low sunlight. In the lee of the gorge and trees
@@ -171,7 +170,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
     )
     if (!r.air && dt > 0 && dt < 0.2) {
       const count = Math.floor(
-        (r.ice ? 0.12 : 1 + depth * 0.32) * dt * (385 + 2570 * force) * speed + random(),
+        (r.ice ? 0.12 : 1 + depth * 0.32) * dt * (385 + 2570 * force) * speed * density + random(),
       )
       const edge = Math.sign(abs(r.slip) > 1.4 ? r.slip : r.lean)
       const board = r.board - r.braking * 0.67
@@ -276,7 +275,6 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
           textured: false,
         })
       }
-    if (ghost) trailSprites(sprites, r, ghost)
     if (r.course.world) {
       // Particle simulation stays local to the piste. Project copies so the
       // next frame still integrates the same side and forward velocities.

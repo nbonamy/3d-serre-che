@@ -8,6 +8,7 @@ import { alpineSky } from './tour/terrain.js'
 import { signage } from './tour/signs.js'
 import { resort } from './tour/resort.js'
 import { rider } from './rider.js'
+import { ghostOpacity, ghostPose } from './ghost.js'
 
 const sky = `
 vec3 atmosphere(vec3 d){
@@ -108,8 +109,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   const palette = light[id]
   const spray = powder(Math.random, weather, night)
   const tracks = multiplayer ? 2 : 1
-  const rivalSpray = multiplayer && powder(Math.random, weather, night)
-  let animate, windowCourse, trace, animateRival, rivalTrace
+  const rivalSpray = powder(Math.random, weather, night, multiplayer ? 1 : 0.24)
+  let player, windowCourse, trace, opponent, rivalTrace
   const world = {
     build() {
       const b = createModelBuilder(64, { seed: 67 })
@@ -120,8 +121,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
         : mountain(b, tracks * stripIndices, course)
       wayfinding(b, course, night, weather === 'fog')
       if (masts) masts.build(b, night)
-      animate = rider(b, ride)
-      if (multiplayer) animateRival = rider(b, ride, true)
+      player = rider(b, ride)
+      if (multiplayer) opponent = rider(b, ride, true)
       const model = b.finish()
       windowCourse = setup(model)
       windowCourse(0, 0, 0, -4, 0)
@@ -275,6 +276,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     const { e, n, bearing } = course.world(r.x, r.s)
     return { ...r, x: e, s: n, course: projected, board: r.board + bearing, heading: r.heading + bearing }
   }
+  let showingGhost = false
   function draw(r, t, delta, brake, ghost, other) {
     if (!r.time || r.s < lastS) {
       pan = tilt = lift = rush = 0
@@ -296,15 +298,26 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       const close = ride === 'sled' ? 1.1 : 0.66
       const clear = ahead > close || Math.abs(beside) > close
       const visible = ahead > -3 && ahead < 180 && clear
-      const rivalSpread = animateRival(scene, visible ? rival : null, t)
+      const rivalSpread = opponent.animate(scene, visible ? rival : null, t)
       rivalTrace(scene, other, rivalSpread)
-      if (visible) extra = rivalSpray(null, other, t, delta, other.braking > 0.3, null, rivalSpread)
+      if (visible) extra = rivalSpray(null, other, t, delta, other.braking > 0.3, rivalSpread)
+    } else if (ghost || showingGhost) {
+      const replay = ghost && !r.finished && ghostPose(ghost.frames, course, r.time, ride)
+      const copy = replay && project(replay)
+      const opacity = copy ? ghostOpacity(pose, copy) : 0
+      if (opacity > 0) {
+        scene.setTranslucentCopies(player.ghostParts(copy), { opacity, color: [0.12, 0.83, 1.65] })
+        // A faint wake connects the ghost to the snow without cutting tracks.
+        extra = rivalSpray(null, replay, t, delta, replay.braking > 0.3).slice(-100)
+        for (const p of extra) p.opacity *= opacity
+      } else if (showingGhost) scene.setTranslucentCopies([])
+      showingGhost = opacity > 0
     }
     const reset = !r.time || r.s < lastS
     lastS = r.s
-    const spread = animate(scene, pose, t)
+    const spread = player.animate(scene, pose, t)
     trace(scene, r, spread)
-    spray(scene, r, t, delta, brake, ghost, spread, extra)
+    spray(scene, r, t, delta, brake, spread, extra)
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     // At cruising speed bring the foreground snow closer. Ease back to
     // the higher sightline for fast runs without a zoom on the first frame.

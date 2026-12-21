@@ -1,4 +1,4 @@
-import { score, clamp, mix } from './run.js'
+import { score, clamp, mix, ridingPitch, ridingYaw } from './run.js'
 
 export function eventFor({ slope, run, ride }) {
   return { board: [slope, run, ride].join('-'), metric: run === 'freestyle' ? 'points' : 'time' }
@@ -41,11 +41,14 @@ export function saveBest(event, name, value) {
 }
 
 const round = (n) => Math.round(n * 100) / 100
+const angle = (n) => round(Math.atan2(Math.sin(n), Math.cos(n)))
+const poseWidth = 16
 
 // Use elapsed time for playback, even when the final score includes missed gates.
-// Store distance down the course, lateral position and clearance above local snow.
+// The original four numbers still describe the entire line. New runs also
+// capture the pose, including the final facing direction after a switch landing.
 export function recorder() {
-  const ghost = { version: 1, frames: [[0, 0, 0, 0]] }
+  const ghost = { version: 1, frames: [Array(poseWidth).fill(0)] }
   let interval = 100
   return (r) => {
     const ms = Math.round(r.time * 1000)
@@ -55,7 +58,24 @@ export function recorder() {
         ghost.frames = ghost.frames.filter((_, i) => i % 2 === 0)
         interval *= 2
       }
-      ghost.frames.push([ms, round(r.s), round(r.x), r.air ? round(r.y - r.course.height(r.x, r.s)) : 0])
+      ghost.frames.push([
+        ms,
+        round(r.s),
+        round(r.x),
+        r.air ? round(r.y - r.course.height(r.x, r.s)) : 0,
+        angle(r.heading),
+        round(r.board - r.heading),
+        round(r.turn),
+        round(r.lean),
+        round(r.pressure),
+        round(r.tuck),
+        round(r.drift),
+        round(r.braking),
+        round(r.grab),
+        round(r.impact),
+        angle(ridingYaw(r)),
+        angle(ridingPitch(r)),
+      ])
     }
     return ghost
   }
@@ -65,16 +85,24 @@ export function validTrail(ghost, course) {
   const frames = ghost?.frames
   if (ghost?.version !== 1 || !Array.isArray(frames) || frames.length < 2 || frames.length > 5000)
     return false
+  const width = frames[0]?.length
+  if (width !== 4 && width !== poseWidth) return false
   let prev
   for (const frame of frames) {
-    if (!Array.isArray(frame) || frame.length !== 4 || !frame.every(Number.isFinite)) return false
+    if (!Array.isArray(frame) || frame.length !== width || !frame.every(Number.isFinite)) return false
+    if (width === poseWidth) {
+      if (Math.abs(frame[4]) > Math.PI || Math.abs(frame[5]) > 1) return false
+      if (Math.abs(frame[6]) > 1 || Math.abs(frame[7]) > 1) return false
+      for (let i = 8; i <= 13; i++) if (frame[i] < 0 || frame[i] > 1) return false
+      if (Math.abs(frame[14]) > Math.PI || Math.abs(frame[15]) > Math.PI) return false
+    }
     const [ms, s, x, air] = frame
     if (!Number.isInteger(ms) || ms > 3600000 || s < 0 || s > course.finish || air < 0 || air > 80)
       return false
     const offset = x - course.centre(s)
     if (Math.abs(offset) > course.width(s, Math.sign(offset)) + 0.05) return false
     if (!prev) {
-      if (ms || s || x || air) return false
+      if (frame.some((n) => n !== 0)) return false
     } else {
       const elapsed = ms - prev[0]
       if (elapsed <= 0 || elapsed > 1600 || s < prev[1]) return false
@@ -93,61 +121,22 @@ export function validTrail(ghost, course) {
   return prev[1] === course.finish
 }
 
-// Look up either time or course distance. No simulation input comes from a replay.
-export function sample(frames, value, axis) {
+// Replay follows the run clock and never feeds back into the physics.
+export function sample(frames, ms) {
   let lo = 0,
     hi = frames.length - 1
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1
-    if (frames[mid][axis] <= value) lo = mid
+    if (frames[mid][0] <= ms) lo = mid
     else hi = mid
   }
   const a = frames[lo],
     b = frames[hi]
-  const t = clamp((value - a[axis]) / (b[axis] - a[axis] || 1))
-  return a.map((n, i) => mix(n, b[i], t))
-}
-
-const cyan = [0.01, 1.3, 1.8]
-const blue = [0.005, 0.095, 0.63]
-
-export function trailSprites(sprites, r, { frames }) {
-  const ms = r.time * 1000
-  const head = sample(frames, ms, 0)
-  const { height, finish } = r.course
-  // The dots show the chosen line even when the other rider has fallen behind.
-  // Brighten the wake immediately behind the replay's moving beacon.
-  for (let s = Math.ceil(r.s); s <= Math.min(finish, r.s + 44); s++) {
-    const [time, , x, air] = sample(frames, s, 1)
-    const wake = clamp(1 - (ms - time) / 1200) * Number(time <= ms)
-    const y = height(x, s) + air + 0.2
-    const size = 0.56 + (s - r.s) * 0.011
-    sprites.push({ x, y, z: -s, size, color: blue, opacity: 0.94, textured: false })
-    if (wake || s % 3 === 0)
-      sprites.push({
-        x,
-        y: y + 0.05,
-        z: -s,
-        size: size * 0.78,
-        color: cyan,
-        opacity: 0.62 + 0.38 * wake,
-        textured: false,
-      })
-  }
-  const [, s, x, air] = head
-  if (s < r.s - 1 || Math.hypot(s - r.s, x - r.x) < 2 || s > r.s + 110 || ms > frames.at(-1)[0]) return
-  const y = height(x, s) + air
-  for (let i = 0; i < 7; i++) {
-    sprites.push({
-      x,
-      y: y + 0.24 + i * 0.19,
-      z: -s,
-      size: 0.48,
-      color: blue,
-      opacity: 0.84,
-      textured: false,
-    })
-  }
-  sprites.push({ x, y: y + 1.5, z: -s, size: 0.82, color: blue, opacity: 0.95, textured: false })
-  sprites.push({ x, y: y + 1.5, z: -s, size: 0.52, color: cyan, opacity: 1, textured: false })
+  const t = clamp((ms - a[0]) / (b[0] - a[0]))
+  return a.map((n, i) => {
+    // Heading, spin and flip can cross the ±π seam between samples.
+    if ((i === 4 || i === 14 || i === 15) && Math.abs(b[i] - n) > Math.PI)
+      return mix(n, b[i] + Math.sign(n - b[i]) * 2 * Math.PI, t)
+    return mix(n, b[i], t)
+  })
 }

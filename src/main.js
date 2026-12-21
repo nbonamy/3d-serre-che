@@ -173,7 +173,7 @@ function updateStats() {
   const gap = $('#ghost-gap')
   gap.hidden = !current.ghost
   if (current.ghost) {
-    const metres = Math.round(r.s - sample(current.ghost.frames, r.time * 1000, 0)[1])
+    const metres = Math.round(r.s - sample(current.ghost.frames, r.time * 1000)[1])
     gap.textContent = current.ghost.name + ' · ' + (metres > 0 ? '+' : '') + metres + ' m'
   }
   $('#progress').style.transform = 'scaleX(' + r.s / r.course.finish + ')'

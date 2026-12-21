@@ -403,7 +403,7 @@ export function rider(b, ride = 'board', rival = false) {
     b.movable(key, () => fn(b, palette))
     const move = patches.length ? frost(b, key, patches) : (put, matrix) => put(key, matrix)
     parts.push(move)
-    return move
+    return { key, move }
   }
   const board = skis
       ? null
@@ -442,7 +442,9 @@ export function rider(b, ride = 'board', rival = false) {
     ]),
     head = part(helmet)
   const drive = sled && sledDrive(part)
-  const stance = sled ? null : skis ? skier() : snowboarder()
+  const stance = sled ? null : skis ? skier : snowboarder
+  const live = stance?.()
+  let replay
   const limbs = [-1, 1].map((side) => ({
     side,
     runner: forward ? part(skis ? ski : sledSki) : null,
@@ -468,13 +470,32 @@ export function rider(b, ride = 'board', rival = false) {
       ),
     ),
   }))
-  return (scene, r, t) => {
+  function animate(scene, r, t) {
     if (!r) {
       if (!hidden) for (const move of parts) move(scene.model.updateTransform, buried, 0)
       hidden = true
       return
     }
     hidden = false
+    return position(
+      r,
+      t,
+      live,
+      ({ move }, matrix) => move(scene.model.updateTransform, matrix, r.snow),
+      rival ? null : scene.uniforms.groundTransform.value,
+    )
+  }
+  function ghostParts(r) {
+    // Share geometry, never spring state, pole timing or the player's shadow.
+    // The snowmobile reuses a single matrix for its individual tread pieces.
+    replay ??= stance?.()
+    const copies = []
+    position(r, r.time, replay, ({ key }, matrix) => copies.push({ item: key, matrix: matrix.clone() }))
+    return copies
+  }
+  return { animate, ghostParts }
+
+  function position(r, t, stance, write, shadow) {
     const { height } = r.course
     const { x, s, y, turn, heading, air, impact } = r
     // Rotate the entire articulated pose around the rider's centre
@@ -488,12 +509,11 @@ export function rider(b, ride = 'board', rival = false) {
         .multiply(new Matrix4().makeRotationX(somersault))
         .multiply(new Matrix4().makeRotationY(heading))
         .multiply(new Matrix4().makeTranslation(-x, -y - 0.69, s))
-    const put = (part, matrix) =>
-      part(scene.model.updateTransform, flip ? matrix.clone().premultiply(flip) : matrix, r.snow)
+    const put = (part, matrix) => write(part, flip ? matrix.clone().premultiply(flip) : matrix)
     if (stance) {
       const body = stance(r, t)
       if (board) put(board, body.base)
-      if (!rival) scene.uniforms.groundTransform.value.copy(body.ground)
+      shadow?.copy(body.ground)
       put(seat, body.pelvis)
       put(jacket, body.torso)
       put(head, body.head)
@@ -527,7 +547,7 @@ export function rider(b, ride = 'board', rival = false) {
     const base = pose(v(x, y + 0.012 + abs(sin(roll)) * 0.115, -s), pitch, yaw, roll)
     put(board, base)
     drive(put, base, r, t)
-    if (!rival) scene.uniforms.groundTransform.value.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
+    shadow?.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
     const flex =
       0.06 * r.stumble +
       0.046 * abs(lean) +

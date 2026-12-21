@@ -45,7 +45,7 @@ Either rider can pause. The host can resume or select the slope name to change t
 
 ## Records and ghosts
 
-Open **Records** to compare **Mine** (your saved runs in this browser) with **All-time** (each player's best). Choose **Ghost** beside a result to follow its trail on your next run. The gap shows how many metres you're ahead (+) or behind (−). Ghosts can't collide with you.
+Open **Records** to compare **Mine** (your saved runs in this browser) with **All-time** (each player's best). Choose **Ghost** beside a result to race a translucent rider on your next run. The gap shows how many metres you're ahead (+) or behind (−). You can pass right through the ghost.
 
 Beat your saved best and the finish screen lets you enter or replace your three initials (letters or digits). **Save record** keeps your named best on this device, even offline, and submits your initials, result and replay to the arcade when connected. **Skip** saves nothing. You can still save the run from **Save run & records** before starting your next ride.
 

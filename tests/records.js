@@ -107,6 +107,8 @@ try {
   assert.equal(run.board, 'ambre-race-board')
   assert.equal(run.metric, 'time')
   assert.equal(run.value, value)
+  assert.ok(run.ghost.frames.every((frame) => frame.length === 16))
+  assert.ok(run.ghost.frames.some((frame) => Math.abs(frame[7]) > 0.1))
   assert.deepEqual(await saved('ambre-race-board'), { name: 'X1R', value })
   assert.ok(run.value > run.ghost.frames.at(-1)[0])
   console.log('Race stored with penalties, one retry', run.value, 'ms', run.ghost.frames.length, 'frames')
@@ -172,8 +174,18 @@ try {
     document.querySelector('#board-status').textContent.includes('No saved runs'),
   )
   await phone.tap('[data-scope=all]')
+  // Replay a server response from the position-only format on a second device.
+  let legacyReplay = false
+  await phone.route('**/api/v1?action=ghost*', async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 })
+    const json = await response.json()
+    json.ghost.frames = json.ghost.frames.map((frame) => frame.slice(0, 4))
+    legacyReplay = true
+    await route.fulfill({ response, json })
+  })
   await phone.tap('#scores li button')
   await phone.waitForSelector('#remove-ghost')
+  assert.ok(legacyReplay)
   await phone.tap('#done')
   await phone.evaluate(() => localStorage.setItem('3d-games.name.v1', 'OLD'))
   await phone.tap('#start')

@@ -2,7 +2,16 @@ import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start, advance, dt, slopes } from '../src/run.js'
-import { eventFor, isPersonalBest, resultFor, saveBest, bestFor, recorder, validTrail, sample, trailSprites } from '../src/arcade.js'
+import {
+  eventFor,
+  isPersonalBest,
+  resultFor,
+  saveBest,
+  bestFor,
+  recorder,
+  validTrail,
+  sample,
+} from '../src/arcade.js'
 
 test('record prompts compare penalized times at leaderboard precision and require a positive score', () => {
   const race = { ...start('race'), time: 58.2341, next: 4, hits: 3 }
@@ -48,20 +57,17 @@ test('ghost samples replay the actual line, independent of penalties and collisi
   }
   const ghost = capture(r)
   assert.ok(validTrail(ghost, r.course))
-  assert.deepEqual(ghost.frames[0], [0, 0, 0, 0])
+  assert.deepEqual(ghost.frames[0], Array(16).fill(0))
   assert.equal(ghost.frames[1][0], 100)
   assert.equal(ghost.frames.at(-1)[0], Math.round(r.time * 1000))
   assert.equal(ghost.frames.at(-1)[1], r.course.finish)
   assert.ok(resultFor(r) > ghost.frames.at(-1)[0])
   assert.ok(JSON.stringify(ghost).length < 512 * 1024)
   const [a, b] = ghost.frames.slice(3, 5)
-  assert.equal(sample(ghost.frames, 350, 0)[1], (a[1] + b[1]) / 2)
-  const rider = start('race')
-  const before = { ...rider }
-  const sprites = []
-  trailSprites(sprites, rider, ghost)
-  assert.ok(sprites.length > 10 && sprites.length <= 100)
-  assert.deepEqual(rider, before)
+  assert.equal(sample(ghost.frames, 350)[1], (a[1] + b[1]) / 2)
+  const legacy = { version: 1, frames: ghost.frames.map((frame) => frame.slice(0, 4)) }
+  assert.ok(validTrail(legacy, r.course))
+  assert.deepEqual(sample(ghost.frames, 350).slice(0, 4), sample(legacy.frames, 350))
 })
 
 test('reject malformed, implausible and wrong-slope ghosts', () => {
@@ -86,10 +92,25 @@ test('reject malformed, implausible and wrong-slope ghosts', () => {
     [100, 1, 0, 500],
     [100, 200, 0, 0],
   ]) {
+    for (const width of [4, 16]) {
+      const frames = ghost.frames.map((frame) => frame.slice(0, width))
+      frames[1] = bad?.length === 4 ? [...bad, ...frames[1].slice(4)] : bad
+      assert.ok(!validTrail({ version: 1, frames }, r.course))
+    }
+  }
+  for (const [field, value] of [
+    [4, 200],
+    [6, -2],
+    [9, 1.1],
+    [12, -0.5],
+    [14, Infinity],
+    [15, 20],
+  ]) {
     const frames = ghost.frames.slice()
-    frames[1] = bad
+    frames[1] = frames[1].with(field, value)
     assert.ok(!validTrail({ version: 1, frames }, r.course))
   }
+  assert.ok(!validTrail({ version: 1, frames: ghost.frames.with(1, ghost.frames[1].slice(0, 4)) }, r.course))
 })
 
 test('a long run keeps the start and finish and stays under the frame budget', () => {
@@ -106,6 +127,7 @@ test('a long run keeps the start and finish and stays under the frame budget', (
   const ghost = capture(r)
   assert.ok(ghost.frames.length <= 5000 && validTrail(ghost, r.course))
   assert.equal(ghost.frames.at(-1)[0], 700000)
+  assert.ok(JSON.stringify(ghost).length < 511 * 1024)
 })
 
 test('every slope, mode and ride produces a playable trail', () => {
