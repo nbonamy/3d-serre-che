@@ -10,6 +10,14 @@ const blue = [0.012, 0.11, 0.34, 8],
 const pad = [1.28, 0.19, 0.012, 8],
   snow = [0.93, 0.98, 1.08, 23]
 const { sin, cos, hypot, ceil, abs, min, max } = Math
+const carrier = {
+  chair_lift: 'chair',
+  gondola: 'cabins',
+  cable_car: 'tram',
+  't-bar': 'bars',
+  platter: 'platters',
+  drag_lift: 'platters',
+}
 
 function station(b, name, panel, h, chair, night) {
   const size = chair ? 4.7 : 6.25
@@ -104,9 +112,15 @@ function chair(b, near) {
   }
 }
 
-function tow(b) {
-  // Retracted T bar with its spool clipped to the running cable.
+function tow(b, platter) {
+  // Retracted tow with its spool clipped to the running cable.
   b.box(0, -0.22, 0, 0.18, 0.41, 0.42, red)
+  if (platter) {
+    b.rod([0, -0.29, 0], [0, -2.35, 0.44], 0.055, steel, 0.041, 6)
+    b.rod([0, -2.29, 0.43], [0, -3.32, 0.65], 0.065, pad, 0.065, 6)
+    b.cyl(0, -3.32, 0.65, 0.24, 0.115, dark, 0.18, [-0.21, 0, 0], 10)
+    return
+  }
   b.rod([0, -0.4, 0], [0, -2.63, 0.27], 0.041, dark, 0.041, 5)
   b.box(0, -2.68, 0.27, 1.24, 0.13, 0.14, pad)
 }
@@ -138,9 +152,10 @@ function cabin(b, large, near, colour) {
 // Each span is one parabolic sag between two real lift vertices. Sample the
 // ground along both ropes to keep chairs clear of convex slope breaks.
 export function spans(lift, ground) {
-  const large = lift.type === 'cable_car',
-    surface = lift.type === 't-bar',
-    chair = lift.type === 'chair_lift'
+  const group = carrier[lift.type]
+  const large = group === 'tram',
+    surface = group === 'bars' || group === 'platters',
+    chair = group === 'chair'
   const gauge = surface ? 1.65 : large ? 5.2 : chair ? 2.45 : 2.76
   const points = lift.points.map((p) => {
     const height = surface ? 6.1 : p.stop ? 8 : large ? 23 : 12.3
@@ -182,17 +197,17 @@ export function spans(lift, ground) {
     line.push({ point, d, angle, start: length })
     length += d
   }
-  return { line, length, points, gauge, large, chair, surface }
+  return { line, length, points, gauge, large, chair, surface, group }
 }
 
 export function lifts(b, course, panel, night) {
   const jackson = course.id === 'corbet'
-  const fleet = { chair: [], cabins: [], tram: [], bars: [] }
+  const groups = () => ({ chair: [], cabins: [], tram: [], bars: [], platters: [] })
+  const fleet = groups()
   const ropes = []
   for (const lift of course.lifts) {
-    if (!['cable_car', 'gondola', 'chair_lift', 't-bar'].includes(lift.type)) continue
-    const { points, line, length, large, chair, gauge, surface } = spans(lift, course.ground)
-    if (!line.length) continue
+    const { points, line, length, large, chair, gauge, surface, group } = spans(lift, course.ground)
+    if (!line.length || !group) continue
     for (const [i, p] of points.entries()) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
@@ -218,7 +233,6 @@ export function lifts(b, course, panel, night) {
           b.rod(point(i / segments, k), point((i + 1) / segments, k), radius, dark, radius, 4)
         }
     }
-    const group = surface ? 'bars' : large ? 'tram' : chair ? 'chair' : 'cabins'
     const count = large ? 1 : Math.max(1, Math.floor(length / (surface ? 24 : chair ? 39 : 73)))
     ropes.push({ length, count, line, group, large, speed: surface ? 3.1 : large ? 8.2 : chair ? 4.7 : 5.9 })
   }
@@ -233,7 +247,7 @@ export function lifts(b, course, panel, night) {
       const item = {}
       items.push(item)
       b.movable(item, () => {
-        if (group === 'bars') tow(b)
+        if (group === 'bars' || group === 'platters') tow(b, group === 'platters')
         else if (group === 'chair') chair(b, i < 13)
         else if (large && jackson) bigRed(b, panel)
         else cabin(b, large, i < 9, large ? red : course.id === 'hirafu' ? dark : blue)
@@ -242,7 +256,7 @@ export function lifts(b, course, panel, night) {
   }
   const matrix = new Matrix4()
   return (model, e, n, t) => {
-    const nearby = { chair: [], cabins: [], tram: [], bars: [] }
+    const nearby = groups()
     for (const { line, length, count, group, large, speed } of ropes) {
       for (const k of [-1, 1]) {
         let span = 0

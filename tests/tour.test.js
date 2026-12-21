@@ -7,9 +7,10 @@ import { advance, clamp, coast, dt, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
 
 import { tour } from '../src/tour/index.js'
+import { createModelBuilder } from '@nbonamy/3d'
 import { Vector3, Vector4 } from 'three'
 import { nightRun } from '../src/tour/hirafu.js'
-import { spans } from '../src/tour/lifts.js'
+import { lifts, spans } from '../src/tour/lifts.js'
 
 const data = (id) =>
   decode(gunzipSync(readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))))
@@ -39,6 +40,34 @@ test('Grand Serre to Chantemerle follows the surveyed ridge, lift lines and wide
   }
 })
 
+test('the Serre Chevalier surface lifts have stations and moving platter poles', () => {
+  const c = buildTour(mountain, 'freeride', tour.alphand)
+  const tows = c.lifts.filter((l) => l.type === 'drag_lift' || l.type === 'platter')
+  assert.equal(tows.length, 5)
+  const stations = []
+  const builder = createModelBuilder(64)
+  const move = lifts(builder, { ...c, lifts: tows }, (_, name) => stations.push(name), false)
+  for (const l of tows) {
+    assert.equal(stations.filter((s) => s === l.name).length, 2, l.name)
+    assert.ok(spans(l, c.ground).surface)
+  }
+  const model = builder.finish()
+  const { position } = model.geometry.attributes
+  const { e, n } = c.world(c.centre(2680), 2680)
+  move(model, e, n, 0)
+  const first = position.array.slice()
+  move(model, e, n, 1)
+  let moving = 0
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = -position.getZ(i)
+    if (Math.hypot(x - e, y - n) > 55 || x === first[i * 3]) continue
+    assert.ok(position.getY(i) > c.ground(x, y), 'platter below the snow')
+    moving++
+  }
+  assert.ok(moving > 0, 'no moving Champcella tow beside the piste')
+})
+
 for (const settings of Object.values(tour)) {
   const { id, finish } = settings
   const grid = data(id)
@@ -62,7 +91,8 @@ for (const settings of Object.values(tour)) {
       }
     }
     for (const l of c.lifts) {
-      const { line, large } = spans(l, c.ground)
+      const { line, large, group } = spans(l, c.ground)
+      assert.ok(group && line.length, 'missing lift geometry for ' + l.name)
       for (const seg of line)
         for (let f = 0; f <= 1; f += 0.025)
           for (const dir of [-1, 1]) {
