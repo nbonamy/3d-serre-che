@@ -20,6 +20,7 @@ const skiRelief = [
 const rows = 54
 // Cross sections are fixed in the snow while the board moves away.
 // A buried row at each takeoff and landing separates the two grooves.
+export const stripVertices = rows * cross.length
 export const stripIndices = (rows - 1) * (cross.length - 1) * 6
 export function track(b) {
   b.patch(cross.length - 1, rows - 1, () => [0, -400, 0], [1, 1, 1, 25])
@@ -61,10 +62,11 @@ export function track(b) {
               ? 0.58 + 0.23 * cos(17 * s)
               : shade[j]) *
           (0.74 + random() * 0.48)
+        const p = r.course.world?.(x, s)
         section.push({
-          x,
+          x: p?.e ?? x,
           y,
-          s,
+          s: p?.n ?? s,
           light,
           nx: ramp ? (random() - 0.5) * 1.38 : (random() - 0.5) * 0.49,
           nz: -0.31 + (random() - 0.5) * 0.77,
@@ -243,7 +245,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
     const sprites = particles.slice(-1550)
     // Wisps across the run and individual spindrift crystals.
     for (let i = 0; i < 24; i++) {
-      const s = ((i * 17.2 - r.s + 2400) % 120) + 10
+      const s = ((i * 17.2 - r.s + 24000) % 120) + 10
       sprites.push({
         x: r.course.centre(r.s + s) + sin(i * 4.37 + t * 0.15) * 23,
         y: height(r.course.centre(r.s + s), r.s + s) + 2 + sin(t + i) * 1.5,
@@ -256,7 +258,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
     if (weather === 'snow') snowfall(sprites, r, t)
     else
       for (let i = 0; i < 115; i++) {
-        const s = ((i * 3.71 - r.s + 2400) % 24) - 3
+        const s = ((i * 3.71 - r.s + 24000) % 24) - 3
         sprites.push({
           x: r.course.centre(r.s + s) + sin(i * 73 + t * 0.21) * 9,
           y: height(r.course.centre(r.s + s), r.s + s) + 3 + cos(t * 0.65 + i * 17) * 3,
@@ -267,6 +269,15 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
         })
       }
     if (ghost) trailSprites(sprites, r, ghost)
+    if (r.course.world) {
+      // Particle simulation stays local to the piste. Project copies so the
+      // next frame still integrates the same side and forward velocities.
+      for (let i = 0; i < sprites.length; i++) {
+        const p = sprites[i]
+        const { e, n } = r.course.world(p.x, -p.z)
+        sprites[i] = { ...p, x: e, z: -n }
+      }
+    }
     scene.setSprites(sprites)
   }
 }

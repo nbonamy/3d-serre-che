@@ -16,6 +16,12 @@ Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight a
 | Echo Gorge   |  1,920 m | Cut around sandstone fins, bank high in the bowls and dive under three natural arches.                         |
 | Bellfall     |  1,780 m | Choose a side under the lit bridges, then link roof jumps through the village.                                 |
 
+Choose **World Tour** for real mountain descents. [Map credits](public/terrain.html) · [Terrain tools](tools/tour/README.md)
+
+| Descent | Resort | Distance | Line |
+| --- | --- | ---: | --- |
+| Luc Alphand | Serre Chevalier, France | 4,298 m | Leave Grand Serre, follow Pylônes under the cable car and open up on the wide pitch to Chantemerle. |
+
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
 - **Race** runs through timed gates. Each miss costs two seconds. Dodge trees and jump over logs and boulders.

@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { decode, buildTour } from '../src/tour/course.js'
+import { advance, clamp, coast, dt, start } from '../src/run.js'
+import { recorder, validTrail } from '../src/arcade.js'
+
+import { tour } from '../src/tour/index.js'
+import { spans } from '../src/tour/lifts.js'
+
+const data = (id) =>
+  decode(gunzipSync(readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))))
+const mountain = data('alphand')
+
+test('Grand Serre to Chantemerle follows the surveyed ridge, lift lines and wide lower walls', () => {
+  const c = buildTour(mountain, 'freeride')
+  assert.ok(c.finish > 4150 && c.finish < 4400)
+  assert.ok(Math.abs(c.height(0, 0) - 2483) < 6)
+  assert.ok(Math.abs(c.height(0, c.finish) - 1349) < 6)
+  assert.ok(c.width(c.finish - 160) >= 30)
+  assert.ok(c.width(1600) < 19)
+  assert.ok(mountain.lifts.some((l) => l.type === 'cable_car' && l.name === 'Serre Chevalier'))
+  assert.ok(mountain.lifts.some((l) => l.name.includes('Ratier')))
+  for (const [e, n, z] of [
+    [33, 212, 2431],
+    [781, 624, 2258],
+    [1528, 1615, 1857],
+    [2887, 2376, 1349],
+  ]) {
+    let nearest = Infinity
+    for (let s = 0; s <= c.finish; s += 2) {
+      const p = c.world(c.centre(s), s)
+      nearest = Math.min(nearest, Math.hypot(p.e - e, p.n - n, c.height(c.centre(s), s) - z))
+    }
+    assert.ok(nearest < 12, 'missed surveyed junction by ' + nearest)
+  }
+})
+
+for (const settings of Object.values(tour)) {
+  const { id, finish } = settings
+  const grid = data(id)
+  const c = buildTour(grid, 'freeride', settings)
+  test(id + ' follows its elevation grid and keeps the lift carriers off the snow', () => {
+    assert.equal(grid.id, id)
+    assert.equal(finish, grid.finish)
+    assert.ok(c.height(0, 0) > c.height(0, finish) + 300)
+    const source = JSON.parse(readFileSync(new URL('../public/tour/' + id + '.json', import.meta.url)))
+    assert.equal(c.lifts.length, source.lifts.length)
+    for (let s = 0; s < finish; s += 4) {
+      const x = c.centre(s),
+        w = c.width(s)
+      assert.ok(w >= 3 && w <= 98, 'unexpected half width ' + w)
+      const p = c.world(x, s)
+      const at = c.locate(p.e, p.n)
+      assert.ok(Math.abs(at.x - x) < 0.25 && Math.abs(at.s - s) < 2, 'station ' + s + ' shifted to ' + at.s)
+      for (const f of [-1, 0, 1]) {
+        const h = c.height(x + f * w, s)
+        assert.ok(Number.isFinite(h) && h > 0, 'bad elevation at ' + s)
+      }
+    }
+    for (const l of c.lifts) {
+      const { line, large } = spans(l, c.ground)
+      for (const seg of line)
+        for (let f = 0; f <= 1; f += 0.025)
+          for (const dir of [-1, 1]) {
+            const [e, h, z] = seg.point(f, dir)
+            assert.ok(h - c.ground(e, -z) > (large ? 7 : 4.4), 'grounded carrier on ' + l.name)
+          }
+    }
+  })
+  for (const mode of ['freeride', 'race', 'freestyle']) {
+    const course = buildTour(grid, mode, settings)
+    test(id + ' ' + mode + ' can finish, coast and replay on all three rides', () => {
+      if (mode === 'race') {
+        assert.ok(course.gates.length > finish / 70)
+        for (const g of course.gates) {
+          assert.ok(Math.abs(g.x - course.centre(g.s)) + 3.6 <= course.width(g.s), 'gate off trail at ' + g.s)
+        }
+      }
+      for (const ride of ['board', 'skis', 'sled']) {
+        const r = start(mode, course, ride)
+        const record = recorder()
+        let air = 0
+        while (!r.finished && r.time < finish / 7) {
+          const at = r.s + Math.max(14, 0.95 * r.speed)
+          const goal =
+            mode === 'race' ? course.gates[r.next] : course.jumps.find((j) => !j.roller && j.s > r.s)
+          const line =
+            course.centre(at) + (goal ? clamp(1 - (goal.s - at) / 42) * (goal.x - course.centre(goal.s)) : 0)
+          const bend = course.yaw(at) - course.yaw(r.s)
+          const turn = clamp(0.15 * (line - r.x - r.heading * r.speed * 0.47 + r.speed * bend * 0.55), -1, 1)
+          advance(r, { turn })
+          if (r.air) air += dt
+          record(r)
+        }
+        assert.equal(r.s, finish, ride + ' stuck at ' + r.s)
+        assert.ok(validTrail(record(r), course), ride + ' replay')
+        if (mode === 'freestyle') assert.ok(air > 2, ride + ' missed the park')
+        if (mode === 'race') assert.ok(r.hits >= r.next * 0.25, ride + ' missed most gates')
+        const end = r.time
+        for (let i = 0; i < 800; i++) coast(r)
+        assert.equal(r.time, end)
+        assert.equal(r.speed, 0)
+        assert.ok(Number.isFinite(r.y))
+      }
+    })
+  }
+}

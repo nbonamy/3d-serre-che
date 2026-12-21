@@ -1,0 +1,66 @@
+"""Generate a distant winter land-cover texture from the same elevation data.
+
+The horizon needs more detail than the geometry budget can support. Derive
+snow retention, shaded rock and the treeline once per map, in world space.
+"""
+
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, zoom
+from sources import glo_grid
+
+
+def sat(x):
+    return np.clip(x, 0, 1)
+
+
+def winter(name, spec, coord, centre, ground, trees):
+    resolution = 2048
+    low, high = centre.min(axis=0), centre.max(axis=0)
+    origin = np.rint((low + high) * 0.5)
+    step = np.ceil((22400 + (high - low).max()) / resolution)
+    size = step * resolution
+    u = (np.arange(resolution, dtype=np.float32) + 0.5 - resolution / 2) * step
+    x, y = np.meshgrid(origin[0] + u, origin[1] - u)
+    h = glo_grid(coord, x, y)
+    bounds = spec["bounds"]
+    fade = np.minimum(
+        np.minimum(x - bounds[0], y - bounds[1]), np.minimum(bounds[2] - x, bounds[3] - y)
+    )
+    region = fade > 0
+    z = ground(x[region], y[region])
+    local = sat(fade[region] / 240)
+    h[region] += local * (z - h[region])
+    rng = np.random.default_rng(42)
+
+    def noise(scale=1):
+        a = rng.standard_normal((resolution // scale,) * 2, dtype=np.float32)
+        return a if scale == 1 else zoom(a, scale, order=1)
+
+    sy, sx = np.gradient(h, step)
+    slope = np.hypot(sx, sy)
+    sun = np.array(spec["sun"])
+    shadow = np.zeros_like(h)
+    for d in [2, 3, 5, 8, 13, 21, 34, 55, 89, 144]:
+        neighbour = np.roll(h, (-round(sun[2] * d), -round(sun[0] * d)), axis=(0, 1))
+        shadow = np.maximum(shadow, sat(((neighbour - h) / (d * step) - sun[1] + 0.05) * 7))
+    grain = noise()
+    variation = noise(8) + 0.72 * noise(4) + 0.48 * noise(2)
+    shelter = sat(0.5 + (h - gaussian_filter(h, 2.1)) / (2.2 * step))
+    ice = sat((slope - 0.47 + variation * 0.105 + grain * 0.075) * 4)
+    forest = sat((spec["treeline"] - h + variation * 77) / 208) * spec["forest"]
+    forest[region] += local * (trees(x[region], y[region], z) - forest[region])
+    forest *= sat((1 - slope) * 2.1)
+    k = sat(0.8 + variation * 0.08 + grain * 0.14) * forest
+    base = 0.98 - 0.74 * ice - 0.65 * k + 0.064 * grain + 0.04 * variation
+    light = np.clip(base * (0.66 + 0.48 * shelter), 0.08, 1.15)
+    rgb = np.stack([light * 0.98, light, light * 1.03], axis=2)
+    rgb *= 1 - shadow[:, :, None] * [0.62, 0.50, 0.32]
+    if "water" in spec:
+        rgb[h < spec["water"]] = [0.049, 0.26, 0.38]
+    pixels = (sat(rgb) ** (1 / 2.2) * 255).astype("uint8")
+    path = Path("src/tour/data") / (name + ".webp")
+    Image.fromarray(pixels).save(path, quality=88)
+    return [*origin, size]

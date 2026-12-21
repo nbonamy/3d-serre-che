@@ -1,5 +1,5 @@
 import { eventFor, saveBest, validName, validTrail } from './arcade.js'
-import { slopes } from './run.js'
+import { destinations, courseFor } from './tour/index.js'
 
 const $ = (selector) => document.querySelector(selector)
 const dialog = $('#arcade')
@@ -38,14 +38,15 @@ let visit
 export function openRecords(settings, finish, refresh, celebrate = false) {
   const event = eventFor(settings)
   const { slope, run, ride } = settings
-  const course = slopes[slope].modes[run]
   const equipment = { board: 'Snowboard', skis: 'Skis', sled: 'Snowmobile' }[ride]
   const current = { finish, showSave, list, refresh }
   visit = current
   let scope = 'all',
     request = 0
   const active = () => visit === current && dialog.open
-  $('#event').textContent = [slopes[slope].name, run[0].toUpperCase() + run.slice(1), equipment].join(' · ')
+  $('#event').textContent = [destinations[slope].name, run[0].toUpperCase() + run.slice(1), equipment].join(
+    ' · ',
+  )
   $('#submission').hidden = !finish
   initials.value = finish?.name || (validName(client?.name) ? client.name : '')
   let edited = false
@@ -89,7 +90,13 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     form.hidden = !!receipt
     updateSubmit()
     initials.readOnly = !!finish.name
-    submit.textContent = finish.saving ? 'Saving…' : finish.error ? 'Retry' : award ? 'Save record' : 'Save run'
+    submit.textContent = finish.saving
+      ? 'Saving…'
+      : finish.error
+        ? 'Retry'
+        : award
+          ? 'Save record'
+          : 'Save run'
     const result = format(finish.value, event.metric)
     $('#record-value').textContent = result
     const rank = receipt?.rank
@@ -100,7 +107,10 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     const resultLabel = award ? 'result' : 'result (' + result + ')'
     $('#save-status').textContent = receipt
       ? [finish.name, result, rank].join(' · ')
-      : (finish.error ? 'Couldn’t upload. ' : '') + 'Your initials, ' + resultLabel + ' and replay will be public.'
+      : (finish.error ? 'Couldn’t upload. ' : '') +
+        'Your initials, ' +
+        resultLabel +
+        ' and replay will be public.'
   }
 
   form.onsubmit = async (e) => {
@@ -137,7 +147,7 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     const token = ++request
     status.textContent = 'Loading ghost…'
     try {
-      const { ghost } = await client.ghost(entry.id)
+      const [{ ghost }, course] = await Promise.all([client.ghost(entry.id), courseFor(slope, run)])
       if (!active() || token !== request) return
       if (!validTrail(ghost, course)) throw new Error('Invalid trail')
       selection({ id: entry.id, name: entry.name, frames: ghost.frames })
@@ -206,7 +216,10 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     initials.focus()
     initials.select()
   }
-  if (celebrate) connect().then(prefill).catch(() => {}) // Keep offline entry available.
+  if (celebrate)
+    connect()
+      .then(prefill)
+      .catch(() => {}) // Keep offline entry available.
   else list()
 }
 

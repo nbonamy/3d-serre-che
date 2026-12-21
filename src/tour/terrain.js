@@ -1,0 +1,155 @@
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three'
+import { stripIndices, stripVertices } from '../spray.js'
+import { clamp } from '../run.js'
+
+const { sin, cos, round, sqrt, min } = Math
+
+// Nested grids follow the camera in the original east/north coordinate
+// system. A level only refills after a multiple of eight grid intervals.
+// Coarse cells under the finer patch are omitted. At its rim, interpolate
+// the odd vertices along the coarser edges so there's no gap at a cliff.
+const cells = 128,
+  row = cells + 1,
+  vertices = row * row
+const steps = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
+const faceCount = 6 * cells * cells
+const rimCount = faceCount * 0.75
+export function relief(b, course) {
+  const grid = new BufferGeometry()
+  const count = vertices * steps.length
+  for (const name of ['position', 'normal'])
+    grid.setAttribute(name, new BufferAttribute(new Float32Array(count * 3), 3))
+  grid.setIndex(new BufferAttribute(new Uint32Array(faceCount + rimCount * (steps.length - 1)), 1))
+  b.emit(grid, [1, 1, 1, 23])
+  const { terrain, ground } = course
+  const {
+    sample,
+    treeline,
+    map: [cx, cy, size],
+  } = terrain
+  const levels = steps.map((step) => ({ step }))
+  const heights = new Float32Array(vertices)
+  return (model) => {
+    const {
+      index,
+      attributes: { position, normal, pigment, uv },
+    } = model.geometry
+    for (const a of [index, position, normal, pigment, uv]) a.setUsage(DynamicDrawUsage)
+    function upload(attr, first, n) {
+      attr.addUpdateRange(first * attr.itemSize, n * attr.itemSize)
+      attr.needsUpdate = true
+    }
+    function surface(level, base) {
+      const { x, y, step } = level
+      for (let j = 0, k = 0; j < row; j++)
+        for (let i = 0; i < row; i++, k++) {
+          const e = x + i * step,
+            n = y + j * step
+          heights[k] = ground(e, n)
+        }
+      for (let i = 1; i < cells; i += 2) {
+        for (const k of [i, vertices - 1 - i]) heights[k] = 0.5 * (heights[k - 1] + heights[k + 1])
+        for (const k of [i * row, i * row + cells]) heights[k] = 0.5 * (heights[k - row] + heights[k + row])
+      }
+      for (let j = 0, k = 0; j < row; j++)
+        for (let i = 0; i < row; i++, k++) {
+          const e = x + i * step,
+            n = y + j * step,
+            h = heights[k]
+          const dx =
+            (heights[k + (i < cells ? 1 : 0)] - heights[k - (i ? 1 : 0)]) / (i && i < cells ? step * 2 : step)
+          const dn =
+            (heights[k + (j < cells ? row : 0)] - heights[k - (j ? row : 0)]) /
+            (j && j < cells ? step * 2 : step)
+          const grade = sqrt(dx * dx + dn * dn)
+          const unit = 1 / sqrt(1 + grade * grade)
+          const d = base + k
+          position.setXYZ(d, e, h, -n)
+          normal.setXYZ(d, -dx * unit, unit, dn * unit)
+          if (step >= 8) {
+            uv.setXY(d, 0.5 + (e - cx) / size, 0.5 + (n - cy) / size)
+            pigment.setXYZW(d, 0.85, 0.89, 0.97, 28)
+            continue
+          }
+          const mask = sample(e, n, true)
+          const trail = clamp(-mask)
+          const trees = clamp(mask) * clamp((treeline - h) / 60)
+          const grain = sin(1.71 * e + n * 0.83) * cos(n * 0.67 - e * 0.78)
+          const lee = sin(0.047 * e + 0.03 * n + 1.5 * sin(0.04 * e)) * 0.5 + sin(n * 0.19 - e * 0.11) * 0.19
+          const stripe = sin(0.8 * e + 0.23 * n + 0.4 * sin(0.4 * n))
+          const rock = clamp((grade - 0.56 + 0.18 * lee + 0.1 * grain) * 2.65) * (1 - trail)
+          let shade = (0.87 + 0.09 * lee + 0.055 * grain + 0.03 * stripe) * (1 - 0.68 * trees)
+          shade += trail * (0.95 + 0.03 * grain + 0.021 * stripe - shade)
+          if (rock > 0.45) {
+            const c = (0.92 + 0.19 * grain + 0.16 * lee) * (1.55 - rock * 0.68)
+            pigment.setXYZW(d, c * 0.93, c * 0.98, c, 31)
+          } else {
+            const c = shade * (1 - 0.84 * rock) * (1 - 0.18 * min(trail, 1 - trail))
+            pigment.setXYZW(
+              d,
+              c * (0.94 + 0.08 * trail),
+              c * (0.98 + 0.03 * trail),
+              c * (1.07 - 0.08 * trail),
+              23,
+            )
+          }
+        }
+      if (step >= 8) upload(uv, base, vertices)
+      for (const attr of [position, normal, pigment]) upload(attr, base, vertices)
+    }
+    function connect(level, prev, base, first) {
+      const dst = index.array
+      let cursor = first
+      const u = prev ? (prev.x - level.x) / level.step : -cells
+      const v = prev ? (prev.y - level.y) / level.step : -cells
+      for (let j = 0; j < cells; j++)
+        for (let i = 0; i < cells; i++) {
+          if (j >= v && j < v + cells / 2 && i >= u && i < u + cells / 2) continue
+          const p = base + j * row + i
+          dst[cursor++] = p
+          dst[cursor++] = p + 1
+          dst[cursor++] = p + row
+          dst[cursor++] = p + 1
+          dst[cursor++] = p + row + 1
+          dst[cursor++] = p + row
+        }
+      upload(index, first, cursor - first)
+    }
+    return (e, n) => {
+      let first = stripIndices
+      for (let i = 0; i < levels.length; i++) {
+        const level = levels[i],
+          step = level.step,
+          prev = levels[i - 1]
+        const x = (round(e / (8 * step)) * 8 - cells / 2) * step
+        const y = (round(n / (8 * step)) * 8 - cells / 2) * step
+        const base = stripVertices + i * vertices
+        level.changed = x !== level.x || y !== level.y
+        if (level.changed) {
+          level.x = x
+          level.y = y
+          surface(level, base)
+        }
+        if (!level.ready || (prev && (level.changed || prev.changed))) connect(level, prev, base, first)
+        level.ready = true
+        first += prev ? rimCount : faceCount
+      }
+    }
+  }
+}
+
+export function alpineSky(sun) {
+  return `
+vec3 atmosphere(vec3 d){
+  vec3 ray=normalize(vec3(${sun.map((v) => v.toFixed(5)).join(',')}));
+  float high=smoothstep(-.05,.55,d.y);
+  vec3 c=mix(vec3(.64,.77,.94),vec3(.09,.29,.62),sqrt(high));
+  float a=length(ray-d);
+  vec2 p=d.xz/max(.075,d.y+.03);
+  p*=vec2(1.6,4.);
+  float clouds=.56*noise(p)+.28*noise(p*2.7)+.16*noise(p*6.6);
+  float veil=smoothstep(.43,.88,clouds)*smoothstep(.0,.13,d.y);
+  c=mix(c,vec3(1.,.945,.94),veil*.64);
+  return c+vec3(1.,.78,.53)*(.58*exp(-a*3.2)+2.4*exp(-a*21.)+11.*(1.-smoothstep(.011,.013,a)));
+}`
+}

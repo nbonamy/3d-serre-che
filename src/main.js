@@ -7,7 +7,6 @@ import {
   coast,
   dt,
   clamp,
-  slopes,
   canPop,
   canTrick,
   trickName,
@@ -16,6 +15,7 @@ import {
 } from './run.js'
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
 import { openRecords } from './records.js'
+import { destinations, tour, courseFor } from './tour/index.js'
 import { sound } from './audio.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -41,7 +41,7 @@ const pad = (n) => String(n).padStart(2, '0')
 const clock = (t) => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + pad(Math.floor(t * 100) % 100)
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
-const formatBest = (best, mode) => mode === 'freestyle' ? points(best.value) : clock(best.value / 1000)
+const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 
 function change(next) {
   state = body.dataset.state = next
@@ -81,7 +81,7 @@ function change(next) {
 function ride(reset = false) {
   if (state === 'loading') return
   if (reset || state !== 'paused') {
-    r = start(r.mode, r.course.id, r.ride)
+    r = start(r.mode, r.course, r.ride)
     accumulator = 0
   }
   change('riding')
@@ -286,7 +286,8 @@ $('#finish-records').onclick = () => openRecords(current, finish, refreshFinish)
 function refreshFinish() {
   if (state !== 'finished') return
   const best = bestFor(eventFor(current))
-  $('#result').textContent = finish.summary +
+  $('#result').textContent =
+    finish.summary +
     (best ? ' · Best ' + best.name + ' ' + formatBest(best, current.run) : '') +
     (finish.trick ? '\n' + finish.trick : '')
   const label = finish.receipt ? 'Records' : 'Save run & records'
@@ -305,24 +306,47 @@ $('#close').onclick = () => picker.close()
 picker.oncancel = (e) => {
   if (!draw) e.preventDefault()
 }
-for (const slope of Object.values(slopes)) {
+for (const slope of Object.values(destinations)) {
   const button = document.createElement('button')
   button.dataset.slope = slope.id
   button.textContent = slope.name
+  if (slope.resort) {
+    button.title = slope.resort + ' · ' + slope.country
+    const location = document.createElement('span')
+    location.textContent = button.title
+    const label = document.createElement('b')
+    label.textContent = slope.name
+    label.append(location)
+    button.replaceChildren(label)
+  }
   const length = document.createElement('small')
   length.textContent = distance(slope.finish)
   button.append(length)
   $('#routes').append(button)
 }
+const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0] }
 function refresh() {
   const { slope, run, weather, night, ride } = pending
-  $('#terrain-title').style.backgroundImage = 'url(' + (slope === 'ambre' ? 'peaks' : slope) + '.webp)'
+  const collection = tour[slope] ? 'world' : 'originals'
+  lastRoute[collection] = slope
+  for (const button of picker.querySelectorAll('[data-collection]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.collection === collection))
+  }
+  for (const button of $('#routes').children) {
+    button.hidden = !!tour[button.dataset.slope] !== !!tour[slope]
+  }
+  $('#routes').classList.toggle('world', Boolean(tour[slope]))
+  $('#credits').hidden = !tour[slope]
+  const image = tour[slope] ? 'setup/' + slope : slope === 'ambre' ? 'peaks' : slope
+  $('#terrain-title').style.backgroundImage = 'url(' + image + '.webp)'
   $('#mode-title').style.backgroundImage =
     'url(setup/' + (ride === 'board' ? '' : ride + '-') + run + '.webp)'
   $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
   $('#weather span').textContent = night ? 'Clear' : 'Sunny'
   $('#night').setAttribute('aria-pressed', String(night))
-  for (const button of picker.querySelectorAll('.choices button:not(#night), #rides button')) {
+  for (const button of picker.querySelectorAll(
+    '.choices button:not(#night,[data-collection]), #rides button',
+  )) {
     const field = Object.keys(button.dataset)[0]
     button.setAttribute('aria-pressed', String(button.dataset[field] === pending[field]))
   }
@@ -338,6 +362,14 @@ function refresh() {
 $('#rides').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
   if (!button) return
+  if (button.dataset.collection) {
+    const id = lastRoute[button.dataset.collection]
+    if (pending.slope !== id) pending.ghost = null
+    pending.slope = id
+    refresh()
+    $('#routes [aria-pressed=true]').scrollIntoView({ block: 'nearest' })
+    return
+  }
   if (button.id === 'night') pending.night = !pending.night
   else {
     const field = Object.keys(button.dataset)[0]
@@ -356,17 +388,19 @@ $('#start').onclick = async () => {
   const { run: mode, slope: id, weather, night, ride: equipment } = pending
   change('loading')
   loading.value = 0
-  const next = start(mode, id, equipment)
-  const slope = slopes[id]
+  const slope = destinations[id]
   $('#loading span').textContent = slope.name
   try {
+    const terrain = tour[id] ? 2 : 0
+    loading.max = 12
+    const next = start(mode, await courseFor(id, mode), equipment)
     load ??= createView(canvas)
     draw = await load(
       next.course,
       ({ completed, total }) => {
         // Reserve two steps for course geometry and the first frame.
-        loading.max = total + 2
-        loading.value = completed
+        loading.max = terrain + total + 2
+        loading.value = terrain + completed
       },
       weather,
       night,
@@ -402,13 +436,15 @@ $('#start').onclick = async () => {
     document.title = 'Alpenglow · ' + slope.name
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
-      freeride: {
-        ambre: 'Link carves and close calls for speed.',
-        cape: sled ? 'Hold the throttle over the rollers.' : 'Tuck over two rollers. Pop off the third.',
-        birch: 'Carve through the trees to the frozen lake.',
-        gorge: 'Ride the banks to carry speed through bends.',
-        bell: 'Take the lit jumps or follow the winding piste.',
-      }[id],
+      freeride:
+        slope.hint ??
+        {
+          ambre: 'Link carves and close calls for speed.',
+          cape: sled ? 'Hold the throttle over the rollers.' : 'Tuck over two rollers. Pop off the third.',
+          birch: 'Carve through the trees to the frozen lake.',
+          gorge: 'Ride the banks to carry speed through bends.',
+          bell: 'Take the lit jumps or follow the winding piste.',
+        }[id],
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Swipe sideways to spin or vertically to flip.'
         : 'In air, X for 180°, ← → for 360°, ↑ ↓ to flip.',

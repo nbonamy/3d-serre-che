@@ -1,0 +1,191 @@
+"""Bake local metric elevation grids for an Alpenglow World Tour route.
+
+Run from repository root with: python tools/tour/bake.py alphand
+Only the resulting compressed tiles are sent to the browser.
+"""
+
+import gzip
+import json
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from relief import winter
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
+from scipy.spatial import cKDTree
+from sources import Coordinates, glo_grid, ign
+
+TILE = 64
+LEVELS = [(2, 112), (8, 820), (32, 5400), (128, 17200)]
+
+
+def smooth(a, sigma):
+    return gaussian_filter1d(a, sigma, axis=0, mode="nearest")
+
+
+def sat(x):
+    return np.clip(x, 0, 1)
+
+
+def length(xy):
+    return np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+
+
+def frame(spec, ground):
+    """Make a low-curvature reference frame, preserving the actual line as an offset.
+
+    Stations are measured along the 3D snow surface. Distances in the route
+    source are horizontal metres along the original mapped line.
+    """
+    raw = np.array(spec["line"])
+    planar = length(raw)
+    t = np.linspace(0, planar[-1], int(planar[-1]) + 1)
+    xy = np.stack([np.interp(t, planar, a) for a in raw.T], axis=1)
+    widths = np.interp(t, *np.array(spec["widths"]).T)
+    # Extend along the actual directions at both ends to avoid a shortened run.
+    pad = 180
+    start = xy[0] + np.arange(-pad, 0)[:, None] * (xy[25] - xy[0]) / 25
+    end = xy[-1] + np.arange(1, pad + 1)[:, None] * (xy[-1] - xy[-26]) / 25
+
+    def path(sigma):
+        return smooth(np.vstack([start, xy, end]), sigma)[pad:-pad]
+
+    route = path(spec.get("smoothing", 6))
+    spine = path(spec.get("spine", 32))
+    az = np.unwrap(np.arctan2(*np.gradient(spine, axis=0).T))
+    normals = np.stack([np.cos(az), -np.sin(az)], axis=1)
+    along = np.stack([np.sin(az), np.cos(az)], axis=1)
+    # Match each cross-section to the original line at a perpendicular.
+    u = t.copy()
+    for _ in range(6):
+        actual = np.stack([np.interp(u, t, p) for p in route.T], axis=1)
+        u -= np.sum((actual - spine) * along, axis=1)
+    offset = np.sum((actual - spine) * normals, axis=1)
+    offset = smooth(offset, 3)
+    widths = smooth(np.interp(u, t, widths), 6)
+    centre = spine + offset[:, None] * normals
+    raw_z = ground(*centre.T)
+    z = smooth(raw_z, 5)
+    station = length(np.column_stack([centre, z]))
+    finish = round(station[-1])
+    s = np.linspace(0, station[-1], int(np.ceil(finish / 4)) + 1)
+    samples = np.stack(
+        [np.interp(s, station, a) for a in [*spine.T, az, offset, widths / 2]], axis=1
+    )
+    samples[:, 2] = np.round(samples[:, 2], 5)
+    samples[:, [0, 1, 3, 4]] = np.round(samples[:, [0, 1, 3, 4]], 2)
+    radius = 1 / np.maximum(np.abs(np.gradient(az, length(spine))), 1e-6)
+    print(
+        f"{finish}m, {raw_z[0]:.1f} -> {raw_z[-1]:.1f}, width {widths.min():.0f}–{widths.max():.0f}, "
+        f"min radius {radius.min():.0f}, worst edge factor {((np.abs(offset) + widths / 2) / radius).max():.2f}"
+    )
+    # Measure crossfall inside the mapped piste, then soften the rough ground
+    # beneath the groomed line. Retain the shoulders outside the piste.
+    side = normals * (widths * 0.27)[:, None]
+    cross = (ground(*(centre + side).T) - ground(*(centre - side).T)) / (widths * 0.54)
+    cross = np.clip(smooth(cross, 9), -0.17, 0.17)
+
+    def grade(x, y, dist, index, h):
+        w = widths[index] / 2
+        dx = (x - centre[index, 0]) * normals[index, 0] + (y - centre[index, 1]) * normals[index, 1]
+        ds = (x - centre[index, 0]) * along[index, 0] + (y - centre[index, 1]) * along[index, 1]
+        gradient = np.gradient(z, length(centre))
+        shelf = z[index] + cross[index] * dx + ds * gradient[index]
+        # Smoothly blend measured relief and the packed snow. A piste can be
+        # benched into a steeper side hill on a traversing section.
+        amount = sat((w + 5 - dist) / np.maximum(5, w * 0.32))
+        amount = amount**2 * (3 - 2 * amount)
+        winter = sat(0.36 + (np.abs(h - shelf) - 0.4) * 0.26)
+        h = h + amount * winter * (shelf - h)
+        # Pushed-out powder at the two margins of a groomed slope.
+        h += (
+            0.39
+            * np.exp(-(((dist - w - 1.6) / 1.9) ** 2))
+            * (0.89 + 0.11 * np.sin(x * 0.47 + y * 0.29))
+        )
+        return h, amount
+
+    return {"finish": finish, "stations": samples.tolist()}, centre, grade
+
+
+def source(spec, coord):
+    ground = ign(coord, spec["bounds"])
+    canopy = ign(coord, spec["bounds"], True)
+    return ground, lambda x, y, h: sat((canopy(x, y) - h - 3) / 10)
+
+
+def tiles(centre, spacing, reach):
+    size = TILE * spacing
+    tree = cKDTree(centre[::8])
+    low = np.floor((centre.min(axis=0) - reach) / size).astype(int)
+    high = np.floor((centre.max(axis=0) + reach) / size).astype(int)
+    return [
+        (x, y)
+        for y in range(low[1], high[1] + 1)
+        for x in range(low[0], high[0] + 1)
+        if tree.query([(x + 0.5) * size, (y + 0.5) * size])[0] <= reach + size * 0.72
+    ]
+
+
+def bake(name):
+    spec = json.loads((Path("public/tour") / f"{name}.json").read_text())
+    coord = Coordinates(spec["origin"])
+    ground, trees = source(spec, coord)
+    meta, centre, grade = frame(spec, ground)
+    tree = cKDTree(centre)
+    meta.update(
+        id=name,
+        lifts=spec["lifts"],
+        sun=spec["sun"],
+        treeline=spec["treeline"],
+        village=spec.get("village", []),
+        tile=TILE,
+        levels=[],
+    )
+    meta["map"] = winter(name, spec, coord, centre, ground, trees)
+    chunks = []
+    for step, reach in LEVELS:
+        blocks = tiles(centre, step, reach)
+        meta["levels"].append({"step": step, "count": len(blocks)})
+        # Border samples for interpolation and central differences.
+        iy, ix = np.mgrid[0 : TILE + 1, 0 : TILE + 1]
+        bx, by = np.asarray(blocks).T
+        x = (bx[:, None, None] * TILE + ix) * step
+        y = (by[:, None, None] * TILE + iy) * step
+        if step >= 32:
+            h = glo_grid(coord, x, y)
+            vegetation = sat((spec["treeline"] - h) / 310) * spec["forest"]
+        else:
+            h = ground(x, y)
+            dist, index = tree.query(np.stack([x, y], axis=-1))
+            vegetation = trees(x, y, h)
+            # Ignore lift stations and buildings in the vegetation mask.
+            for e, n, radius in meta["village"]:
+                vegetation *= sat((np.hypot(x - e, y - n) - radius * 0.6) / (radius * 0.4))
+            vegetation = gaussian_filter(vegetation, (0, 3 / step, 3 / step))
+            h, mask = grade(x, y, dist, index, h)
+            vegetation = np.where(mask > 0.02, -mask, vegetation)
+        if not (np.isfinite(h).all() and -300 < h.min() < h.max() < 6600):
+            raise ValueError(f"Bad elevations {h.min()}..{h.max()}")
+        for (i, j), elevation, cover in zip(blocks, h, vegetation):
+            # One origin per tile. Delta coding keeps sloping snow compact.
+            base = int(elevation.min())
+            units = 32 if step <= 8 else (8 if step == 32 else 4)
+            scaled = np.rint((elevation - base) * units).astype(int)
+            if scaled.max() > 65535:
+                raise ValueError("Tile exceeds height range")
+            chunks.append(struct.pack("<hhHH", i, j, base, units))
+            chunks.append(np.diff(scaled, axis=1, prepend=0).astype("<u2").tobytes())
+            chunks.append(np.rint(cover * 63).astype("i1").tobytes())
+        print(f"{step}m × {len(blocks)} tiles", flush=True)
+    header = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode()
+    data = struct.pack("<I", len(header)) + header + b"".join(chunks)
+    target = Path("src/tour/data") / (name + ".bin")
+    target.write_bytes(gzip.compress(data, compresslevel=7, mtime=0))
+    print(target, len(data), "->", target.stat().st_size)
+
+
+if __name__ == "__main__":
+    for target in sys.argv[1:]:
+        bake(target)

@@ -2,6 +2,9 @@ import { track, stripIndices, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
 import { approach, clamp } from './run.js'
 import { mountain } from './mountain.js'
+import { alpineSky } from './tour/terrain.js'
+import { signage } from './tour/signs.js'
+import { resort } from './tour/resort.js'
 import { rider } from './rider.js'
 
 const sky = `
@@ -88,7 +91,10 @@ export function createView(canvas) {
 }
 
 async function loadCourse(engine, course, onProgress, weather, night, ride) {
-  const { height, id } = course
+  const { height, id, terrain } = course
+  const signs = terrain && signage(course)
+  const projected = terrain && { height: course.ground }
+  const elevation = terrain ? course.ground : height
   const palette = light[id]
   const spray = powder(Math.random, weather, night)
   let animate, windowCourse, trace
@@ -96,11 +102,11 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     build() {
       const b = createModelBuilder(64, { seed: 67 })
       trace = track(b)
-      const setup = mountain(b, stripIndices, course)
+      const setup = terrain ? resort(b, course, night, signs.panel) : mountain(b, stripIndices, course)
       animate = rider(b, ride)
       const model = b.finish()
       windowCourse = setup(model)
-      windowCourse(0, 0, 0, -4)
+      windowCourse(0, 0, 0, -4, 0)
       return model
     },
     sky: palette ? horizon(id) : sky,
@@ -148,6 +154,27 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       volumetrics: false,
       occlusion: { strength: 0.91 },
     },
+  }
+  if (terrain) {
+    world.sky = alpineSky(terrain.sun)
+    delete world.textures.sky
+    world.textures.signs = signs.texture
+    world.textures.landscape = new URL(`./tour/data/${id}.webp`, import.meta.url).href
+    world.rendering.materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
+    world.rendering.materials.surfaces.push({
+      id: 30,
+      texture: 'signs',
+      roughness: 0.65,
+      emission: night ? 0.5 : 0.08,
+    })
+    Object.assign(world.lighting, {
+      sun: terrain.sun,
+      sunlight: [3.05, 2.23, 1.55],
+      skyTint: [0.46, 0.658, 1.04],
+      ambient: 0.44,
+    })
+    world.rendering.haze = { color: [0.41, 0.56, 0.78], density: 0.000104, sunGlow: 0.27 }
+    world.rendering.camera = { near: 0.2, far: 10800, fov: 53 }
   }
   if (palette) {
     const { haze, glow, ...lighting } = palette
@@ -209,6 +236,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     pan = 0,
     tilt = 0,
     lift = 0,
+    grade = 0,
     rush = 0
   function resize() {
     scene.resize(
@@ -222,28 +250,53 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       pan = tilt = lift = rush = 0
       if (lastS > 0) scene.reset()
     }
+    const frame = course.world?.(r.x, r.s)
+    const bearing = frame?.bearing ?? 0
+    const east = frame?.e ?? r.x
+    const north = frame?.n ?? r.s
+    const pose = frame
+      ? {
+          ...r,
+          x: east,
+          s: north,
+          course: projected,
+          board: r.board + bearing,
+          heading: r.heading + bearing,
+        }
+      : r
+    const reset = !r.time || r.s < lastS
     lastS = r.s
-    animate(scene, r, t)
+    animate(scene, pose, t)
     trace(scene, r)
     spray(scene, r, t, delta, brake, ghost)
-    scene.setShadowCenter?.(r.x, r.y - 3, -r.s - 10)
+    scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     const speed = r.time ? clamp(r.speed / 31) : 0.18
     rush = approach(rush, r.boost, 12, delta)
     const lead = 0.88 * r.speed
     const bend = Math.atan2(course.centre(r.s + lead) - course.centre(r.s), lead)
     const look = id === 'ambre' ? 0 : 0.37 * clamp(r.time) * bend
-    pan = approach(pan, r.heading * 0.57 + look, 5, delta)
+    if (frame) {
+      // Keep the horizon steady as the line crosses the fall line.
+      const ahead = course.yaw(r.s + lead) - bearing
+      const target = bearing + r.heading * 0.56 + clamp(0.4 * ahead + look, -0.36, 0.36)
+      pan = reset ? bearing : approach(pan, target, 6.8, delta)
+      const fall =
+        (elevation(east, north) - elevation(east + 13 * Math.sin(pan), north + 13 * Math.cos(pan))) / 13
+      const pitch = clamp(Math.atan(fall), -0.05, 0.89)
+      grade = reset ? pitch : approach(grade, pitch, 5.1, delta)
+    } else pan = approach(pan, r.heading * 0.57 + look, 5, delta)
     tilt = approach(tilt, r.lean * 0.067 + r.stumble * 0.085 * Math.sin(42 * t), 5, delta)
     lift = approach(lift, (r.y - height(r.x, r.s)) * 0.22, 7, delta)
     const portrait = clamp((1.1 - camera.aspect) * 1.6)
     const moving = clamp(r.time * 1.65)
     const shoulder = moving * (1 - 0.39 * portrait)
     const back = (ride === 'sled' ? 5.38 : 4.02) + 0.55 * speed + lift + portrait * 1.25
-    const x = r.x - back * Math.sin(pan) + shoulder * 0.342,
-      z = -r.s + back * Math.cos(pan)
+    const x = east - back * Math.sin(pan) + shoulder * 0.342 * Math.cos(bearing),
+      z = -north + back * Math.cos(pan) + shoulder * 0.342 * Math.sin(bearing)
     const y = Math.max(
-      height(x, -z) + 0.78,
+      elevation(x, -z) + 0.78,
       r.y +
+        (frame ? back * Math.tan(grade * 0.89) - 1.04 : 0) +
         (ride === 'sled' ? 3.19 : 2.26) +
         speed * 0.12 +
         moving * 0.3 +
@@ -253,10 +306,10 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
         lift * 0.64 -
         r.impact * 0.14,
     )
-    windowCourse(r.s, r.x, x, -z)
+    windowCourse(r.s, r.x, x, -z, t)
     camera.position.set(x, y, z)
     camera.rotation.set(
-      -0.199 -
+      (frame ? 0.023 - grade * 0.91 : -0.199) -
         0.024 * speed -
         moving * 0.071 +
         r.pressure * 0.036 -
@@ -274,8 +327,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       // Follow the rider's gaze and aim down the approaching pitch.
       const dx = Math.sin(pan),
         dz = Math.cos(pan)
-      const down = (height(r.x + dx * 13, r.s + dz * 13) - r.y - 1.6) / 13
-      scene.uniforms.lamps.value[0].set(r.x + dx * 0.38, r.y + 1.6, -r.s - dz * 0.38)
+      const down = (elevation(east + dx * 13, north + dz * 13) - r.y - 1.6) / 13
+      scene.uniforms.lamps.value[0].set(east + dx * 0.38, r.y + 1.6, -north - dz * 0.38)
       scene.uniforms.fixtureDirection.value[0].set(dx, clamp(down, -0.92, -0.22), -dz).normalize()
     }
     scene.render(t)

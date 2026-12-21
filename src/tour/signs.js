@@ -1,0 +1,199 @@
+import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { gateRadius } from '../courses.js'
+
+const colours = { blue: '#005bab', black: '#121924', red: '#ce1831', green: '#0b8453' }
+const dark = [0.035, 0.051, 0.07, 8],
+  red = [1, 0.028, 0.018, 8],
+  blue = [0.016, 0.12, 0.87, 8],
+  white = [1.05, 1.08, 1.18, 8]
+const orange = [1.2, 0.17, 0.014, 8]
+
+// A single original type atlas covers the piste, finish and lift names.
+export function signage(course) {
+  const c = document.createElement('canvas')
+  const rows = 16
+  c.width = 2048
+  c.height = rows * 128
+  const g = c.getContext('2d')
+  const labels = new Map()
+  function label(name, colour, icon) {
+    if (labels.has(name)) return
+    const slot = labels.size
+    const x = (slot % 4) * 512,
+      y = Math.floor(slot / 4) * 128
+    g.fillStyle = colours[colour] ?? '#102846'
+    g.fillRect(x, y, 512, 128)
+    g.lineWidth = 4
+    g.strokeStyle = 'white'
+    g.beginPath()
+    g.roundRect(x + 10, y + 9, 492, 110, 15)
+    g.stroke()
+    g.textBaseline = 'middle'
+    if (icon) {
+      g.fillStyle = 'white'
+      g.beginPath()
+      g.arc(x + 73, y + 64, 40, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = colours[colour] ?? '#102846'
+      g.font = 'bold 64px Arial'
+      g.textAlign = 'center'
+      g.fillText(icon, x + 73, y + 66)
+    }
+    g.fillStyle = 'white'
+    g.font = 'bold 56px Arial, sans-serif'
+    g.textAlign = 'center'
+    g.fillText(name, x + (icon ? 308 : 256), y + 68, icon ? 350 : 452)
+    labels.set(name, [x + 4, y + 4])
+  }
+  for (const [, name, colour] of course.settings.signs) label(name, colour, '↓')
+  label(course.settings.finishName, 'red')
+  label(course.settings.resort, 'blue')
+  label('ALPENGLOW', 'blue')
+  for (const l of course.lifts) if (l.name) label(l.name)
+  function panel(b, name, x, y, z, width, height) {
+    const [u, v] = labels.get(name)
+    const s = 1 / c.width,
+      t = 1 / c.height
+    const a = x - width / 2,
+      d = x + width / 2,
+      h = y - height / 2,
+      j = y + height / 2
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute([a, h, z, d, h, z, a, j, z, d, j, z], 3))
+    geometry.setAttribute(
+      'uv',
+      new Float32BufferAttribute(
+        [
+          u * s,
+          1 - (v + 120) * t,
+          (u + 504) * s,
+          1 - (v + 120) * t,
+          u * s,
+          1 - v * t,
+          (u + 504) * s,
+          1 - v * t,
+        ],
+        2,
+      ),
+    )
+    geometry.setIndex([0, 1, 2, 2, 1, 3])
+    b.emit(geometry, [1.15, 1.15, 1.15, 30])
+  }
+  return { panel, texture: c.toDataURL() }
+}
+
+function fence(b, course, s0, s1, side) {
+  let prev
+  for (let s = s0; s <= s1 + 1; s += 4) {
+    const x = course.centre(s) + side * (course.width(s) + 0.8)
+    const { e, n } = course.world(x, s)
+    const y = course.ground(e, n)
+    b.box(e, y + 0.69, -n, 0.072, 1.87, 0.072, red)
+    if (prev) {
+      const [u, v, h] = prev
+      for (const lift of [0.15, 0.57, 0.97, 1.38])
+        b.rod([u, h + lift, -v], [e, y + lift, -n], 0.025, orange, 0.025, 3)
+      for (let i = 1; i < 8; i++) {
+        const f = i / 8
+        b.box(u + (e - u) * f, h + 0.75 + (y - h) * f, -v - (n - v) * f, 0.019, 1.23, 0.019, orange)
+      }
+    }
+    prev = [e, n, y]
+  }
+}
+
+export function markers(b, c, panel, night) {
+  const at = (s, x, fn) => {
+    const { e, n, bearing } = c.world(x, s)
+    b.group(e, c.ground(e, n), -n, -bearing, fn)
+  }
+  // A trailhead marker and a top-station name help orient the first turns.
+  const gate = Math.min(c.width(18) * 0.78, 7.8)
+  for (const k of [-1, 1]) {
+    at(18, c.centre(18) + k * gate, () => {
+      const name = k === -1 ? c.settings.resort : c.settings.signs[0][1]
+      for (const d of [-1.4, 1.4]) b.box(d, 0.95, 0, 0.115, 3.8, 0.115, dark)
+      b.box(0, 2.15, 0, 4.29, 1.22, 0.19, dark)
+      b.box(0, 2.79, 0, 4.45, 0.12, 0.32, white)
+      panel(b, name, 0, 2.15, 0.101, 4.16, 1.07)
+    })
+  }
+  let next = 160
+  for (let s = 32; s < c.finish - 12; s += 27) {
+    const change = c.yaw(s + 34) - c.yaw(s)
+    const section = c.settings.signs.findLast(([d]) => s >= d)
+    const sign = s >= next || Math.abs(change) > 0.36
+    if (sign) next = s + 176
+    for (const k of [-1, 1]) {
+      const x = c.centre(s) + k * (c.width(s) + 0.15)
+      const colour = section[2] === 'blue' ? blue : section[2] === 'red' ? red : dark
+      const show = sign && k === (change < -0.12 ? 1 : -1)
+      at(s, x, () => {
+        b.box(0, 0.69, 0, 0.054, 2.1, 0.054, colour)
+        b.box(0, 1.65, 0, 0.083, 0.32, 0.083, k === 1 ? orange : white)
+        if (night) b.box(0, 1.84, 0, 0.12, 0.1, 0.12, [1.2, 0.62, 0.18, 29])
+        if (!show) return
+        if (Math.abs(change) > 0.25) {
+          const dir = Math.sign(change)
+          b.box(0, 1.3, 0, 1.25, 1.03, 0.095, red)
+          for (const d of [-1, 1])
+            for (const j of [-1, 1])
+              b.box(j * 0.26, 0.18 * d + 1.3, 0.063, 0.17, 0.49, 0.038, white, 0, [0, 0, dir * d * 0.68])
+        } else {
+          b.box(0, 1.28, 0, 2.32, 0.61, 0.09, dark)
+          panel(b, section[1], 0, 1.28, 0.051, 2.3, 0.58)
+        }
+      })
+    }
+  }
+  for (const args of c.settings.nets ?? []) fence(b, c, ...args)
+  for (const [i, g] of c.gates.entries())
+    for (const k of [-1, 1]) {
+      const colour = i % 2 ? blue : red
+      at(g.s, g.x + k * gateRadius, () => {
+        for (const d of [0, 0.83]) b.box(k * d, 0.93, 0, 0.057, 2.14, 0.057, colour)
+        b.box(k * 0.415, 1.26, 0, 0.85, 0.66, 0.048, colour)
+        b.box(k * 0.415, 1.47, 0.029, 0.84, 0.042, 0.01, white)
+        b.box(k * 0.415, 1.05, 0.029, 0.84, 0.042, 0.01, white)
+      })
+    }
+  for (const j of c.jumps) {
+    if (j.roller) continue
+    for (const k of [-1, 1]) {
+      at(j.s, j.x + k * j.radius, () => {
+        b.box(0, 1.3, 0, 0.072, 2.96, 0.072, blue)
+        b.box(k * 0.31, 2, 0, 0.62, 1.28, 0.05, blue)
+        b.box(k * 0.31, 1.6, 0.03, 0.62, 0.12, 0.035, white)
+      })
+    }
+    let previous
+    for (let i = -16; i <= 16; i++) {
+      const d = (j.radius * i) / 16
+      const x = j.e + d * j.cos,
+        z = j.n - d * j.sin
+      const p = [x, c.ground(x, z) + 0.07, -z]
+      if (previous) b.rod(previous, p, 0.096, blue, 0.096, 5)
+      previous = p
+    }
+  }
+  // An arch follows the snow across the whole runout, including crossfall.
+  const s = c.finish,
+    x = c.centre(s),
+    w = c.width(s) + 1
+  const cross = c.height(x + w, s) - c.height(x - w, s)
+  const high = Math.max(6, 5 + 0.5 * Math.abs(cross))
+  const y = c.height(x, s) + high
+  for (const k of [-1, 1]) {
+    const pos = x + w * k
+    at(s, pos, () => {
+      const h = y - c.height(pos, s)
+      b.box(0, h / 2 - 0.4, 0, 1.32, h + 1.4, 1.37, red)
+      b.box(0, h - 0.68, 0, 1.37, 0.28, 1.4, white)
+    })
+  }
+  at(s, x, () => {
+    b.box(0, high, 0, 2 * w, 1.94, 0.97, red)
+    panel(b, c.settings.finishName, 0, high, 0.51, 7.45, 1.93)
+    for (const k of [-1, 1]) if (w > 12) panel(b, 'ALPENGLOW', k * (w - 5), high, 0.51, 6.1, 1.52)
+  })
+}

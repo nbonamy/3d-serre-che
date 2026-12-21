@@ -4,7 +4,7 @@ export * from './courses.js'
 const { sin, cos, abs } = Math
 
 export function start(mode = 'race', slope = 'ambre', ride = 'board') {
-  const course = slopes[slope].modes[mode]
+  const course = typeof slope === 'string' ? slopes[slope].modes[mode] : slope
   const { launch, height } = course
   return {
     x: 0,
@@ -116,13 +116,19 @@ const gravity = 15.8
 // Check against the runout, including the drop of the hillside. A fast
 // descent can be well above the minimum height just before touchdown.
 function aboveSnow(r, seconds) {
-  const x = r.x + r.speed * sin(r.heading) * seconds
-  const s = r.s + r.speed * cos(r.heading) * seconds
-  return r.y + seconds * (r.vy - 0.5 * gravity * (seconds + dt)) > r.course.height(x, s)
+  return r.y + seconds * (r.vy - 0.5 * gravity * (seconds + dt)) > groundAhead(r, r.speed * seconds)
 }
 
-export const canTrick = (r) =>
-  r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1.75 && aboveSnow(r, 0.32)
+function groundAhead(r, distance) {
+  if (r.course.world) {
+    const { e, n, bearing } = r.course.world(r.x, r.s)
+    const angle = bearing + r.heading
+    return r.course.ground(e + distance * sin(angle), n + distance * cos(angle))
+  }
+  return r.course.height(r.x + distance * sin(r.heading), r.s + distance * cos(r.heading))
+}
+
+export const canTrick = (r) => r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1.75 && aboveSnow(r, 0.32)
 
 // Project the current line onto the lip. Use time to the crest so that
 // a faster run-in gives the player the same opportunity to extend.
@@ -220,10 +226,10 @@ function landed(r, brake, bank) {
 
 // Board yaw and travel direction are independent. Pressure bends the
 // trajectory, bounded by the lateral force the edge can support.
-function carve(r, bank, brake) {
+function carve(r, bank, brake, scale) {
   const { height } = r.course
   const dx = height(r.x + 0.5, r.s) - height(r.x - 0.5, r.s)
-  const ds = height(r.x, r.s + 0.5) - height(r.x, r.s - 0.5)
+  const ds = (height(r.x, r.s + 0.5) - height(r.x, r.s - 0.5)) / scale
   const g = 9.81 / (1 + dx * dx + ds * ds)
   const along = -g * (ds * cos(r.heading) + dx * sin(r.heading))
   // An edge holds against the cross-slope pull more firmly in snow than on ice.
@@ -239,7 +245,10 @@ function carve(r, bank, brake) {
   // Pivot the nose across the line of travel. The tail slides outward
   // while the front edge bites, trading forward speed for a tighter arc.
   const pivot = r.drift * (sled ? 0.56 : 0.63)
-  const target = ((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder + pivot) * steer
+  // At speed a flat board carries its compass bearing into the bend.
+  // The rider can still set an edge immediately, or coast at a relaxed pace.
+  const hold = r.course.world ? 0.79 * clamp((r.speed - 18) / 14) * (1 - abs(r.turn)) : 0
+  const target = hold * r.board + ((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder + pivot) * steer
   // Damped torsion from the rider twisting the bindings.
   r.yawRate +=
     dt *
@@ -363,8 +372,10 @@ function move(r, input) {
     r.flip = clamp(r.flip + dt / (r.air ? flipTime : 0.23))
     if (!r.air && r.flip === 1) r.flip = r.flipDir = 0
   }
+  const frame = r.course.world?.(r.x, r.s)
+  const scale = frame?.scale ?? 1
   if (!r.air) {
-    carve(r, bank, brake)
+    carve(r, bank, brake, scale)
     if (jump) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
@@ -377,7 +388,14 @@ function move(r, input) {
   const prev = r.s,
     prevX = r.x
   if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * dt
-  r.s = Math.min(r.finished ? Infinity : finish, r.s + r.speed * cos(r.heading) * dt)
+  r.s = Math.min(r.finished ? Infinity : finish, r.s + (r.speed * cos(r.heading) * dt) / scale)
+  if (frame) {
+    // Transport the velocity and board into the new frame. A change of
+    // bearing alone must not turn a rider, especially during a jump.
+    const bend = r.course.yaw(r.s) - frame.bearing
+    r.heading = clamp(r.heading - bend, -1.32, 1.32)
+    r.board -= bend
+  }
   const mid = centre(r.s),
     bound = width(r.s)
   const travel = r.x + r.speed * sin(r.heading) * dt
@@ -387,7 +405,9 @@ function move(r, input) {
     // Project velocity onto the actual moving edge of the run. Retain
     // tangential speed and return a small part of the normal impulse.
     const side = Math.sign(travel - mid)
-    const tangent = Math.atan((mid - centre(prev) + side * (bound - width(prev))) / (r.s - prev || dt))
+    const tangent = Math.atan(
+      (mid - centre(prev) + side * (bound - width(prev))) / ((r.s - prev) * scale || dt),
+    )
     const angle = r.heading - tangent
     const hit = abs(sin(angle))
     r.speed -= Math.max(0, r.speed - 10) * 0.6 * hit
@@ -406,7 +426,7 @@ function move(r, input) {
     // Let the legs fold over the lip. Measure lift relative to the runout
     // so a downhill crest can be absorbed even when vy is already negative.
     if (r.tuck > 0) {
-      const ahead = height(r.x + 8 * sin(r.heading), r.s + 8 * cos(r.heading))
+      const ahead = groundAhead(r, 8)
       const lift = r.vy - ((ahead - ground) / 8) * r.speed
       r.vy -= r.tuck * clamp(0.62 * lift, 0, 7)
       takeoff = r.vy - down > 1.65

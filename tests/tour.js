@@ -1,0 +1,81 @@
+// Run against a relative-base release bundle or a deployed copy.
+// Only normal game controls. No score submissions or local test hooks.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { tour } from '../src/tour/index.js'
+
+const target = process.env.SITE
+const server = target ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const url = target || server.resolvedUrls.local[0]
+const browser = await chromium.launch({
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+})
+const errors = []
+const page = await browser.newPage({ viewport: { width: 1180, height: 742 } })
+page.on('pageerror', (err) => errors.push(err.message))
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text())
+})
+page.on('response', (r) => {
+  if (!r.ok() && r.status() >= 400) errors.push(r.status() + ' ' + r.url())
+})
+const chosen = process.argv.slice(2)
+try {
+  await mkdir('.check', { recursive: true })
+  await page.goto(url)
+  await page.click('[data-collection="world"]')
+  const ids = await page
+    .locator('#routes button:visible')
+    .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))
+  assert.deepEqual(ids, Object.keys(tour))
+  const credits = await page.request.get(new URL('terrain.html', url).href)
+  assert.ok(credits.ok())
+  for (const id of chosen.length ? chosen : ids) {
+    assert.ok((await credits.text()).includes('tour/' + id + '.json'))
+    const route = page.locator('button[data-slope=' + id + ']')
+    await route.focus()
+    await page.keyboard.press('Enter')
+    assert.equal(await route.getAttribute('aria-pressed'), 'true')
+    await page.click('#start')
+    await page.waitForSelector('body[data-state=riding][data-slope=' + id + ']')
+    assert.equal(await page.textContent('#slope b'), tour[id].name)
+    assert.equal(await page.textContent('#distance'), tour[id].finish.toLocaleString('en-US') + ' m')
+    await page.keyboard.down('ArrowLeft')
+    await page.waitForTimeout(330)
+    await page.keyboard.up('ArrowLeft')
+    await page.keyboard.down('ArrowRight')
+    await page.waitForTimeout(485)
+    await page.keyboard.up('ArrowRight')
+    await page.keyboard.down('Space')
+    const metres = () =>
+      page.evaluate(
+        (length) => Number(document.querySelector('#progress').style.transform.slice(7, -1)) * length,
+        tour[id].finish,
+      )
+    await page.waitForTimeout(920)
+    const before = await metres()
+    const speed = Number(await page.textContent('#pace strong'))
+    assert.ok(speed > 5 && before > 3, id + ' did not advance')
+    await page.keyboard.up('Space')
+    await page.screenshot({ path: '.check/' + (target ? 'live-' : 'local-') + id + '.jpg', quality: 90 })
+    await page.click('#restart')
+    assert.ok((await metres()) < before)
+    await page.click('#pause')
+    await page.click('#slope')
+    await page.waitForSelector('#slopes[open]')
+    assert.equal(await route.getAttribute('aria-pressed'), 'true')
+    console.log(
+      id,
+      await page.getAttribute('body', 'data-mode'),
+      Math.round(before) + 'm',
+      speed + 'km/h, restart and pause OK',
+    )
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  if (errors.length) console.error(errors)
+  await browser.close()
+  await server?.close()
+}
