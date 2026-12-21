@@ -264,13 +264,18 @@ test('linking full edge turns keeps speed and contact through the glades', () =>
   let flight = 0,
     wall = 0
   while (!r.finished && r.time < 80) {
-    advance(r, { turn: Math.sign(Math.cos(r.time * 3)) })
+    // Shorten the outside carve as the trail bends away.
+    const aim = centre(r.s + 12) - r.x - r.heading * 10
+    advance(r, { turn: Math.sign(Math.cos(r.time * 3) + 0.1 * aim) })
     if (r.air) flight += dt
     if (Math.abs(r.x - centre(r.s)) >= width(r.s) - 0.001) wall += dt
   }
   assert.ok(flight / r.time < 0.32, String(flight))
   assert.ok(wall / r.time < 0.09, String(wall))
   assert.ok(r.finished && r.time < 54, String(r.time))
+  const passive = start('freeride')
+  while (!passive.finished && passive.time < 80) advance(passive, { tuck: true })
+  assert.ok(passive.time > r.time + 5)
 })
 
 test('release glides out of the carve, countersteering still changes edge quickly', () => {
@@ -592,4 +597,30 @@ test('staying tucked cushions touchdown without changing the flight or saving a 
   assert.equal(missed.move, 'Rough landing')
   assert.equal(missed.impact, 1)
   assert.equal(missed.points, 0)
+})
+
+test('the edge of the course cannot steer a neutral rider on flat snow', () => {
+  for (const side of [-1, 1]) {
+    const r = start('freeride')
+    r.course = { ...r.course, height: () => 0, centre: () => 0, width: () => 12 }
+    r.x = side * 11
+    r.y = r.vy = 0
+    for (let i = 0; i < 60; i++) advance(r, {})
+    assert.equal(r.board, 0)
+    assert.equal(r.x, side * 11)
+  }
+})
+
+test('edges resist sideways drift while the fall line still builds speed', () => {
+  for (const side of [-1, 1]) {
+    const r = start('freeride')
+    const grade = (x, s) => side * 0.35 * x - 0.4 * s
+    r.course = { ...r.course, height: grade, centre: () => 0, width: () => 12 }
+    r.y = 0
+    r.vy = -0.4 * r.speed
+    const initial = r.speed
+    for (let i = 0; i < 120; i++) advance(r, {})
+    assert.ok(r.speed > initial)
+    assert.ok(-side * r.x > 0.05 && -side * r.x < 0.2, String(r.x))
+  }
 })

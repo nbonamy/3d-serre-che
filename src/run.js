@@ -195,16 +195,17 @@ function carve(r, bank, brake) {
   const ds = height(r.x, r.s + 0.5) - height(r.x, r.s - 0.5)
   const g = 9.81 / (1 + dx * dx + ds * ds)
   const along = -g * (ds * cos(r.heading) + dx * sin(r.heading))
-  const across = g * (ds * sin(r.heading) - dx * cos(r.heading))
+  // An edge holds against the cross-slope pull more firmly in snow than on ice.
+  const across = g * (ds * sin(r.heading) - dx * cos(r.heading)) * (r.ice ? 0.8 : 0.35)
   // Twist meets resistance from snow against the tail. As the edge
   // digs in, more of the turn comes from bending the path under load.
   const powder = r.ice ? 0 : clamp(r.speed / 19)
-  // A low tuck restricts weight transfer. Banks still redirect the board.
+  // A low tuck restricts weight transfer. Only the rider sets the edge angle.
   const depth = r.course.depth(r.x, r.s)
   const skis = r.ride === 'skis',
     sled = r.ride === 'sled'
   const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * (1 - 0.17 * depth)
-  const target = clamp(((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder) * steer - bank * 1.04, -0.96, 0.96)
+  const target = ((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder) * steer
   // Damped torsion from the rider twisting the bindings.
   r.yawRate +=
     dt *
@@ -245,7 +246,7 @@ function carve(r, bank, brake) {
   }
   // Crossing a deep shoulder costs speed. Aim back into the turn early
   // to ride out cleanly instead of letting the course boundary steer.
-  const scrub = r.course.id === 'ambre' ? 0 : bank ** 2 * r.speed * 0.72
+  const scrub = bank ** 2 * Math.max(0, r.speed - 11) * 0.5
   const plough = scrub + (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
   const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.course.drag + 0.0016 * depth) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
@@ -339,9 +340,11 @@ function move(r, input) {
     const side = Math.sign(travel - mid)
     const tangent = Math.atan((mid - centre(prev) + side * (bound - width(prev))) / (r.s - prev || dt))
     const angle = r.heading - tangent
-    r.speed *= Math.max(0.9, cos(angle))
-    r.heading = tangent - side * (0.09 + 0.24 * abs(sin(angle)))
-    r.impact = Math.max(r.impact, 0.3 * abs(sin(angle)))
+    const hit = abs(sin(angle))
+    r.speed -= Math.max(0, r.speed - 10) * 0.6 * hit
+    r.heading = tangent - side * (0.22 + 0.45 * hit)
+    r.yawRate += (r.heading - r.board) * 9
+    r.impact = Math.max(r.impact, 0.55 * hit)
   }
   const ground = height(r.x, r.s),
     down = (ground - r.y) / dt
