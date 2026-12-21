@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Line3, Ray, Vector3 } from 'three'
 import { start, advance, canPop } from '../src/run.js'
 import { skier } from '../src/skier.js'
 
@@ -79,6 +79,47 @@ test('hands come in and poles sweep back in a tuck, knees absorb a landing', () 
   hold(draw, r, 0.5, 0, { tuck: 0 })
   const impact = hold(draw, r, 0.1, 0, { impact: 1 })
   assert.ok(point(impact.pelvis).y < point(neutral.pelvis).y - 0.1)
+})
+
+test('poles clear sleeves, trousers and boots through a tuck and both edge changes', () => {
+  for (const [grade, bank] of [
+    [0, 0],
+    [0.28, 0.12],
+    [0.48, -0.18],
+  ]) {
+    const draw = skier()
+    const r = origin()
+    r.course.height = (x, s) => bank * x - grade * s
+    for (const [turn, target] of [
+      [0, 1],
+      [-1, 1],
+      [1, 1],
+      [0, 0],
+    ]) {
+      for (let frame = 0; frame < 42; frame++) {
+        const { limbs } = hold(draw, r, 1 / 60, turn, {
+          tuck: r.tuck + (target - r.tuck) * 0.18,
+          board: 0.14 * turn,
+          lean: 0.68 * turn,
+          impact: frame < 6 ? 0.45 : 0,
+        })
+        for (const l of limbs) {
+          const shaft = new Ray(l.hand, tip(l).sub(l.hand).normalize())
+          const basket = point(l.pole, 0, -1)
+          assert.ok(shaft.distanceSqToSegment(l.elbow, l.shoulder) > 0.097 ** 2, 'pole through sleeve')
+          for (const [a, b] of [
+            [l.hip, l.knee],
+            [l.knee, l.ankle],
+          ]) {
+            const gap = Math.sqrt(shaft.distanceSqToSegment(a, b))
+            assert.ok(gap > 0.14, 'shaft clearance ' + gap + ' on turn ' + turn)
+            const nearest = new Line3(a, b).closestPointToPoint(basket, true, new Vector3())
+            assert.ok(nearest.distanceTo(basket) > 0.18, 'basket too close to the leg')
+          }
+        }
+      }
+    }
+  }
 })
 
 test('boots and poles stay attached at full reach through real turns, grabs, landings and switch', () => {

@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, dt, canTrick, ridingYaw, trickScore, releasePose } from '../src/run.js'
+import {
+  start,
+  advance,
+  dt,
+  canTrick,
+  ridingYaw,
+  trickScore,
+  releasePose,
+  landingPoints,
+} from '../src/run.js'
 
 function takeoff(ride = 'board') {
   const r = start('freestyle', 'ambre', ride)
@@ -136,7 +145,25 @@ test('perfect landings need a spin or flip within ten degrees on both axes', () 
   }
 })
 
-test('a perfect switch combo stacks with the chain or repeat factor and rounds once', () => {
+test('the first score includes Perfect and the final one applies the combo before rounding', () => {
+  const example = { base: 640, perfect: true, multiplier: 1.25 }
+  assert.equal(landingPoints(example, 1), 960)
+  assert.equal(landingPoints(example), 1200)
+  const approach = beforeContact(takeoff())
+  for (const spin of [0.5, 0.56]) {
+    const solo = { ...approach, spin }
+    advance(solo, {})
+    for (const chain of [1, 2, 3, 4, 8]) {
+      const combo = { ...approach, spin, chain }
+      advance(combo, {})
+      assert.equal(landingPoints(combo.award, 1), solo.points)
+      assert.equal(landingPoints(combo.award), combo.points)
+      assert.ok(combo.points > solo.points)
+    }
+  }
+})
+
+test('a perfect switch landing stacks with the combo or repeat factor and rounds once', () => {
   const approach = beforeContact(takeoff())
   for (const repeat of [false, true]) {
     const r = { ...approach, spin: 0.5, flip: 1, grabTime: 0.4, backwards: true, chain: 3, points: 400 }

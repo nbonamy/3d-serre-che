@@ -293,15 +293,20 @@ try {
   })
   // The straight line off Hirafu's first ramp gives both skiers air.
   // The host's perfect 180 + grab counts for both players only at touchdown.
-  await host.keyboard.down('x')
+  await host.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' })))
   await host.keyboard.down('g')
   await host.waitForFunction(() => /grab/i.test(document.querySelector('#move').textContent))
   assert.ok(await host.isHidden('#callout.banked'))
   assert.equal(await host.textContent('#my-score'), '0')
   assert.equal(await guest.textContent('#rival-score'), '0')
   await host.keyboard.up('g')
-  await host.waitForFunction(() => parseInt(document.querySelector('#move').textContent) >= 166)
-  await host.keyboard.up('x')
+  // Release on the frame that shows the angle. A Playwright round trip
+  // can cost another 10 degrees before the skier even starts to coast.
+  await host.waitForFunction(() => {
+    if (parseInt(document.querySelector('#move').textContent) >= 166) {
+      return dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyX' }))
+    }
+  })
   await host.waitForSelector('#duel-gap[data-lead=Ahead]')
   await guest.waitForSelector('#duel-gap[data-lead=Behind]')
   const earned = await host.textContent('#my-score')

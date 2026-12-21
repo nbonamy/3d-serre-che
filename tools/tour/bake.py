@@ -150,6 +150,16 @@ def frame(spec, ground):
             amount += blend * (snow - amount)
             winter = np.maximum(winter, blend)
         h = h + bank * winter * (shelf - h)
+        # A long windward shoulder and shorter drop. Taper across the piste
+        # so riders can take the crest or skim around it on the flatter side.
+        if rolls := spec.get("snow_rolls"):
+            s = station[index] + ds
+            for at, lead, fall, rise, side in rolls:
+                use = (s > at - lead) & (s < at + fall) & (dist < 2 * w)
+                d = s[use] - at
+                u = 1 - np.abs(d) / np.where(d < 0, lead, fall)
+                v = sat(1 - ((dx[use] / w[use] - side) / 1.15) ** 2)
+                h[use] += rise * u**2 * (3 - 2 * u) * v**2
         # Pushed-out powder at the two margins of a groomed slope.
         h += (
             0.39

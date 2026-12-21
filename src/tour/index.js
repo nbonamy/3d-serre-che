@@ -128,7 +128,7 @@ export const tour = {
     resort: 'Zermatt',
     country: 'Switzerland',
     finish: 13469,
-    hint: 'Cross the glacier and keep your speed to Zermatt.',
+    hint: 'Pop over the glacier rolls or carve around their shoulders.',
     signs: [
       [0, '85 Klein Matterhorn', 'red'],
       [1250, '83 Plateau Rosa', 'red'],
@@ -143,7 +143,9 @@ export const tour = {
       [11800, '50 Blatten', 'red'],
     ],
     finishName: 'Zermatt',
-    drag: 0.00264,
+    // Let the board run on the high glacier. Blend back to the usual
+    // resistance before the narrower valley turns below Rennstrecke.
+    drag: (altitude) => 0.00264 - 0.00066 * Math.min(1, Math.max(0, (altitude - 2770) / 130)),
     cuts: [
       [661, 728, 802, -8],
       [1168, 1272, 1368, 5],
@@ -249,7 +251,7 @@ export const tour = {
       [10840, 0, 4.2],
       [11090, -0.18, 3.4],
       [11510, 0.15, 3.3],
-      [11910, 0, 4.1],
+      [11940, 0, 4.1],
       [12140, -0.12, 3.3],
       [12590, 0.2, 3.7],
       [12955, -0.16, 3.35],

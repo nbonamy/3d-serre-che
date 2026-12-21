@@ -15,6 +15,8 @@ node tests/tour.js alphand
 
 Source rasters are cached under `.check/tour/`. Near the skier, the winter surface blends the centre profile and measured crossfall with the surrounding hills. The baked station table keeps the distance along that surface and the offset of the piste from a smooth reference curve. Only the freestyle variant adds shaped kickers. Trees, lighting, ramp placements and resort structures are game scenery.
 
+Matterhorn adds wind-shaped snow to the broad glacier. Each `snow_rolls` entry gives the crest station, approach length, drop length and rise in metres, then the lateral offset as a fraction of the piste half-width. These winter features taper sideways so either shoulder can offer a smoother line.
+
 Niseko uses GSI elevation tiles in signed RGB centimetres. Its local offsets steer the Family junction around the chairlift. Rebuild the snow-covered birch atlas with `node tools/tour/birches.mjs` after installing Playwright Chromium.
 
 At The Remarkables, the mapped line continues to the access road. The final 79 m are a braking area after the timed finish. The ski field uses the LINZ elevation grid, with the lakes and exposed ground below the snowline coloured from ESA WorldCover.

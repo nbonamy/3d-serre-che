@@ -435,7 +435,7 @@ body[data-room][data-state='finished'] #result {
   }
 }
 @media (orientation: portrait) and (max-height: 540px) {
-  [data-room] #callout.perfect {
+  [data-room] #callout:is(.perfect, .combo) {
     bottom: 61dvh;
   }
 }

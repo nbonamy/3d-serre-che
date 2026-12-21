@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib'
 import { decode, buildTour } from '../src/tour/course.js'
 import { advance, canPop, canTrick, clamp, coast, dt, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
+import { follow } from './driving.js'
 
 import { tour } from '../src/tour/index.js'
 import { createModelBuilder } from '@nbonamy/3d'
@@ -175,6 +176,32 @@ test('Klein Matterhorn covers the full glacier and valley with a surveyed summit
     for (let i = s - 9; i < s + 9; i++)
       assert.ok(elevation(i + 1) <= elevation(i) + 0.08, 'summer cut at ' + i)
   }
+})
+
+test('Matterhorn rolls across Gandegg and carries speed past Theodulsee without a tuck', () => {
+  const c = buildTour(data('zermatt'), 'freeride', tour.zermatt)
+  const rolls = c.jumps.filter((j) => j.s >= 3300 && j.s <= 5300)
+  assert.ok(rolls.length >= 8, 'missing glacier rolls')
+  let last = 3300
+  for (const { s } of rolls) {
+    assert.ok(s - last < 350, 'flat stretch after ' + last)
+    last = s
+  }
+  assert.ok(5300 - last < 350)
+
+  // Adjacent crests present the faster drop on opposite sides.
+  const sideHeight = (s, side) => c.height(c.centre(s) + side * c.width(s) * 0.6, s)
+  const drop = (s, side) => sideHeight(s, side) - sideHeight(s + 34, side)
+  assert.ok(drop(3525, -1) > drop(3525, 1) + 3)
+  assert.ok(drop(3740, 1) > drop(3740, -1) + 3)
+
+  const r = start('freeride', c, 'board')
+  while (r.s < 6600 && r.time < 400) {
+    advance(r, { turn: follow(r) })
+    if (r.s > 3500 && r.s < 4750) assert.ok(r.speed * 3.6 > 65, 'lost glide at ' + r.s)
+    if (r.s > 6250) assert.ok(r.speed * 3.6 > 55, 'stalled by the lake at ' + r.s)
+  }
+  assert.ok(r.s >= 6600)
 })
 
 test('Streif keeps the Mausefalle pitch, the narrow Brückenschuss and the finish jump', () => {

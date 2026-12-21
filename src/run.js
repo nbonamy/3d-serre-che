@@ -267,6 +267,11 @@ export function trickName(r, { spins, flips } = alignment(r)) {
 }
 
 export const multiplier = (r) => 1 + Math.min(4, r.chain) * 0.25
+// Compute both stages from the base. The rounded first score never feeds the final one.
+export function landingPoints(award, factor = award.multiplier) {
+  return Math.round(award.base * (award.perfect ? perfectBonus : 1) * factor)
+}
+
 export function trickScore(r, pose = alignment(r)) {
   if (!pose.aligned) return null
   const name = trickName(r, pose)
@@ -310,7 +315,7 @@ function landed(r, brake, bank) {
         // Precision is earned on contact. Leave the in-flight and missed values at the normal rate.
         if ((pose.spins || pose.flips) && landingError(pose) <= 10) {
           award.perfect = true
-          award.points = Math.round(award.base * award.multiplier * perfectBonus)
+          award.points = landingPoints(award)
         }
         if (award.multiplier < 1) r.chain = 0
         reward(r, award.name, 1)
@@ -405,7 +410,8 @@ function carve(r, bank, brake, frame) {
   const skid = r.drift * abs(r.slip) * (r.ice ? 0.13 : 0.38)
   const plough =
     skid + scrub + (0.128 * abs(side * r.slip)) / Math.max(r.speed, 1) + 0.39 * abs(steer) + 1.65 * abs(bank)
-  const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.course.drag + 0.0016 * depth) * r.speed ** 2
+  const resistance = typeof r.course.drag === 'function' ? r.course.drag(r.y) : r.course.drag
+  const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : resistance + 0.0016 * depth) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   // Track thrust falls as the engine reaches top speed. Brake cuts
   // drive immediately, even before the rider lifts off the throttle.

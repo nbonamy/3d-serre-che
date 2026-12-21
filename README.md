@@ -89,7 +89,7 @@ Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or res
 
 ## Freestyle scoring
 
-Gold by the speedometer shows the pending base score and multiplier. Land cleanly to see your trick and earned points above the rider. A rough landing loses the pending score and breaks the chain.
+Gold by the speedometer shows the pending base score and multiplier. Land cleanly to see your trick score, including any Perfect bonus. If you linked tricks, the Combo multiplier and final jump score replace it. A rough landing loses the pending score and breaks the combo.
 
 | Move                    | Points                       |
 | ----------------------- | ---------------------------- |
@@ -99,9 +99,9 @@ Gold by the speedometer shows the pending base score and multiplier. Land cleanl
 | Grab longer than 0.12 s | 250 plus 200 per second held |
 | Air with a trick        | 100 per second               |
 
-Each different consecutive landing raises the multiplier by 0.25 up to 2×. Repeating the last combo pays half the base and restarts the chain. An empty jump earns nothing and a long one breaks the chain.
+Each different consecutive landing raises the next multiplier by 0.25 up to 2×. Repeating the last trick pays half the base and restarts the combo. An empty jump earns nothing and a long one breaks the combo.
 
-**Perfect landing** gives you an extra ×1.5 on top of the chain or repeat multiplier. Land a spin or flip within 10° on both axes, forward or switch. Grabs count toward the bonus when combined with a rotation.
+**Perfect landing** gives you an extra ×1.5 on top of the combo or repeat multiplier. Land a spin or flip within 10° on both axes, forward or switch. Grabs count toward the bonus when combined with a rotation.
 
 ## Check the game
 

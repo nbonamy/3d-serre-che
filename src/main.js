@@ -17,6 +17,7 @@ import {
   trickScore,
   multiplier,
   perfectBonus,
+  landingPoints,
 } from './run.js'
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
 import { openRecords } from './records.js'
@@ -85,8 +86,8 @@ function change(next) {
     finish = { value: resultFor(r), ghost: capture(r) }
     const result = {
       race: r.hits + '/' + r.course.gates.length + ' gates · +' + gatePenalty(r) + 's',
-      freeride: Math.round(r.peak * 3.6) + ' km/h · ×' + r.bestChain + ' chain',
-      freestyle: r.landings + ' landed · Best chain ' + r.bestChain,
+      freeride: Math.round(r.peak * 3.6) + ' km/h · Best combo ×' + r.bestChain,
+      freestyle: r.landings + ' landed · Best combo ' + r.bestChain,
     }
     finish.summary = result[r.mode]
     if (r.bestTrick) finish.trick = 'Top trick · ' + r.bestTrick.name + ' · ' + points(r.bestTrick.points)
@@ -149,11 +150,13 @@ function updateStats() {
   const age = r.time - r.eventTime
   const airtime = r.air > 0.12 && ((park && clear) || rotating || r.grabTime)
   const banked = park && !r.air && r.award?.name === r.move
-  const perfect = banked && r.award.perfect === true
+  const linked = banked && r.award.multiplier > 1
+  const combo = linked && age >= 1
+  const perfect = banked && !combo && r.award.perfect === true
   const lost = park && !r.air && r.loss?.name === r.move
-  move.textContent = airtime
-    ? airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
-    : r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
+  if (airtime) move.textContent = airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
+  else if (combo) move.textContent = 'Combo ×' + r.award.multiplier
+  else move.textContent = r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
   const pose = airtime && releasePose(r)
   const pending = park && airtime ? trickScore(r, pose) : null
   let value = ''
@@ -165,6 +168,8 @@ function updateStats() {
       ' ×' +
       pending.multiplier +
       (pending.multiplier < 1 ? ' · Repeat' : '')
+  } else if (linked && !combo) {
+    value = points(landingPoints(r.award, 1))
   } else if (banked) {
     value = '+' + points(r.award.points) + (r.award.multiplier < 1 ? ' · Repeat' : '')
   } else if (lost) {
@@ -174,10 +179,11 @@ function updateStats() {
   const award = $('#award')
   if (award.textContent !== value) award.textContent = value
   callout.classList.toggle('banked', banked)
+  callout.classList.toggle('combo', combo)
   callout.classList.toggle('perfect', perfect)
   callout.classList.toggle('lost', lost)
   scoreEffect(age, perfect, lost && value)
-  const duration = lost && value ? 2.2 : perfect ? 1.95 : banked ? 1.67 : 1.05
+  const duration = linked ? 2.4 : lost && value ? 2.2 : perfect ? 1.95 : banked ? 1.67 : 1.05
   callout.style.opacity = airtime ? 1 : clamp((duration - age) * 4)
   callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
   $('strong').textContent = Math.round(r.speed * 3.6)
@@ -194,9 +200,9 @@ function updateStats() {
     else if (r.pendingGates) cost = '+' + r.pendingGates * gateSeconds + 's pending'
     else if (gatePenalty(r)) cost = '+' + gatePenalty(r) + 's total'
   } else if (park) {
-    status.textContent = r.chain ? 'Chain ' + r.chain + ' · ×' + multiplier(r) : 'Run score'
+    status.textContent = r.chain ? 'Combo ' + r.chain + ' · Next ×' + multiplier(r) : 'Run score'
     if (match?.heat?.other.finished) cost = 'Rival finished · −' + latePointsPerSecond + ' pts/s'
-  } else status.textContent = r.chain > 1 ? 'Chain ×' + r.chain : r.mode
+  } else status.textContent = r.chain > 1 ? 'Combo ×' + r.chain : r.mode
   if (penalty.textContent !== cost) penalty.textContent = cost
   const gap = $('#ghost-gap')
   gap.hidden = !current.ghost

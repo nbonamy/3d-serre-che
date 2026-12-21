@@ -455,6 +455,15 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   text-shadow: inherit;
   margin-top: 0.1em;
 }
+.combo #move {
+  font-size: 1.2em;
+  color: #97ffdb;
+  text-shadow: 0 0.05em #13696c, 0 0.1em 0.18em #092035;
+}
+.combo #award {
+  font-size: 1.4em;
+  color: white;
+}
 #perfect {
   display: none;
 }
@@ -538,6 +547,13 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   filter: drop-shadow(0 1px 1.5px #1a385fa8);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .combo #move, .banked.combo #award {
+    animation: combo-bonus 300ms ease-out;
+  }
+  @keyframes combo-bonus {
+    from { opacity: 0; transform: translateY(0.28em) scale(0.85); }
+    70% { transform: scale(1.08); }
+  }
   .perfect #perfect {
     animation: perfect-landing 420ms ease-out;
   }
@@ -568,7 +584,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
     }
   }
   .lost #move {
-    animation: chain-snap 270ms ease-out;
+    animation: combo-snap 270ms ease-out;
     /* Fade through the last digit, leaving just the drifting snow. */
     opacity: calc((var(--score-edge, 100%) - 19%) * 6);
   }
@@ -584,7 +600,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   .lost #award::before {
     animation: strike 140ms 100ms ease-out backwards;
   }
-  @keyframes chain-snap {
+  @keyframes combo-snap {
     from { scale: 1.24; }
     40% { scale: 0.93; rotate: -4deg; }
     65% { rotate: 3deg; }
