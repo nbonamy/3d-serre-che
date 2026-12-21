@@ -16,6 +16,7 @@ import {
   releasePose,
   trickScore,
   multiplier,
+  perfectBonus,
 } from './run.js'
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
 import { openRecords } from './records.js'
@@ -60,7 +61,8 @@ const active = () => state === 'riding'
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
 const callout = $('#callout')
-const dissolve = scoreSnow($('#score-snow'), callout)
+const scoreEffect = scoreSnow($('#score-snow'), callout)
+$('#perfect span').textContent = 'Perfect ×' + perfectBonus
 
 function change(next) {
   state = body.dataset.state = next
@@ -147,6 +149,7 @@ function updateStats() {
   const age = r.time - r.eventTime
   const airtime = r.air > 0.12 && ((park && clear) || rotating || r.grabTime)
   const banked = park && !r.air && r.award?.name === r.move
+  const perfect = banked && r.award.perfect === true
   const lost = park && !r.air && r.loss?.name === r.move
   move.textContent = airtime
     ? airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
@@ -171,9 +174,10 @@ function updateStats() {
   const award = $('#award')
   if (award.textContent !== value) award.textContent = value
   callout.classList.toggle('banked', banked)
+  callout.classList.toggle('perfect', perfect)
   callout.classList.toggle('lost', lost)
-  dissolve(lost && value, age)
-  const duration = lost && value ? 2.2 : banked ? 1.67 : 1.05
+  scoreEffect(age, perfect, lost && value)
+  const duration = lost && value ? 2.2 : perfect ? 1.95 : banked ? 1.67 : 1.05
   callout.style.opacity = airtime ? 1 : clamp((duration - age) * 4)
   callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
   $('strong').textContent = Math.round(r.speed * 3.6)

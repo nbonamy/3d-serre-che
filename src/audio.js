@@ -119,13 +119,19 @@ export function sound() {
     if (
       r.mode === 'freestyle' &&
       !gate &&
-      r.time - r.eventTime < 0.04 &&
+      r.time - r.eventTime < 0.1 &&
       r.eventTime !== lastMove &&
       r.chain > 0
     ) {
-      lastMove = r.eventTime
-      tone(440 * 2 ** (Math.min(8, r.chain) / 8), 0)
+      const pitch = 440 * 2 ** (Math.min(8, r.chain) / 8)
+      tone(pitch, 0)
+      if (r.award?.perfect) {
+        tone(pitch * 1.5, 0.07)
+        tone(pitch * 2, 0.14)
+      }
     }
+    // A restart can put the first landing on the exact same tick as the previous run.
+    lastMove = r.eventTime
     if (r.finished) [440, 659, 880, 1320].forEach((n, i) => tone(n, i * 0.13))
   }
   return {

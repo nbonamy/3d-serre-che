@@ -91,6 +91,7 @@ test('a missed grab shows the multiplied trick value without taking back banked 
   assert.equal(last.loss, null)
   advance(last, {})
   assert.equal(last.award.multiplier, 1.5)
+  assert.ok(!last.award.perfect)
   assert.equal(last.loss, null)
   assert.equal(r.loss.multiplier, 1.5)
   assert.equal(r.loss.points, last.award.points)
@@ -102,6 +103,64 @@ test('a missed grab shows the multiplied trick value without taking back banked 
   land(r)
   assert.equal(r.move, '')
   assert.equal(r.points, 1350)
+})
+
+test('perfect landings need a spin or flip within ten degrees on both axes', () => {
+  for (const ride of ['board', 'skis', 'sled']) {
+    const approach = beforeContact(takeoff(ride))
+    for (const [spin, flip, perfect] of [
+      [170, 0, true],
+      [-190, 0, true],
+      [169, 0, false],
+      [360, -11, false],
+      [0, -350, true],
+      [10, 370, true],
+      [11, 360, false],
+      [-540, -349, false],
+      [360, 405, false],
+    ]) {
+      const r = { ...approach, spin: spin / 360, flip: flip / 360 }
+      const pending = trickScore(r)
+      assert.equal(pending.points, pending.base)
+      assert.equal(r.points, 0)
+      advance(r, {})
+      assert.equal(!!r.award.perfect, perfect, [ride, spin, flip].join(' '))
+      assert.equal(r.points, Math.round(r.award.base * (perfect ? 1.5 : 1)))
+      assert.equal(r.bestTrick.points, r.points)
+      assert.equal(r.chain, 1)
+      assert.equal(r.landings, 1)
+      const banked = r.points
+      advance(r, {})
+      assert.equal(r.points, banked)
+    }
+  }
+})
+
+test('a perfect switch combo stacks with the chain or repeat factor and rounds once', () => {
+  const approach = beforeContact(takeoff())
+  for (const repeat of [false, true]) {
+    const r = { ...approach, spin: 0.5, flip: 1, grabTime: 0.4, backwards: true, chain: 3, points: 400 }
+    if (repeat) r.lastTrick = 'Switch 180 + Frontflip + Grab'
+    advance(r, {})
+    assert.equal(r.award.name, 'Switch 180 + Frontflip + Grab')
+    assert.equal(r.award.perfect, true)
+    const factor = repeat ? 0.5 : 1.75
+    assert.equal(r.award.multiplier, factor)
+    assert.equal(r.points, 400 + Math.round(r.award.base * factor * 1.5))
+    assert.equal(r.chain, repeat ? 1 : 4)
+  }
+})
+
+test('a lined-up spin with the grab still held loses only the normal pending points', () => {
+  const r = beforeContact(takeoff(), { grab: true })
+  r.spin = 1
+  const clean = { ...r }
+  advance(clean, {})
+  advance(r, { grab: true })
+  assert.equal(clean.award.perfect, true)
+  assert.equal(r.award, null)
+  assert.equal(r.points, 0)
+  assert.equal(r.loss.points, clean.award.base)
 })
 
 test('over-rotating loses only the last scorable trick, even when landing sideways', () => {

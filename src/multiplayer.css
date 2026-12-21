@@ -434,6 +434,11 @@ body[data-room][data-state='finished'] #result {
     font-size: min(5.5vw, 3.5dvh);
   }
 }
+@media (orientation: portrait) and (max-height: 540px) {
+  [data-room] #callout.perfect {
+    bottom: 61dvh;
+  }
+}
 @media (orientation: landscape) and (max-width: 650px) {
   [data-run='freestyle'] #duel-scores small:not(:empty) {
     font-size: 9px;

@@ -218,6 +218,24 @@ test('the live gap compares times at the same distance, even when the network de
   assert.equal(heat.standings().rival, 64.492)
 })
 
+test('a perfect guest landing counts once on both scoreboards after a checkpoint', () => {
+  const [host, guest] = pair('skis', 'freestyle')
+  for (let tick = 6; tick <= 720 && !guest.me.award; tick += 6) {
+    host.step(tick, straight)
+    guest.step(tick, () => ({ spin: guest.me.spin < 0.47 ? 1 : 0 }))
+    host.accept(guest.inputs())
+    assert.ok(guest.sync(copy(host.snapshot(true))))
+  }
+  const { award, points } = guest.me
+  assert.equal(award.perfect, true)
+  assert.equal(points, Math.round(award.base * 1.5))
+  assert.equal(host.standings().gap, -points)
+  assert.equal(guest.standings().gap, points)
+  assert.deepEqual(host.other.award, award)
+  assert.ok(guest.sync(copy(host.snapshot(true))))
+  assert.equal(guest.me.points, points)
+})
+
 test('before either rider finishes, only landed points count in freestyle', () => {
   const [host, guest] = pair('skis', 'freestyle')
   host.me.points = 1430

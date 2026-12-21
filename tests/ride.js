@@ -347,10 +347,11 @@ try {
     }),
   )
   assert.deepEqual(controls, [true, true, true])
+  assert.ok(await phone.isHidden('#perfect'))
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 550 }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 105, y: 460 }] })
   await phone.waitForFunction(
-    () => Number(document.querySelector('#move').textContent.match(/Frontflip (\d+)/)?.[1]) >= 334,
+    () => Number(document.querySelector('#move').textContent.match(/Frontflip (\d+)/)?.[1]) >= 344,
   )
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await phone.waitForFunction(
@@ -359,6 +360,9 @@ try {
     { timeout: 1900 },
   )
   assert.notEqual(await phone.textContent('time'), '0 pts')
+  assert.ok(await phone.isVisible('#perfect'))
+  assert.equal(await phone.textContent('#perfect'), 'Perfect ×1.5')
+  assert.equal(await phone.textContent('#award'), '+' + (await phone.textContent('time')))
   await checkTrickPosition(phone, true)
   assert.ok(await phone.isHidden('#grab'))
   assert.ok(await phone.isHidden('#spin'))
@@ -369,6 +373,7 @@ try {
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
   assert.equal(await phone.textContent('#award'), '')
+  assert.ok(await phone.isHidden('#perfect'))
   assert.equal(await phone.textContent('time'), earned)
   await phone.keyboard.press('r')
   await phone.tap('#jump')

@@ -455,6 +455,57 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   text-shadow: inherit;
   margin-top: 0.1em;
 }
+#perfect {
+  display: none;
+}
+#callout.perfect {
+  bottom: 64dvh;
+}
+.perfect #perfect {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18em;
+  margin-bottom: 0.08em;
+  font-size: 1.26em;
+  white-space: nowrap;
+  text-shadow: none;
+  filter: drop-shadow(0 0.045em #a14c16) drop-shadow(0 0.07em 0.08em #281823d9);
+}
+#perfect span {
+  padding-inline: 0.12em;
+  background:
+    linear-gradient(110deg, transparent 34%, white 50%, transparent 66%) 150% 0 / 60% 100% no-repeat,
+    linear-gradient(#fffde0 12%, #ffeb8e 45%, #ffc237 55%, #ffdc65 88%);
+  background-clip: text;
+  color: transparent;
+}
+#perfect::before,
+#perfect::after {
+  content: '';
+  width: 1.24em;
+  height: 0.48em;
+  background: linear-gradient(130deg, #fffacd, #ffca33);
+  clip-path: polygon(0 0, 100% 10%, 92% 43%, 30% 46%, 88% 62%, 80% 100%, 38% 58%);
+}
+#perfect::after {
+  scale: -1 1;
+}
+.perfect #move {
+  position: relative;
+  z-index: 1;
+  font-size: 0.86em;
+}
+.perfect #award {
+  color: #ffea98;
+}
+.perfect #score-snow {
+  top: 0.55em;
+  bottom: auto;
+  translate: -50% -50%;
+}
 .lost #move {
   position: relative;
   z-index: 1;
@@ -487,6 +538,21 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   filter: drop-shadow(0 1px 1.5px #1a385fa8);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .perfect #perfect {
+    animation: perfect-landing 420ms ease-out;
+  }
+  .perfect #perfect span {
+    animation: gold-glint 660ms 200ms ease-in-out both;
+  }
+  @keyframes perfect-landing {
+    from { transform: scale(1.42) rotate(-5deg); opacity: 0; }
+    32% { transform: scale(0.92); opacity: 1; }
+    64% { transform: scale(1.07); }
+  }
+  @keyframes gold-glint {
+    from { background-position: -150% 0, 0 0; }
+    to { background-position: 250% 0, 0 0; }
+  }
   .banked #award {
     animation: land-points 260ms ease-out;
   }

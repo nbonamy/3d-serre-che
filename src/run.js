@@ -104,9 +104,7 @@ function breakChain(r, name, landing = false) {
 
 function stumble(r, pose) {
   if (pose) {
-    // Measure against the nearest legal stance, using the same whole degrees as the HUD.
-    const degrees = Math.round((Math.max(abs(pose.yaw), abs(pose.pitch)) * 360) / tau)
-    breakChain(r, degrees >= 75 ? 'Awful landing' : 'Rough landing', true)
+    breakChain(r, landingError(pose) >= 75 ? 'Awful landing' : 'Rough landing', true)
   } else breakChain(r, 'Clipped')
   const retention = pose ? 0.86 : r.mode === 'freeride' ? 0.75 : 0.64
   r.speed = Math.max(4, r.speed * retention)
@@ -190,6 +188,9 @@ export function canPop(r) {
 // are valid, but the rider has to finish a somersault upright.
 const tau = 2 * Math.PI
 const landingMargin = 45 / 360
+export const perfectBonus = 1.5
+// Grade the worse axis against the nearest valid stance in whole degrees, as shown on the HUD.
+const landingError = (pose) => Math.round((Math.max(abs(pose.yaw), abs(pose.pitch)) * 360) / tau)
 const rotationBrake = 42
 export function alignment(r) {
   const spin = Math.round(r.spin * 2) / 2
@@ -306,6 +307,11 @@ function landed(r, brake, bank) {
       if (r.loss) r.eventTime = r.time
       const award = trickScore(r, pose)
       if (award) {
+        // Precision is earned on contact. Leave the in-flight and missed values at the normal rate.
+        if ((pose.spins || pose.flips) && landingError(pose) <= 10) {
+          award.perfect = true
+          award.points = Math.round(award.base * award.multiplier * perfectBonus)
+        }
         if (award.multiplier < 1) r.chain = 0
         reward(r, award.name, 1)
         r.lastTrick = award.name

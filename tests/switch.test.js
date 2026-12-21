@@ -113,7 +113,7 @@ test('ground switch cuts the throttle and keeps a backwards sled coasting', () =
   assert.ok(r.speed > free.speed)
 })
 
-test('a late hold released near 180 earns exactly half a turn', () => {
+test('a late half-turn earns the same base as a perfect 180 without the precision bonus', () => {
   const r = takeoff('board')
   const baseline = land({ ...r }, 0.5)
   while (r.time < baseline.time - 0.44) advance(r, {})
@@ -121,7 +121,9 @@ test('a late hold released near 180 earns exactly half a turn', () => {
   land(r, 0.43)
   assert.equal(r.move, '180')
   assert.equal(r.backwards, true)
-  assert.equal(r.points, baseline.points)
+  assert.equal(r.award.base, baseline.award.base)
+  assert.equal(r.points, r.award.base)
+  assert.equal(baseline.points, Math.round(r.points * 1.5))
 })
 
 test('a long hold can land a 540 in switch while a short hop cannot start a spin', () => {

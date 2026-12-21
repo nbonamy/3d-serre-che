@@ -5,7 +5,6 @@ const sweep = 0.52
 function flakes(ctx, font, text) {
   const { width, height } = ctx.canvas
   const em = height / 5
-  ctx.clearRect(0, 0, width, height)
   ctx.font = 'italic 800 ' + em + 'px ' + font
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -31,29 +30,62 @@ function flakes(ctx, font, text) {
   return snow
 }
 
+// Two fans of ice crystals burst out from behind the gold lettering.
+// Evaluate them from the run clock so a pause freezes the whole effect.
+function crystals(ctx, age) {
+  const { width, height } = ctx.canvas
+  for (let i = 0; i < 56; i++) {
+    const t = (age - 0.035 * (i % 6)) / (0.52 + 0.055 * (i % 9))
+    if (t <= 0 || t >= 1) continue
+    const spread = 1 - (1 - t) ** 3
+    const side = i % 2 ? 1 : -1
+    const x = width / 2 + side * (64 + spread * (64 + ((i * 73) % 138)))
+    const y = height / 2 + spread * (((i * 37) % 168) - 97) + 32 * t * t
+    const size = (i % 5 ? 2 + (i % 3) : 11) * (1 - t * t)
+    ctx.globalAlpha = Math.min(1, t * 9) * (1 - t ** 3)
+    ctx.fillStyle = i % 3 ? '#ffdc72' : '#fff'
+    ctx.beginPath()
+    ctx.moveTo(x, y - size)
+    for (let k = 1; k < 8; k++) {
+      const a = (k * Math.PI) / 4
+      const radius = k % 2 ? size * 0.27 : size
+      ctx.lineTo(x + radius * Math.sin(a), y - radius * Math.cos(a))
+    }
+    ctx.fill()
+  }
+}
+
 export function scoreSnow(canvas, callout) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let ctx, snow, label
-  return (value, age) => {
+  return (age, perfect, value) => {
     const time = age - 0.8
-    if (!value || reduced.matches || time < -0.1 || time > 1.5) {
-      if (label) {
-        canvas.hidden = true
-        callout.style.removeProperty('--score-edge')
-        label = snow = null
-      }
+    const burst = perfect && age < 1.15
+    const dissolve = value && time >= -0.1 && time <= 1.5
+    if (label && (!dissolve || reduced.matches)) {
+      callout.style.removeProperty('--score-edge')
+      label = snow = null
+    }
+    if (reduced.matches || (!burst && !dissolve)) {
+      if (!canvas.hidden) canvas.hidden = true
+      return
+    }
+    ctx ??= canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+    canvas.hidden = false
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (burst) {
+      crystals(ctx, age)
+      ctx.globalAlpha = 1
       return
     }
     if (value !== label) {
-      ctx ??= canvas.getContext('2d', { willReadFrequently: true })
-      if (!ctx) return
       label = value
       snow = flakes(ctx, getComputedStyle(callout).fontFamily, value.toUpperCase())
-      canvas.hidden = false
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
     }
     // The mask extends half a text width past both ends to include the shadow and strike.
     callout.style.setProperty('--score-edge', 75 - (50 * time) / sweep + '%')
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = '#f3fcff'
     for (const f of snow) {
       const t = (time - f.delay) / f.life

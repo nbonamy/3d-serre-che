@@ -101,6 +101,8 @@ Gold by the speedometer shows the pending base score and multiplier. Land cleanl
 
 Each different consecutive landing raises the multiplier by 0.25 up to 2×. Repeating the last combo pays half the base and restarts the chain. An empty jump earns nothing and a long one breaks the chain.
 
+**Perfect landing** gives you an extra ×1.5 on top of the chain or repeat multiplier. Land a spin or flip within 10° on both axes, forward or switch. Grabs count toward the bonus when combined with a rotation.
+
 ## Check the game
 
 - `npm test` exercises physics, course lines, tricks, scoring and the finish.
