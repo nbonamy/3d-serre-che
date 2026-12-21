@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import land_cover, swiss, tyrol, whistler
+from regional import land_cover, swiss, tyrol, whistler, wyoming
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -70,6 +70,12 @@ def frame(spec, ground):
     z = smooth(raw_z, 5)
     # Summer ridges and gullies under traversing snow roads can reverse the
     # pitch. Interpolate only marked sections between measured endpoints.
+    # Steep, narrow chutes keep the survey's cornice and rock walls.
+    chute = None
+    if "couloir" in spec:
+        a, b = spec["couloir"]
+        chute = sat(np.minimum(t - a + 16, b + 16 - t) / 16)
+        z += chute * (smooth(raw_z, 1.2) - z)
     grading = np.zeros_like(z)
     for a, b in spec.get("traverses", []):
         q = np.clip((t - a) / (b - a), 0, 1)
@@ -122,6 +128,18 @@ def frame(spec, ground):
         if apron := spec.get("apron"):
             a = sat((w + apron - dist) / apron)
             bank = np.maximum(bank, a * a * (3 - 2 * a))
+        if chute is not None:
+            # Carry the snow past the edge of the playable line. A sharp
+            # seam here can turn the side wall into a takeoff ramp.
+            wall = sat((w + 4.5 - dist) / 3.5)
+            wall = wall**2 * (3 - 2 * wall)
+            blend = chute[index]
+            bank += blend * (wall - bank)
+            # Expose the stone at the base of the cut. The snow texture
+            # projects downwards and cannot cover a vertical surface.
+            snow = sat((w + 1.8 - dist) / 1.6)
+            amount += blend * (snow - amount)
+            winter = np.maximum(winter, blend)
         h = h + bank * winter * (shelf - h)
         # Pushed-out powder at the two margins of a groomed slope.
         h += (
@@ -135,6 +153,8 @@ def frame(spec, ground):
 
 
 def source(spec, coord, land):
+    if spec.get("region") == "wyoming":
+        return wyoming(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
     if spec.get("region") == "canada":
         return whistler(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
 
@@ -207,8 +227,13 @@ def bake(name):
         meta["landmarks"] = spec["landmarks"]
     meta["map"] = winter(name, spec, coord, centre, ground, trees, land)
     chunks = []
-    for step, reach in LEVELS:
-        blocks = tiles(centre, step, reach)
+    levels = [(1, 42), *LEVELS] if "couloir" in spec else LEVELS
+    for step, reach in levels:
+        line = centre
+        if step == 1:
+            a, b = spec["couloir"]
+            line = centre[a:b]
+        blocks = tiles(line, step, reach)
         if step == 8 and "summit" in spec:
             # Keep the summit separate from the coarser mountain horizon.
             meta["summit"] = spec["summit"]

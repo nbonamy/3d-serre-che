@@ -131,8 +131,12 @@ export function buildTour(data, mode, settings = {}) {
   const gates = []
   if (mode === 'race') {
     for (let s = 77, i = 0; s < finish - 32; i++, s = Math.round(s + 52 + 11 * sin(i * 1.72))) {
-      const side = i % 2 ? 1 : -1
-      gates.push({ s, x: centre(s) + side * min(width(s) * 0.48, 8.5 + 3 * cos(i * 1.12)) })
+      if (settings.unmarked && s >= settings.unmarked[0] && s < settings.unmarked[1]) continue
+      const side = gates.length % 2 ? 1 : -1
+      gates.push({
+        s,
+        x: centre(s) + side * min(max(0, width(s) - 4.5), width(s) * 0.48, 8.5 + 3 * cos(i * 1.12)),
+      })
     }
   }
   let previous = -100

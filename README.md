@@ -25,6 +25,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Matterhorn | Zermatt, Switzerland | 13,469 m | From Klein Matterhorn, sweep across the Theodul Glacier and turn through Furgg, Furi and Blatten to the village. |
 | Streif | Kitzbühel, Austria | 3,228 m | Drop into the Mausefalle, thread the Brückenschuss and attack Hausbergkante above the finish grandstands. |
 | Peak to Creek | Whistler, Canada | 5,724 m | From the exposed summit, cross the west ridge and run between forest walls to the Creekside gondola. |
+| Corbet’s Couloir | Jackson Hole, USA | 4,509 m | Leave the tram, drop over the lip into Tensleep Bowl, then take the Expert Chutes and Gros Ventre to Teton Village. |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.

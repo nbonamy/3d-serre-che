@@ -182,3 +182,15 @@ test('Peak to Creek runs from Peak Express through the narrowing forest to the C
   assert.ok(c.lifts.some((l) => l.name.startsWith('Creekside Gondola')))
   assert.ok(c.hazards.some((h) => h.s > c.finish - 100 && h.type === 'tower'))
 })
+
+test('Corbet’s leaves the cornice and landing clear between the tram and Tensleep Bowl', () => {
+  const c = buildTour(data('corbet'), 'race', tour.corbet)
+  const elevation = (s) => c.height(c.centre(s), s)
+  assert.ok(c.lifts.some((l) => l.name === 'Aerial Tram' && l.type === 'cable_car'))
+  assert.ok(Math.abs(elevation(0) - 3175) < 4)
+  assert.ok(elevation(250) - elevation(310) > 36)
+  assert.ok(c.width(253) < 6 && c.width(555) > 26)
+  assert.ok(c.gates.every((g) => g.s < 235 || g.s > 345))
+  assert.ok(c.gates.every((g) => Math.abs(g.x - c.centre(g.s)) + 4.43 <= c.width(g.s)))
+  assert.ok(elevation(0) - elevation(c.finish) > 1220)
+})

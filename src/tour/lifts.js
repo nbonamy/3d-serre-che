@@ -1,4 +1,5 @@
 import { Matrix4 } from 'three'
+import { bigRed, tramStation } from './jackson.js'
 
 const steel = [0.34, 0.4, 0.46, 9],
   dark = [0.035, 0.051, 0.07, 8],
@@ -177,6 +178,7 @@ export function spans(lift, ground) {
 }
 
 export function lifts(b, course, panel, night) {
+  const jackson = course.id === 'corbet'
   const fleet = { chair: [], cabins: [], tram: [], bars: [] }
   const ropes = []
   for (const lift of course.lifts) {
@@ -187,7 +189,9 @@ export function lifts(b, course, panel, night) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
-        if (p.stop && surface) {
+        if (p.stop && large && jackson)
+          b.group(0, 0, 0, i === 0 ? Math.PI : 0, () => tramStation(b, panel, p.h - p.z, night))
+        else if (p.stop && surface) {
           const h = p.h - p.z
           b.cyl(0, h / 2 - 0.4, 0, 0.46, h + 1, steel, 0.34, null, 8)
           b.cyl(0, h, 0, gauge, 0.39, red, gauge, null, 16)
@@ -223,6 +227,7 @@ export function lifts(b, course, panel, night) {
       b.movable(item, () => {
         if (group === 'bars') tow(b)
         else if (group === 'chair') chair(b, i < 13)
+        else if (large && jackson) bigRed(b, panel)
         else cabin(b, large, i < 9, large ? red : blue)
       })
     }
@@ -235,7 +240,7 @@ export function lifts(b, course, panel, night) {
         let span = 0
         for (let i = 0; i < count; i++) {
           // Cable cars shuttle in opposition. Detachable carriers circulate.
-          const phase = (0.18 + (t * speed) / length) % 2
+          const phase = ((jackson ? 0.018 : 0.18) + (t * speed) / length) % 2
           const d = large
             ? length * (k === 1 ? abs(1 - phase) : 1 - abs(1 - phase))
             : ((i + ((((0.22 + (k * t * speed * count) / length) % 1) + 1) % 1)) * length) / count

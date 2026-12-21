@@ -187,3 +187,12 @@ def land_cover(coord, name, extent):
         return out
 
     return read
+
+
+def wyoming(coord):
+    href = (
+        "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/"
+        "WY_North_Converse_2020_D20/TIFF/USGS_1M_12_x51y483_WY_North_Converse_2020_D20.tif"
+    )
+    path = cog_clip("teton-3", href, (-110.8761, 43.58, -110.813, 43.612))
+    return raster(coord, [path], 26912, 1)

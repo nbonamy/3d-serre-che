@@ -29,7 +29,17 @@ export function signage(course) {
     g.roundRect(x + 10, y + 9, 492, 110, 15)
     g.stroke()
     g.textBaseline = 'middle'
-    if (icon) {
+    if (icon === 'diamonds') {
+      g.fillStyle = 'white'
+      for (const dx of [47, 94]) {
+        g.beginPath()
+        g.moveTo(x + dx, y + 26)
+        g.lineTo(x + dx + 22, y + 64)
+        g.lineTo(x + dx, y + 102)
+        g.lineTo(x + dx - 22, y + 64)
+        g.fill()
+      }
+    } else if (icon) {
       g.fillStyle = 'white'
       g.beginPath()
       g.arc(x + 73, y + 64, 40, 0, Math.PI * 2)
@@ -44,6 +54,12 @@ export function signage(course) {
     g.textAlign = 'center'
     g.fillText(name, x + (icon ? 308 : 256), y + 68, icon ? 350 : 452)
     labels.set(name, [x + 4, y + 4])
+  }
+  if (course.id === 'corbet') {
+    label('Corbet’s Couloir', 'black', 'diamonds')
+    label('Corbet’s Cabin', 'black')
+    label('WAFFLES', 'black')
+    label('Jackson Hole', 'red')
   }
   for (const [, name, colour] of course.settings.signs) label(name, colour, '↓')
   label(course.settings.finishName, 'red')
@@ -119,7 +135,7 @@ export function markers(b, c, panel, night) {
   }
   // A trailhead marker and a top-station name help orient the first turns.
   const gate = Math.min(c.width(18) * 0.78, 7.8)
-  const trailhead = c.id === 'streif' ? [] : c.id === 'whistler' ? [-1] : [-1, 1]
+  const trailhead = c.id === 'streif' || c.id === 'corbet' ? [] : c.id === 'whistler' ? [-1] : [-1, 1]
   for (const k of trailhead) {
     at(18, c.centre(18) + k * gate, () => {
       const name = k === -1 && trailhead.length > 1 ? c.settings.resort : c.settings.signs[0][1]
@@ -130,7 +146,8 @@ export function markers(b, c, panel, night) {
     })
   }
   let next = 160
-  for (let s = 32; s < c.finish - 12; s += 27) {
+  for (let s = c.id === 'corbet' ? 59 : 32; s < c.finish - 12; s += 27) {
+    if (c.settings.unmarked && s >= c.settings.unmarked[0] && s < c.settings.unmarked[1]) continue
     const change = c.yaw(s + 34) - c.yaw(s)
     const section = c.settings.signs.findLast(([d]) => s >= d)
     const sign = s >= next || Math.abs(change) > 0.36
