@@ -62,9 +62,11 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | Frontflip or backflip | Tap ↑ or ↓ in the air                       | Swipe up or down          |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 
-Release the steering keys to keep your line. Turn the other way to straighten out. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
+Release the steering keys to keep your line. Turn the other way to straighten out. Read the yellow arrows ahead of each sharp turn. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
 
 Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.
+
+In Freestyle, follow the blue markings to line up with a ramp.
 
 Tucking adds a little speed and widens your turns. Hold through a crest to stay low and soften the landing. Release just before the lip for extra air or on approach to clear a low obstacle. On open snow, release a long tuck to stand up and turn more sharply.
 

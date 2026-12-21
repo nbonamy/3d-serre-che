@@ -1,3 +1,4 @@
+import { wayfinding } from './directions.js'
 import { nightRun } from './tour/hirafu.js'
 import { track, stripIndices, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
@@ -105,6 +106,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       const b = createModelBuilder(64, { seed: 67 })
       trace = track(b)
       const setup = terrain ? resort(b, course, night, signs.panel) : mountain(b, stripIndices, course)
+      wayfinding(b, course, night, weather === 'fog')
       if (masts) masts.build(b, night)
       animate = rider(b, ride)
       const model = b.finish()

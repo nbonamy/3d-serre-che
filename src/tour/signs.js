@@ -152,7 +152,7 @@ export function markers(b, c, panel, night) {
     if (c.settings.unmarked && s >= c.settings.unmarked[0] && s < c.settings.unmarked[1]) continue
     const change = c.yaw(s + 34) - c.yaw(s)
     const section = c.settings.signs.findLast(([d]) => s >= d)
-    const sign = s >= next || Math.abs(change) > 0.36
+    const sign = s >= next && Math.abs(change) < 0.22
     if (sign) next = s + 176
     for (const k of [-1, 1]) {
       const x = c.centre(s) + k * (c.width(s) + 0.15)
@@ -163,16 +163,8 @@ export function markers(b, c, panel, night) {
         b.box(0, 1.65, 0, 0.083, 0.32, 0.083, k === 1 ? orange : white)
         if (night) b.box(0, 1.84, 0, 0.12, 0.1, 0.12, [1.2, 0.62, 0.18, 29])
         if (!show) return
-        if (Math.abs(change) > 0.25) {
-          const dir = Math.sign(change)
-          b.box(0, 1.3, 0, 1.25, 1.03, 0.095, red)
-          for (const d of [-1, 1])
-            for (const j of [-1, 1])
-              b.box(j * 0.26, 0.18 * d + 1.3, 0.063, 0.17, 0.49, 0.038, white, 0, [0, 0, dir * d * 0.68])
-        } else {
-          b.box(0, 1.28, 0, 2.32, 0.61, 0.09, dark)
-          panel(b, section[1], 0, 1.28, 0.051, 2.3, 0.58)
-        }
+        b.box(0, 1.28, 0, 2.32, 0.61, 0.09, dark)
+        panel(b, section[1], 0, 1.28, 0.051, 2.3, 0.58)
       })
     }
   }
