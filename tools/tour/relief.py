@@ -57,6 +57,10 @@ def winter(name, spec, coord, centre, ground, trees):
     base = 0.98 - 0.74 * ice - 0.65 * k + 0.064 * grain + 0.04 * variation
     light = np.clip(base * (0.66 + 0.48 * shelter), 0.08, 1.15)
     rgb = np.stack([light * 0.98, light, light * 1.03], axis=2)
+    if "evergreens" in spec:
+        # Dense spruce stands stay dark between snow-laden crowns.
+        canopy = sat(forest * (0.95 + 0.31 * variation + 0.1 * grain))
+        rgb *= 1 - canopy[:, :, None] * np.array([0.89, 0.8, 0.69]) * spec["evergreens"]
     rgb *= 1 - shadow[:, :, None] * [0.62, 0.50, 0.32]
     if "water" in spec:
         rgb[h < spec["water"]] = [0.049, 0.26, 0.38]

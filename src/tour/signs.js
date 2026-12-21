@@ -49,6 +49,10 @@ export function signage(course) {
   label(course.settings.finishName, 'red')
   label(course.settings.resort, 'blue')
   label('ALPENGLOW', 'blue')
+  if (course.id === 'streif') {
+    label('KITZBÜHEL', 'red')
+    label('HAHNENKAMM', 'red')
+  }
   if (course.id === 'caron') label('CARON 3200', 'black')
   for (const l of course.lifts) if (l.name) label(l.name)
   function panel(b, name, x, y, z, width, height) {
@@ -84,6 +88,7 @@ export function signage(course) {
 }
 
 function fence(b, course, s0, s1, side) {
+  const twine = course.id === 'streif' ? red : orange
   let prev
   for (let s = s0; s <= s1 + 1; s += 4) {
     const x = course.centre(s) + side * (course.width(s) + 0.8)
@@ -93,10 +98,10 @@ function fence(b, course, s0, s1, side) {
     if (prev) {
       const [u, v, h] = prev
       for (const lift of [0.15, 0.57, 0.97, 1.38])
-        b.rod([u, h + lift, -v], [e, y + lift, -n], 0.025, orange, 0.025, 3)
+        b.rod([u, h + lift, -v], [e, y + lift, -n], 0.025, twine, 0.025, 3)
       for (let i = 1; i < 8; i++) {
         const f = i / 8
-        b.box(u + (e - u) * f, h + 0.75 + (y - h) * f, -v - (n - v) * f, 0.019, 1.23, 0.019, orange)
+        b.box(u + (e - u) * f, h + 0.75 + (y - h) * f, -v - (n - v) * f, 0.019, 1.23, 0.019, twine)
       }
     }
     prev = [e, n, y]
@@ -110,15 +115,16 @@ export function markers(b, c, panel, night) {
   }
   // A trailhead marker and a top-station name help orient the first turns.
   const gate = Math.min(c.width(18) * 0.78, 7.8)
-  for (const k of [-1, 1]) {
-    at(18, c.centre(18) + k * gate, () => {
-      const name = k === -1 ? c.settings.resort : c.settings.signs[0][1]
-      for (const d of [-1.4, 1.4]) b.box(d, 0.95, 0, 0.115, 3.8, 0.115, dark)
-      b.box(0, 2.15, 0, 4.29, 1.22, 0.19, dark)
-      b.box(0, 2.79, 0, 4.45, 0.12, 0.32, white)
-      panel(b, name, 0, 2.15, 0.101, 4.16, 1.07)
-    })
-  }
+  if (c.id !== 'streif')
+    for (const k of [-1, 1]) {
+      at(18, c.centre(18) + k * gate, () => {
+        const name = k === -1 ? c.settings.resort : c.settings.signs[0][1]
+        for (const d of [-1.4, 1.4]) b.box(d, 0.95, 0, 0.115, 3.8, 0.115, dark)
+        b.box(0, 2.15, 0, 4.29, 1.22, 0.19, dark)
+        b.box(0, 2.79, 0, 4.45, 0.12, 0.32, white)
+        panel(b, name, 0, 2.15, 0.101, 4.16, 1.07)
+      })
+    }
   let next = 160
   for (let s = 32; s < c.finish - 12; s += 27) {
     const change = c.yaw(s + 34) - c.yaw(s)

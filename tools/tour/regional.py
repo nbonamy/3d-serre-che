@@ -2,6 +2,7 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from zipfile import ZipFile
 
 import numpy as np
 from pyproj import Transformer
@@ -59,3 +60,39 @@ def swiss(coord):
     route = swiss_tiles("swiss", "7.689,45.916,7.757,46.028")
     summit = swiss_tiles("summit", "7.628,45.953,7.689,45.999")
     return raster(coord, route + summit, 2056, 2)
+
+
+def tyrol(coord):
+    """Land Tirol releases matching terrain and surface GeoTIFFs in each archive."""
+    folder = cache / "tirol"
+    url = "https://services3.arcgis.com/hG7UfxX49PQ8XkXh/arcgis/rest/services/als_tif_3857/FeatureServer/0/query"
+    params = {
+        "geometry": "12.353,47.414,12.407,47.457",
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": 4326,
+        "spatialRel": "esriSpatialRelIntersects",
+        "returnGeometry": "false",
+        "outFields": "URL",
+        "f": "json",
+    }
+    features = json.loads(fetch(folder / "tiles.json", url, params).read_text())["features"]
+
+    def archive(item):
+        url = item["attributes"]["URL"]
+        path = fetch(folder / url.split("/")[-1], url).resolve()
+        with ZipFile(path) as src:
+            return {
+                k: "/vsizip/"
+                + str(path)
+                + "/"
+                + next(
+                    n
+                    for n in src.namelist()
+                    if n.startswith(k + "_50cm_") and "shd" not in n and n.endswith(".tif")
+                )
+                for k in ("dgm", "dom")
+            }
+
+    with ThreadPoolExecutor(3) as pool:
+        files = list(pool.map(archive, features))
+    return tuple(raster(coord, [a[k] for a in files], 31255, 1) for k in ["dgm", "dom"])

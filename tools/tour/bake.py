@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import swiss
+from regional import swiss, tyrol
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -77,6 +77,11 @@ def frame(spec, ground):
         blend = sat(np.minimum(t - a, b - t) / 15)
         z += blend * (ramp - z)
         grading = np.maximum(grading, blend)
+    # Snow shaped on existing crests (for example the Streif finish jump).
+    for at, rise, scale in spec.get("crests", []):
+        lip = sat(1 - np.abs(t - at) / scale) ** 2
+        z += rise * lip
+        grading = np.maximum(grading, sat(6 * lip))
     station = length(np.column_stack([centre, z]))
     finish = round(station[-1])
     s = np.linspace(0, station[-1], int(np.ceil(finish / 4)) + 1)
@@ -144,8 +149,11 @@ def source(spec, coord):
                 )
             ),
         )
-    ground = ign(coord, spec["bounds"])
-    canopy = ign(coord, spec["bounds"], True)
+    if spec.get("region") == "tyrol":
+        ground, canopy = tyrol(coord)
+    else:
+        ground = ign(coord, spec["bounds"])
+        canopy = ign(coord, spec["bounds"], True)
     return ground, lambda x, y, h: sat((canopy(x, y) - h - 3) / 10)
 
 

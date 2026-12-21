@@ -133,3 +133,32 @@ test('Klein Matterhorn covers the full glacier and valley with a surveyed summit
       assert.ok(elevation(i + 1) <= elevation(i) + 0.08, 'summer cut at ' + i)
   }
 })
+
+test('Streif keeps the Mausefalle pitch, the narrow Brückenschuss and the finish jump', () => {
+  const c = buildTour(data('streif'), 'freeride', tour.streif)
+  const elevation = (s) => c.height(c.centre(s), s)
+  assert.ok(Math.abs(elevation(0) - 1665) < 5)
+  assert.ok(Math.abs(elevation(c.finish) - 805) < 3)
+  assert.ok(elevation(154) - elevation(206) > 27)
+  assert.ok(c.width(800) < 12 && c.width(2850) > 21)
+  assert.ok(c.lifts.some((l) => l.name === 'Hahnenkammbahn'))
+  function clear(speed, tuck) {
+    const r = start('freeride', c, 'board')
+    r.s = 3006
+    r.speed = speed
+    r.x = c.centre(r.s)
+    r.y = c.height(r.x, r.s)
+    r.vy = ((c.height(r.x, r.s + 0.5) - r.y) * speed) / 0.5
+    let high = 0
+    while (r.s < 3100 && r.time < 12) {
+      advance(r, { turn: 0, tuck })
+      high = Math.max(high, r.y - c.height(r.x, r.s))
+    }
+    assert.ok(r.s >= 3100)
+    return high
+  }
+  const fast = clear(30, false)
+  assert.ok(fast > 2 && fast < 4)
+  assert.ok(clear(30, true) < 0.5)
+  assert.ok(clear(15, false) < fast / 3)
+})
