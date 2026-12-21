@@ -70,24 +70,28 @@ try {
           () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.051,
         )
         await p.keyboard.up('Space')
-        await p.waitForFunction(() => document.querySelector('#jump').textContent === '360')
-        await p.keyboard.press('ArrowLeft')
-        await p.keyboard.press('ArrowDown')
+        await p.waitForFunction(() => !document.querySelector('#spin').hidden)
+        await p.keyboard.down('ArrowLeft')
+        await p.keyboard.down('ArrowDown')
         // Shift from the run-in must not add an unsolicited grab.
         await p.waitForTimeout(180)
         assert.doesNotMatch(await p.textContent('#move'), /Grab/)
         await p.keyboard.up('ShiftLeft')
         await p.keyboard.down('g')
-        await p.waitForTimeout(180)
+        await p.waitForFunction(() => document.querySelector('#move').textContent.includes('Grab'))
         assert.equal(await p.textContent('time'), '0 pts')
-        assert.match(await p.textContent('#award'), /×1/)
         await p.screenshot({ path: '.check/grab.jpg' })
         await p.keyboard.up('g')
-        await p.waitForTimeout(300)
-        await p.keyboard.press('Space')
+        await p.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 337)
+        await p.keyboard.up('ArrowLeft')
+        await p.waitForFunction(
+          () => Number(document.querySelector('#move').textContent.match(/Backflip (\d+)/)?.[1]) >= 338,
+        )
+        await p.keyboard.up('ArrowDown')
+        await p.waitForFunction(() => document.querySelector('#award').textContent.includes('×1'))
         await p.waitForFunction(
           () =>
-            document.querySelector('#move').textContent.includes('720 + Backflip + Grab') &&
+            document.querySelector('#move').textContent.includes('360 + Backflip + Grab') &&
             document.querySelector('time').textContent !== '0 pts',
           null,
           { timeout: 4000 },
@@ -113,7 +117,7 @@ try {
       await p.waitForSelector('body[data-state=finished]', { timeout: 100000 })
       console.log(mode, await p.textContent('h1'), await p.textContent('#result'))
       if (mode === 'freestyle') {
-        assert.match(await p.textContent('#result'), /720 \+ Backflip/)
+        assert.match(await p.textContent('#result'), /360 \+ Backflip/)
         await p.screenshot({ path: '.check/park-finish.jpg' })
       }
       assert.ok(await p.isVisible('#arcade.celebrating'))
@@ -170,15 +174,11 @@ try {
     null,
     { timeout: 1500 },
   )
-  await page.waitForFunction(() => document.querySelector('#jump').textContent === '360')
-  await page.waitForFunction(() => document.querySelector('#move').textContent.startsWith('360 ·'))
-  await key.up('ArrowLeft')
-  await page.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.11,
-  )
+  await page.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 35)
   await capture('lip')
-  await page.waitForTimeout(170)
-  assert.match(await page.textContent('#move'), /^360 ·/)
+  assert.doesNotMatch(await page.textContent('#move'), /flip/)
+  await page.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 337)
+  await key.up('ArrowLeft')
   await capture('jump')
   await key.press('Escape')
   assert.equal(await state(), 'paused')
@@ -194,9 +194,13 @@ try {
   await page.waitForTimeout(150)
   assert.equal(await page.textContent('time'), paused)
   await page.click('#go')
-  await page.waitForFunction(() => document.querySelector('#move').textContent.includes('360'), null, {
-    timeout: 2300,
-  })
+  await page.waitForFunction(
+    () => /^360(?: ×\d+)?$/.test(document.querySelector('#move').textContent),
+    null,
+    {
+      timeout: 2300,
+    },
+  )
   await capture('spin-landing')
   await key.press('h')
   assert.equal(await page.isVisible('aside'), false)
@@ -274,20 +278,31 @@ try {
   await phone.waitForSelector('body[data-state=riding][data-run=freestyle]')
   const touch = await phone.context().newCDPSession(phone)
   const { x, y } = await phone.locator('#jump').boundingBox()
+  await phone.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.031,
+  )
   await touch.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ x: x + 30, y: y + 30 }],
   })
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Release')
+  await phone.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.051,
+  )
+  assert.equal(await phone.textContent('#jump'), 'Release')
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === '360')
+  await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 550 }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 105, y: 460 }] })
+  await phone.waitForFunction(
+    () => Number(document.querySelector('#move').textContent.match(/Frontflip (\d+)/)?.[1]) >= 334,
+  )
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await phone.waitForFunction(() => document.querySelector('#move').textContent.includes('Frontflip'), null, {
-    timeout: 1500,
-  })
-  await phone.waitForTimeout(145)
+  await phone.waitForFunction(
+    () => document.querySelector('#move').textContent === 'Frontflip',
+    {},
+    { timeout: 1900 },
+  )
+  assert.notEqual(await phone.textContent('time'), '0 pts')
   await phone.screenshot({ path: '.check/mobile-ride.jpg' })
   assert.equal(await phone.getAttribute('body', 'data-state'), 'riding')
   await phone.keyboard.press('r')
@@ -296,10 +311,10 @@ try {
   assert.equal(await phone.isDisabled('#jump'), false)
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
   assert.equal(await phone.textContent('time'), '0 pts')
-  // Press while the 360 shortcut is still available on the way down.
+  // Press while tricks are still available on the way down.
   // Tuck immediately and stay tucked through contact without a spin or rebound.
   await phone.waitForFunction(() => document.querySelector('#move').textContent === 'Air · 0.9s')
-  assert.equal(await phone.textContent('#jump'), '360')
+  assert.ok(await phone.isVisible('#spin'))
   await phone.keyboard.down('Space')
   await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck', null, {
     timeout: 150,
@@ -314,13 +329,26 @@ try {
   assert.equal(await phone.textContent('time'), '0 pts')
   await otherModes
   await phone.tap('#restart')
-  assert.ok(await phone.isHidden('#half-turn'))
-  await phone.tap('#half-turn')
+  assert.ok(await phone.isHidden('#spin'))
+  await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
+  const spin = await phone.locator('#spin').boundingBox()
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: spin.x + 32, y: spin.y + 32 }],
+  })
+  await phone.waitForFunction(
+    () => Number(document.querySelector('#move').textContent.match(/(\d+)°/)?.[1]) >= 162,
+  )
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await phone.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
   assert.equal(await phone.textContent('#move'), '180')
   await phone.screenshot({ path: '.check/switch.jpg' })
-  await phone.waitForSelector('#half-turn')
-  await phone.keyboard.press('x')
+  await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
+  await phone.keyboard.down('x')
+  await phone.waitForFunction(
+    () => Number(document.querySelector('#move').textContent.match(/(\d+)°/)?.[1]) >= 162,
+  )
+  await phone.keyboard.up('x')
   await phone.waitForFunction(() => document.querySelector('#move').textContent === 'Switch 180')
   assert.equal(await phone.textContent('#stance'), '')
   await phone.keyboard.press('Escape')

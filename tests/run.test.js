@@ -152,10 +152,8 @@ test('commit to a spin early enough to land it', () => {
   const late = { ...clean }
   while (late.air < 0.8 && late.air) advance(late, {})
   assert.ok(canTrick(late))
-  for (const r of [clean, late]) {
-    advance(r, { jump: true })
-    while (r.air) advance(r, {})
-  }
+  while (clean.air) advance(clean, { spin: clean.spin < 0.96 ? 1 : 0 })
+  while (late.air) advance(late, { spin: late.spin < 0.25 ? 1 : 0 })
   assert.equal(clean.move, '360')
   assert.equal(clean.chain, initialChain + 1)
   assert.equal(late.chain, 0)
@@ -184,7 +182,7 @@ test('the park launches a rider high enough for a double spin and a grab', () =>
   assert.ok(r.air)
   while (r.air) {
     peak = Math.max(peak, r.y - r.course.height(r.x, r.s))
-    advance(r, { jump: r.spins < 2, grab: r.air < 0.85 })
+    advance(r, { spin: r.spin < 1.94 ? 1 : 0, grab: r.air < 0.85 })
     if (r.air) assert.equal(r.points, 0)
   }
   assert.ok(peak > 4)
@@ -345,29 +343,29 @@ test('both axes rotate independently with no midair steering, and pay only on la
     while (r.air && !canTrick(r)) advance(r, {})
     const heading = r.heading
     advance(r, { spin: sign, flip: -sign })
-    assert.equal(r.direction, -sign)
-    assert.equal(r.flipDir, sign)
+    assert.equal(r.spinInput, sign)
+    assert.equal(r.flipInput, -sign)
     while (r.air) {
       assert.equal(r.points, 0)
       assert.equal(r.heading, heading)
-      advance(r, {})
+      advance(r, { spin: Math.abs(r.spin) < 0.96 ? sign : 0, flip: Math.abs(r.flip) < 0.96 ? -sign : 0 })
     }
     assert.ok(r.points > 1000)
     assert.match(r.move, sign > 0 ? /360 \+ Backflip/ : /360 \+ Frontflip/)
   }
 })
-test('held keys cross takeoff once, and a second rotation requires a fresh press', () => {
+test('held directions carry through takeoff and continue past a full rotation', () => {
   const r = start('freestyle')
   while (r.s < 52) advance(r, { tuck: r.s > 35 })
-  const held = { heldSpin: -1, heldFlip: 1 }
+  const held = { spin: -1, flip: 1 }
   advance(r, { ...held, jump: true })
   while (r.air && !canTrick(r)) advance(r, held)
-  assert.equal(r.spins + r.flips, 0)
+  assert.equal(Math.abs(r.spin) + Math.abs(r.flip), 0)
   advance(r, held)
-  assert.equal(r.direction, 1)
-  assert.equal(r.flipDir, -1)
-  while (r.air) advance(r, held)
-  assert.equal(r.move, '360 + Frontflip')
+  assert.equal(r.spinInput, -1)
+  assert.equal(r.flipInput, 1)
+  while (r.air) advance(r, { spin: r.spin > -1.46 ? -1 : 0, flip: r.flip < 0.96 ? 1 : 0 })
+  assert.equal(r.move, '540 + Frontflip')
 })
 
 test('late flips still risk a rough landing', () => {
@@ -375,8 +373,7 @@ test('late flips still risk a rough landing', () => {
   while (!r.air && r.s < 60) advance(r, {})
   while (r.air && r.air < 0.8) advance(r, {})
   assert.ok(canTrick(r))
-  advance(r, { flip: 1 })
-  while (r.air) advance(r, {})
+  while (r.air) advance(r, { flip: r.flip < 0.45 ? 1 : 0 })
   assert.equal(r.move, 'Rough landing')
   assert.equal(r.points, 0)
 })
@@ -391,8 +388,8 @@ test('Freestyle only banks completed tricks, rewards variety and reports the bes
     while (r.s < 53) advance(r, { tuck: r.s > 38 })
     advance(r, { jump: true })
     while (r.air && !canTrick(r)) advance(r, {})
-    advance(r, { spin, flip })
-    while (r.air) advance(r, { grab })
+    while (r.air)
+      advance(r, { spin: Math.abs(r.spin) < 0.96 ? spin : 0, flip: Math.abs(r.flip) < 0.96 ? flip : 0, grab })
     return r.award
   }
   attempt(0, 0)
@@ -429,8 +426,8 @@ test('a rotation takes more than half a second and a missed landing keeps moment
   while (!canTrick(r) && r.s < 70) advance(r, {})
   advance(r, { spin: 1, flip: 1 })
   assert.ok(r.spin > 0 && r.flip > 0)
-  for (let i = 0; i < 60; i++) advance(r, {})
-  assert.ok(r.spin < 0.67 && r.flip < 0.62)
+  for (let i = 0; i < 60; i++) advance(r, { spin: 1, flip: 1 })
+  assert.ok(r.spin > 0.44 && r.spin < 0.67 && r.flip > 0.36 && r.flip < 0.62)
   const speed = r.speed
   while (r.air) advance(r, { grab: true })
   assert.equal(r.points, 0)
@@ -448,7 +445,7 @@ test('ordinary hops and absorbed rollers never enable figure keys', () => {
         assert.ok(!canTrick(r))
       }
       advance(r, { tuck: true, spin: 1, flip: -1, grab: true, jump: !!r.air })
-      assert.equal(r.spins + r.flips + r.grabTime, 0)
+      assert.equal(Math.abs(r.spin) + Math.abs(r.flip) + r.grabTime, 0)
     }
     assert.ok(peak > 0.5)
     assert.equal(r.points, 0)

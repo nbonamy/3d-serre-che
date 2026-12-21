@@ -124,6 +124,9 @@
             <span><kbd>Shift</kbd> Drift</span>
             <span><kbd>↓</kbd> Brake</span>
             <span><kbd>Space</kbd> <i>Jump / tuck</i></span>
+            <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
+            <span class="air-keys"><kbd>↑</kbd><kbd>↓</kbd> Flip</span>
+            <span class="air-keys">Hold in air · Release to land</span>
           </div>
           <div class="hints touch">Drag to carve · Hold Jump to tuck</div>
           <button id="start" autofocus>
@@ -219,7 +222,7 @@
       <div id="ghost-gap" hidden></div>
       <div id="progress"></div>
     </aside>
-    <button id="half-turn" class="touch" aria-label="Spin 180 degrees" hidden>180°</button>
+    <button id="spin" class="touch" aria-label="Hold to spin" hidden>Spin</button>
     <button id="grab" class="touch">Grab</button>
     <button id="jump" class="touch">Jump</button>
     <script type="module" src="/src/main.js"></script>

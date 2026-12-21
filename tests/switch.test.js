@@ -11,7 +11,7 @@ function takeoff(ride, backwards = false) {
 }
 
 function land(r, spin, input = {}) {
-  advance(r, { ...input, spin })
+  while (r.air && Math.abs(r.spin) < Math.abs(spin) - 0.035) advance(r, { ...input, spin: Math.sign(spin) })
   while (r.air) advance(r, input)
   return r
 }
@@ -21,7 +21,7 @@ for (const ride of ['board', 'skis', 'sled']) {
     for (const sign of [-1, 1]) {
       const r = land(takeoff(ride), sign * 0.5)
       assert.equal(r.backwards, true)
-      assert.equal(Math.cos(ridingYaw(r)), -1)
+      assert.ok(Math.cos(ridingYaw(r)) < -0.99)
       assert.equal(r.move, '180')
       assert.equal(r.stumble, 0)
       assert.ok(r.points > 0 && r.points < 500)
@@ -41,7 +41,7 @@ for (const ride of ['board', 'skis', 'sled']) {
   test(ride + ' can return to regular with another 180 or stay switch through a 360', () => {
     const regular = land(takeoff(ride, true), -0.5)
     assert.equal(regular.backwards, false)
-    assert.equal(Math.cos(ridingYaw(regular)), 1)
+    assert.ok(Math.cos(ridingYaw(regular)) > 0.99)
     assert.equal(regular.move, 'Switch 180')
     const full = land(takeoff(ride, true), 1)
     assert.equal(full.backwards, true)
@@ -49,27 +49,25 @@ for (const ride of ['board', 'skis', 'sled']) {
   })
 }
 
-test('landing near 180 in a late full spin banks just half the turn, not a 360', () => {
+test('a late hold released near 180 earns exactly half a turn', () => {
   const r = takeoff('board')
   const baseline = land({ ...r }, 0.5)
   while (r.time < baseline.time - 0.44) advance(r, {})
   assert.ok(canTrick(r))
-  land(r, 1)
+  land(r, 0.43)
   assert.equal(r.move, '180')
   assert.equal(r.backwards, true)
   assert.equal(r.points, baseline.points)
 })
 
-test('queued 540 finishes in switch and a short hop cannot start a 180', () => {
+test('a long hold can land a 540 in switch while a short hop cannot start a spin', () => {
   const r = takeoff('board')
-  advance(r, { spin: -1 })
-  while (r.air && r.spin < 0.66) advance(r, {})
-  land(r, -0.5)
+  land(r, -1.5)
   assert.equal(r.move, '540')
   assert.equal(r.backwards, true)
   const hop = start('freeride')
   advance(hop, { jump: true })
-  while (hop.air) advance(hop, { spin: 0.5 })
+  while (hop.air) advance(hop, { spin: 1 })
   assert.equal(hop.backwards, false)
 })
 
@@ -94,11 +92,11 @@ test('a backwards sled freewheels downhill, ignores gas and only drives after fa
   assert.ok(regular.speed > idle.speed)
 })
 
-test('a half turn can stop a spin started by holding a turn through takeoff', () => {
+test('releasing a direction carried through takeoff can land a half turn', () => {
   const r = takeoff('board')
-  for (let i = 0; i < 20; i++) advance(r, { heldSpin: -1 })
-  assert.equal(r.spins, 1)
-  land(r, -0.5, { heldSpin: -1 })
+  for (let i = 0; i < 20; i++) advance(r, { spin: -1 })
+  assert.ok(r.spin < 0 && r.spin > -0.2)
+  land(r, -0.5)
   assert.equal(r.move, '180')
   assert.equal(r.backwards, true)
 })
@@ -121,8 +119,8 @@ test('the sled can link two natural jumps while holding gas, returning to power 
 test('a slightly off-centre landing settles into switch without snapping the pose', () => {
   const r = takeoff('skis')
   const baseline = land({ ...r }, 0.5)
-  while (r.time < baseline.time - 0.39) advance(r, {})
-  advance(r, { spin: -1 })
+  while (r.time < baseline.time - 0.51) advance(r, {})
+  while (r.air && r.spin > -0.42) advance(r, { spin: -1 })
   while (r.air) {
     const yaw = ridingYaw(r)
     advance(r, {})

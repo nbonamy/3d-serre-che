@@ -69,7 +69,8 @@ try {
   await desktop.click('#start')
   await steerToFinish(desktop)
   await desktop.waitForSelector('body[data-state=finished]', { timeout: 65000 })
-  const saved = (board) => desktop.evaluate((id) => JSON.parse(localStorage.getItem('alpenglow.best.' + id)), board)
+  const saved = (board) =>
+    desktop.evaluate((id) => JSON.parse(localStorage.getItem('alpenglow.best.' + id)), board)
   assert.equal(await saved('ambre-race-board'), null)
   assert.equal(await desktop.evaluate(() => localStorage.getItem('ambre-best-race')), null)
   assert.equal(submitted.length, 0)
@@ -123,12 +124,12 @@ try {
   await desktop.waitForSelector('#ghost-gap')
   await desktop.keyboard.down('ArrowDown')
   await desktop.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.014
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.014,
   )
   await desktop.keyboard.up('ArrowDown')
   await capture(desktop, 'offset')
   await desktop.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.12
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.12,
   )
   await capture(desktop, 'replay')
   await desktop.keyboard.press('Escape')
@@ -142,7 +143,7 @@ try {
   await desktop.click('#records')
   await desktop.click('[data-scope=mine]')
   await desktop.waitForFunction(() =>
-    document.querySelector('#board-status').textContent.includes('No saved runs')
+    document.querySelector('#board-status').textContent.includes('No saved runs'),
   )
   assert.ok(await desktop.isHidden('#remove-ghost'))
   await desktop.keyboard.press('Escape')
@@ -168,7 +169,7 @@ try {
   await capture(phone, 'touch')
   await phone.tap('[data-scope=mine]')
   await phone.waitForFunction(() =>
-    document.querySelector('#board-status').textContent.includes('No saved runs')
+    document.querySelector('#board-status').textContent.includes('No saved runs'),
   )
   await phone.tap('[data-scope=all]')
   await phone.tap('#scores li button')
@@ -196,7 +197,9 @@ try {
   // Deliberately lose time on the replay to keep the first best.
   await phone.keyboard.down('ArrowDown')
   await steerToFinish(phone)
-  await phone.waitForFunction(() => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.07)
+  await phone.waitForFunction(
+    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.07,
+  )
   await phone.keyboard.up('ArrowDown')
   await phone.waitForSelector('body[data-state=finished]', { timeout: 65000 })
   assert.ok(await phone.isHidden('#arcade'))
@@ -216,8 +219,16 @@ try {
   await desktop.waitForSelector('#board-status button')
   await desktop.click('#done')
   await desktop.click('#start')
-  await desktop.waitForFunction(() => document.querySelector('#jump').textContent === '360')
-  await desktop.keyboard.press('ArrowRight')
+  // Release from the displayed angle inside the accelerated frame loop.
+  await desktop.waitForFunction(() => !document.querySelector('#spin').hidden)
+  await desktop.keyboard.down('ArrowRight')
+  await desktop.waitForFunction(() => {
+    if (!(Number.parseInt(document.querySelector('#move').textContent) >= 148)) return false
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }))
+    return true
+  })
+  await desktop.keyboard.up('ArrowRight')
+  await desktop.waitForFunction(() => document.querySelector('#move').textContent === '180')
   await steerToFinish(desktop)
   await desktop.waitForSelector('body[data-state=finished]', { timeout: 65000 })
   const points = parseInt((await desktop.textContent('#record-value')).replaceAll(',', ''))

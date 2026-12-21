@@ -18,12 +18,14 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     lastTrick: '',
     bestTrick: null,
     landings: 0,
-    nextSpin: 0,
-    nextFlip: 0,
-    flips: 0,
+    spin: 0,
     flip: 0,
-    flipDir: 0,
-    spins: 0,
+    spinRate: 0,
+    flipRate: 0,
+    spinInput: 0,
+    flipInput: 0,
+    settle: 0,
+    settlePitch: 0,
     grab: 0,
     grabbing: false,
     grabTime: 0,
@@ -39,10 +41,6 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     eventTime: -10,
     hazard: 0,
     backwards: false,
-    spin: 0,
-    spinTarget: 0,
-    settle: 0,
-    direction: 0,
     stumble: 0,
     collisions: 0,
     blocked: 0,
@@ -166,54 +164,93 @@ export function canPop(r) {
   return time > 0 && time < 0.65 && abs(r.x + time * r.speed * sin(r.heading) - h.x) < h.radius + 0.5
 }
 
-export function trickName(r) {
+// Signed turns about the two axes. Both a forward and a switch landing
+// are valid, but the rider has to finish a somersault upright.
+const tau = 2 * Math.PI
+export function alignment(r) {
+  const spin = Math.round(r.spin * 2) / 2
+  const flip = Math.round(r.flip)
+  const yaw = spin - r.spin
+  const pitch = flip - r.flip
+  return {
+    spins: abs(spin),
+    flips: abs(flip),
+    yaw: yaw * tau,
+    pitch: pitch * tau,
+    aligned: abs(yaw) * 360 <= 34 && abs(pitch) * 360 <= 32,
+  }
+}
+
+export function ridingYaw(r) {
+  return (r.backwards ? Math.PI : 0) + r.settle - tau * r.spin
+}
+
+export function ridingPitch(r) {
+  return r.settlePitch - tau * r.flip
+}
+
+function grabName(r) {
+  return r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab'
+}
+
+// Display the actual angle in flight. Only the result at touchdown gets
+// a trick name and points.
+export function airLabel(r) {
   const moves = []
-  if (r.spins) moves.push(String(360 * r.spins))
-  if (r.flips) moves.push((r.flips > 1 ? r.flips + '× ' : '') + (r.flipDir > 0 ? 'Backflip' : 'Frontflip'))
-  if (r.grabTime > 0.12)
-    moves.push(r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab')
+  const spin = Math.round(abs(r.spin) * 360)
+  const flip = Math.round(abs(r.flip) * 360)
+  if (spin) moves.push(spin + '°')
+  if (flip) moves.push((r.flip < 0 ? 'Backflip ' : 'Frontflip ') + flip + '°')
+  if (r.grabTime > 0.12) moves.push(grabName(r))
+  return moves.join(' + ') || 'Air'
+}
+
+export function trickName(r, { spins, flips } = alignment(r)) {
+  const moves = []
+  if (spins) moves.push(String(360 * spins))
+  if (flips) moves.push((flips > 1 ? flips + '× ' : '') + (r.flip < 0 ? 'Backflip' : 'Frontflip'))
+  if (r.grabTime > 0.12) moves.push(grabName(r))
   return (r.backwards && moves.length ? 'Switch ' : '') + moves.join(' + ')
 }
 
-// One calculation for the pending trick and the amount banked at contact.
 export const multiplier = (r) => 1 + Math.min(4, r.chain) * 0.25
-export function trickScore(r) {
-  const name = trickName(r)
+export function trickScore(r, pose = alignment(r)) {
+  if (!pose.aligned) return null
+  const name = trickName(r, pose)
   if (!name) return null
-  const rotation = Math.round(450 * r.spins ** 2) + 600 * r.flips ** 2 + 200 * r.spins * r.flips
+  const { spins, flips } = pose
+  const rotation = Math.round(450 * spins ** 2) + 600 * flips ** 2 + 200 * spins * flips
   const grab = r.grabTime > 0.12 ? 250 + 10 * Math.round(r.grabTime * 20) : 0
   const base = rotation + grab + 10 * Math.round(r.air * 10)
   const factor = name === r.lastTrick ? 0.5 : multiplier(r)
   return { name, base, multiplier: factor, points: Math.round(base * factor) }
 }
 
-// Orientation is independent of the velocity heading. The sign of a completed
-// half turn no longer matters once the next part of a combo begins.
-const tau = 2 * Math.PI
-function spinAngle(r) {
-  const phase = r.spin / r.spinTarget
-  return r.direction * tau * r.spinTarget * (phase - 0.052 * sin(tau * phase))
-}
-
-export function ridingYaw(r) {
-  const stance = r.backwards ? Math.PI : 0
-  return stance + r.settle + (r.direction ? tau * (r.spins - r.spinTarget) + spinAngle(r) : 0)
+// A hold can cross both takeoff and the minimum height. As the snow
+// approaches, keep turning only on an axis the player is still holding.
+// Release arrests the rotation within a few degrees without aiming it.
+function rotate(r, clear, spin, flip) {
+  const inertia = r.ride === 'sled' ? 1.24 : 1
+  const park = r.mode === 'freestyle'
+  r.spinInput = clear || spin * r.spinInput > 0 ? clamp(spin, -1, 1) : 0
+  r.flipInput = clear || flip * r.flipInput > 0 ? clamp(flip, -1, 1) : 0
+  const yaw = r.spinInput / ((park ? 0.87 : 0.83) * inertia)
+  const pitch = r.flipInput / ((park ? 1 : 0.93) * inertia)
+  r.spinRate = approach(r.spinRate, yaw, yaw ? 19 : 42, dt)
+  r.flipRate = approach(r.flipRate, pitch, pitch ? 17 : 42, dt)
+  r.spin += dt * r.spinRate
+  r.flip += dt * r.flipRate
 }
 
 function landed(r, brake, bank) {
-  // Judge contact against the closest 180, including a half-finished 360.
-  // Keep the remaining angle for a short slide into alignment on the snow.
-  const turns = Math.round(2 * r.spin) / 2
-  const sideways = r.direction && (!turns || abs(r.spin - turns) > 0.09)
-  if (r.direction) {
-    r.settle += spinAngle(r) - r.direction * turns * tau
-    r.spins += turns - r.spinTarget
-  }
+  const pose = alignment(r)
+  r.settle += pose.yaw
+  r.settlePitch += pose.pitch
   if (!r.finished) {
-    if (sideways || (r.flipDir && r.flip < 0.91) || r.grab > 0.42) {
+    if (!pose.aligned || r.spinInput || r.flipInput || r.grab > 0.42) {
       stumble(r, 'Rough landing')
     } else if (r.mode === 'freestyle') {
-      const award = trickScore(r)
+      const award = trickScore(r, pose)
       if (award) {
         if (award.multiplier < 1) r.chain = 0
         reward(r, award.name, 1)
@@ -226,17 +263,16 @@ function landed(r, brake, bank) {
         r.chain = 0
         r.lastTrick = ''
       }
-    } else if (r.direction || r.flipDir) reward(r, trickName(r), 4.2)
+    } else if (pose.spins || pose.flips) reward(r, trickName(r, pose), 4.2)
     else if (!brake && r.air > 0.63 && abs(r.turn) < 0.47 && !bank) reward(r, 'Smooth landing', 1.4)
   }
-  if (r.spins % 1) {
+  if (pose.spins % 1) {
     r.backwards = !r.backwards
     if (r.ride === 'sled') r.tuck = 0
   }
-  r.spin = r.spinTarget = r.direction = 0
+  r.spin = r.flip = r.spinRate = r.flipRate = 0
+  r.spinInput = r.flipInput = r.grabTime = 0
   r.grabbing = false
-  r.spins = r.flips = r.grabTime = 0
-  r.nextSpin = r.nextFlip = 0
 }
 
 // Board yaw and travel direction are independent. Pressure bends the
@@ -318,7 +354,7 @@ function carve(r, bank, brake, scale) {
 }
 
 function move(r, input) {
-  const { turn = 0, tuck, jump, spin, flip, brake, grab = false, heldSpin, heldFlip } = input
+  const { turn = 0, tuck, jump, spin = 0, flip = 0, brake, grab = false } = input
   const { height, width, centre, finish, icy } = r.course
   const park = r.mode === 'freestyle'
   const clear = canTrick(r)
@@ -343,45 +379,9 @@ function move(r, input) {
   // Pull the knees up quickly for landing. Keep the slower buildup on snow.
   const tuckRate = r.air && r.ride !== 'sled' ? 11 : 5
   r.tuck = approach(r.tuck, load && !brake ? 1 : 0, load ? tuckRate : 12, dt)
-  const inertia = r.ride === 'sled' ? 1.26 : 1
-  const spinTime = inertia * (park ? 0.88 : 0.78)
-  const flipTime = inertia * (park ? 0.97 : 0.84)
-  // Spin and somersault are independent. Buffer one follow-up input
-  // per axis in the latter half of a rotation in the trick park.
-  if (clear) {
-    // Carry a held key into one rotation only when there's room to land it.
-    // Fresh taps still allow deliberate late tricks and freestyle combos.
-    let twist = spin || (jump ? Math.sign(r.turn) || 1 : 0)
-    let pitch = flip
-    if (!twist && heldSpin && !r.spins && aboveSnow(r, spinTime)) twist = heldSpin
-    if (!pitch && heldFlip && !r.flips && aboveSnow(r, flipTime)) pitch = heldFlip
-    // A held steering key may already have started a full turn. Let the
-    // half-turn control stop it at 180 without jumping to a new pose.
-    if (abs(twist) === 0.5 && r.spinTarget === 1 && r.spin <= 0.5) {
-      const angle = spinAngle(r)
-      r.spinTarget = 0.5
-      r.spins -= 0.5
-      r.settle += angle - spinAngle(r)
-    } else if (twist && (!r.direction || (park && r.spin > 0.56 * r.spinTarget))) r.nextSpin = -twist
-    if (pitch && (!r.flipDir || (park && r.flip > 0.56))) r.nextFlip = -pitch
-    if (r.nextSpin && (!r.direction || r.spin === r.spinTarget)) {
-      r.direction = Math.sign(r.nextSpin)
-      r.spinTarget = abs(r.nextSpin)
-      r.nextSpin = r.spin = 0
-      r.spins += r.spinTarget
-    }
-    if (r.nextFlip && (!r.flipDir || r.flip === 1)) {
-      r.flipDir = r.nextFlip
-      r.nextFlip = r.flip = 0
-      r.flips++
-    }
-  }
   r.settle = approach(r.settle, 0, 15, dt)
-  if (r.direction) r.spin = Math.min(r.spinTarget, r.spin + dt / spinTime)
-  if (r.flipDir) {
-    r.flip = clamp(r.flip + dt / (r.air ? flipTime : 0.23))
-    if (!r.air && r.flip === 1) r.flip = r.flipDir = 0
-  }
+  r.settlePitch = approach(r.settlePitch, 0, 18, dt)
+  if (r.air) rotate(r, clear, spin, flip)
   const frame = r.course.world?.(r.x, r.s)
   const scale = frame?.scale ?? 1
   const before = r.speed
@@ -465,7 +465,7 @@ function move(r, input) {
 
 // Keep moving after the line without advancing the race clock.
 export function coast(r) {
-  if (r.finished && (r.speed || r.air || r.direction || r.flipDir)) move(r, { brake: true })
+  if (r.finished && (r.speed || r.air)) move(r, { brake: true })
 }
 
 export function advance(r, input) {

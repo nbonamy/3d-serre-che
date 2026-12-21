@@ -57,9 +57,8 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | Carve                 | ← → or A D                                  | Drag sideways             |
 | Brake                 | ↓ or S                                      | Pull down                 |
 | Jump                  | Tap Space to hop, hold to tuck              | Tap Jump or hold to tuck  |
-| Spin                  | Tap ← or → in the air, or press Space again | Swipe sideways or tap 360 |
-| Half turn             | Press X in the air                          | Tap 180°                  |
-| Frontflip or backflip | Tap ↑ or ↓ in the air                       | Swipe up or down          |
+| Spin                  | Hold ← or →, or hold X to spin right        | Drag sideways and hold, or hold Spin |
+| Frontflip or backflip | Hold ↑ or ↓ in the air                      | Drag up or down and hold  |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 
 Release the steering keys to keep your line. Turn the other way to straighten out. Read the yellow arrows ahead of each sharp turn. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
@@ -70,11 +69,11 @@ In Freestyle, follow the blue markings to line up with a ramp.
 
 Tucking adds a little speed and widens your turns. Hold through a crest to stay low and soften the landing. Release just before the lip for extra air or on approach to clear a low obstacle. On open snow, release a long tuck to stand up and turn more sharply.
 
-Tricks open at 1.75 m above the snow and close just before landing. Hold a direction through takeoff to start one rotation when there’s enough time to land it. Combine axes for a spinning flip. In Freestyle, tap again in the second half of a rotation to queue another.
+Hold a direction through takeoff to start rotating once you clear 1.75 m of snow. New tricks close in the last 0.32 s. Combine axes for a spinning flip, release either direction to stop that rotation, or hold the opposite direction to correct an overshoot. On touch, lift your finger or drag back to the starting point.
 
-Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. If a held direction starts a 360°, press X before halfway to stop at 180°. A backwards snowmobile coasts downhill with the throttle disengaged until you land facing forward.
+Watch the degrees and **release before touchdown**. Aim within 34° of a half or full turn and within 32° of upright on a flip. Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. A backwards snowmobile coasts downhill with the throttle disengaged until you land facing forward.
 
-Tap Space or the on-screen 360 button to spin. Hold it in the air to tuck immediately and cushion the landing. Release grabs before touchdown. Landing sideways costs speed.
+Hold Space or **Tuck** in the air to cushion the landing. Release grabs before touchdown. Landing sideways or still rotating costs speed and loses the trick.
 
 Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or restore the HUD.
 

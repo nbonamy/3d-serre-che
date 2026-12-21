@@ -9,7 +9,8 @@ import {
   clamp,
   canPop,
   canTrick,
-  trickName,
+  airLabel,
+  alignment,
   trickScore,
   multiplier,
 } from './run.js'
@@ -31,8 +32,7 @@ let r = start('freeride'),
   state = 'welcome',
   pointer,
   preload,
-  spin = 0,
-  flip = 0,
+  spinFinger,
   jump = false,
   accumulator = 0,
   elapsed = 0,
@@ -49,7 +49,7 @@ function change(next) {
   grabShifts.clear()
   pointer = null
   preload = null
-  spin = flip = 0
+  spinFinger = null
   jump = false
   grab = false
   if (active()) {
@@ -97,24 +97,28 @@ function updateStats() {
   const ready = preload && r.time >= preload.readyAt && canPop(r)
   const coasting = r.ride === 'sled' && r.backwards
   const tuckLabel = coasting ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
-  halfTurn.hidden = !clear
+  spinButton.hidden = !clear && spinFinger == null
   const stance = coasting ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
-  $('#stance').textContent = exit || (clear && !touch.matches ? 'X · 180°' : stance)
+  const rotating = r.air && (r.spinInput || r.flipInput || Math.abs(r.spin) + Math.abs(r.flip) > 0.01)
+  $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
-  else if (r.air) jumpButton.textContent = clear ? '360' : tuckLabel
+  else if (r.air) jumpButton.textContent = tuckLabel
   else jumpButton.textContent = coasting ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
   const age = r.time - r.eventTime
-  const airtime = r.air > 0.12 && ((park && clear) || r.spins || r.flips || r.grabTime)
+  const airtime = r.air > 0.12 && ((park && clear) || rotating || r.grabTime)
   move.textContent = airtime
-    ? (trickName(r) || 'Air') + ' · ' + r.air.toFixed(1) + 's'
+    ? airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
     : r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
-  const pending = park && airtime ? trickScore(r) : null
+  const pose = airtime && alignment(r)
+  const pending = park && airtime ? trickScore(r, pose) : null
   let value = ''
-  if (pending) {
+  if (rotating && pose.aligned && (pose.spins || pose.flips) && (r.spinInput || r.flipInput)) {
+    value = 'Release'
+  } else if (pending) {
     value =
       pending.base.toLocaleString('en-US') +
       ' ×' +
@@ -155,23 +159,24 @@ $('#audio').onclick = mute
 // natural takeoff must never turn its release into an accidental spin.
 function pressJump(id) {
   if (!active() || preload != null) return
-  // Start loading immediately, even in flight. Only a short tap made
-  // entirely inside the trick window counts as a request to spin.
-  preload = { id, startedAt: r.time, readyAt: r.time + (r.air ? 0.25 : 0), airborneTap: canTrick(r) }
+  preload = { id, startedAt: r.time, readyAt: r.time + (r.air ? 0.25 : 0) }
 }
 function releaseJump(id) {
   if (preload?.id !== id) return
   const tap = r.time - preload.startedAt <= 0.22
-  if (active() && tap && preload.airborneTap && canTrick(r)) jump = true
-  else if (active() && !r.air && r.time >= preload.readyAt) jump = tap || canPop(r)
+  if (active() && !r.air && r.time >= preload.readyAt) jump = tap || canPop(r)
   preload = null
 }
 const touch = matchMedia('(pointer: coarse)')
-const halfTurn = $('#half-turn')
-function requestHalfTurn() {
-  if (active() && canTrick(r)) spin = 0.5 * (Math.sign(r.turn) || 1)
+const spinButton = $('#spin')
+spinButton.onpointerdown = (e) => {
+  if (!active() || spinFinger != null) return
+  spinButton.setPointerCapture(e.pointerId)
+  spinFinger = e.pointerId
 }
-halfTurn.onpointerdown = requestHalfTurn
+spinButton.onlostpointercapture = (e) => {
+  if (spinFinger === e.pointerId) spinFinger = null
+}
 const jumpButton = $('#jump')
 jumpButton.onpointerdown = (e) => {
   jumpButton.setPointerCapture(e.pointerId)
@@ -205,23 +210,14 @@ addEventListener('keydown', (e) => {
     else if (state === 'paused') ride()
     return
   }
-  // Keep the key down across transitions. Also queue fresh presses so a
-  // tap between physics steps still registers, including a second spin.
+  // Read held directions at each physics tick, across takeoff and landing.
   const forward = c === 'KeyW' || c === 'ArrowUp'
-  const inWindow = active() && canTrick(r)
-  if (inWindow) {
-    if (c === 'KeyX') requestHalfTurn()
-    if (c === 'KeyA' || c === 'ArrowLeft') spin = -1
-    if (c === 'KeyD' || c === 'ArrowRight') spin = 1
-    if (forward) flip = 1
-    if (c === 'KeyS' || c === 'ArrowDown') flip = -1
-  }
   if (
     !active() &&
     ['Enter', 'Space', 'ArrowUp', 'KeyW', 'ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(c)
   ) {
     ride()
-  } else if (active() && (c === 'Space' || (forward && !inWindow))) pressJump(c)
+  } else if (active() && (c === 'Space' || (forward && !r.air))) pressJump(c)
   // Shift held from a skid must not turn into a grab at takeoff.
   if ((c === 'ShiftLeft' || c === 'ShiftRight') && r.air) grabShifts.add(c)
   keys.add(c)
@@ -246,29 +242,21 @@ canvas.onpointerdown = (e) => {
     id: e.pointerId,
     x: e.clientX,
     y: e.clientY,
-    airX: e.clientX,
-    airY: e.clientY,
+    spin: 0,
+    flip: 0,
     turn: 0,
     brake: false,
   }
 }
 canvas.onpointermove = (e) => {
   if (pointer?.id !== e.pointerId) return
-  if (canTrick(r)) {
-    const dx = e.clientX - pointer.airX,
-      dy = e.clientY - pointer.airY
-    if (Math.max(Math.abs(dx), Math.abs(dy)) > 38) {
-      if (Math.abs(dx) > 28) spin = Math.sign(dx)
-      if (Math.abs(dy) > 28) flip = -Math.sign(dy)
-      pointer.airX = e.clientX
-      pointer.airY = e.clientY
-    }
-    return
-  }
-  pointer.airX = e.clientX
-  pointer.airY = e.clientY
-  pointer.turn = clamp((e.clientX - pointer.x) / Math.min(96, innerWidth * 0.19), -1, 1)
-  pointer.brake = e.clientY > pointer.y + 55
+  const dx = e.clientX - pointer.x
+  const dy = e.clientY - pointer.y
+  pointer.turn = clamp(dx / Math.min(96, innerWidth * 0.19), -1, 1)
+  pointer.brake = dy > 55
+  // Return to the touch origin or lift the finger to stop rotating.
+  pointer.spin = Math.abs(dx) >= 28 ? Math.sign(dx) : 0
+  pointer.flip = Math.abs(dy) >= 32 ? -Math.sign(dy) : 0
 }
 canvas.onlostpointercapture = (e) => {
   if (pointer?.id === e.pointerId) pointer = null
@@ -364,8 +352,13 @@ function refresh() {
   }
   $('#setup .keys .steer').textContent = ride === 'sled' ? 'Steer' : 'Carve'
   $('#setup .keys i').textContent = ride === 'sled' ? 'Hop / throttle' : 'Jump / tuck'
+  $('#setup .keys').classList.toggle('freestyle', run === 'freestyle')
   $('#setup .touch').textContent =
-    ride === 'sled' ? 'Drag to steer · Hold Gas to accelerate' : 'Drag to carve · Hold Jump to tuck'
+    run === 'freestyle'
+      ? 'Drag in air to rotate · Lift to land'
+      : ride === 'sled'
+        ? 'Drag to steer · Hold Gas to accelerate'
+        : 'Drag to carve · Hold Jump to tuck'
   $('#records span').textContent = pending.ghost ? 'Ghost · ' + pending.ghost.name : 'Records'
   const best = bestFor(eventFor(pending))
   $('#best-name').textContent = best ? ' · ' + best.name : ''
@@ -459,8 +452,8 @@ $('#start').onclick = async () => {
           bell: 'Take the lit jumps or follow the winding piste.',
         }[id],
       freestyle: matchMedia('(pointer:coarse)').matches
-        ? 'Swipe sideways to spin or vertically to flip.'
-        : 'In air, X for 180°, ← → for 360°, ↑ ↓ to flip.',
+        ? 'Drag and hold to spin or flip. Lift to land.'
+        : 'Hold ← → to spin or ↑ ↓ to flip. Release to land.',
       race: 'Miss a gate and add two seconds.',
     }[mode]
     accumulator = 0
@@ -486,12 +479,10 @@ function run() {
       while (accumulator >= dt) {
         advance(r, {
           turn: pointer?.turn ?? heldSpin,
-          heldSpin,
-          heldFlip,
-          brake,
+          spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
+          flip: heldFlip || pointer?.flip || 0,
+          brake: brake && !r.air,
           jump,
-          spin,
-          flip,
           tuck: preload != null,
           drift: held('ShiftLeft', 'ShiftRight'),
           grab: grab || held('KeyG') || grabShifts.size > 0,
@@ -501,7 +492,6 @@ function run() {
         // stand up on landing without springing straight back off the snow.
         if (preload && r.air) preload.readyAt = r.time + 0.25
         if (!r.air && grabShifts.size) grabShifts.clear()
-        spin = flip = 0
         jump = false
         accumulator -= dt
       }

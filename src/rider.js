@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, Euler, Quaternion } from 'three'
 import { ski, pole, snowmobile, sledSki, sledDrive } from './equipment.js'
-import { clamp, ridingYaw } from './run.js'
+import { clamp, ridingYaw, ridingPitch } from './run.js'
 
 const { sin, cos, abs } = Math
 const black = [0.009, 0.014, 0.026, 8],
@@ -460,14 +460,13 @@ export function rider(b, ride = 'board') {
     const { x, s, y, turn, heading, air, impact } = r
     // Rotate the entire articulated pose around the rider's centre
     // of mass about the transverse axis of flight, even during a spin.
+    const somersault = ridingPitch(r)
     const flip =
-      r.flipDir &&
+      abs(somersault) > 0.0001 &&
       new Matrix4()
         .makeTranslation(x, y + 0.69, -s)
         .multiply(new Matrix4().makeRotationY(-heading))
-        .multiply(
-          new Matrix4().makeRotationX(r.flipDir * 2 * Math.PI * (r.flip - 0.052 * sin(2 * Math.PI * r.flip))),
-        )
+        .multiply(new Matrix4().makeRotationX(somersault))
         .multiply(new Matrix4().makeRotationY(heading))
         .multiply(new Matrix4().makeTranslation(-x, -y - 0.69, s))
     const put = (part, matrix) =>
@@ -623,7 +622,7 @@ export function rider(b, ride = 'board') {
         }
         continue
       }
-      const reach = 0.73 - r.tuck * 0.46 + fly * (r.direction || r.flipDir ? -0.42 : 0.8) + 0.28 * abs(lean)
+      const reach = 0.73 - r.tuck * 0.46 + fly * (r.spinInput || r.flipInput ? -0.42 : 0.8) + 0.28 * abs(lean)
       const leading = k * (1 - 2 * lookBack)
       const elbow = arm(
         shoulder,

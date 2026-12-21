@@ -26,7 +26,7 @@ for (const ride of ['skis', 'sled']) {
       advance(r, {
         jump: pop,
         tuck: r.s > 38 && r.s < 51,
-        spin: r.air && !r.spins ? 1 : 0,
+        spin: r.air && r.spin < 0.96 ? 1 : 0,
         grab: r.air > 0.2 && r.air < 0.65,
       })
     }

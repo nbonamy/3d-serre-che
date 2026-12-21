@@ -70,7 +70,7 @@ canvas {
 body:not([data-state='loading']) #loading,
 [data-state='loading'] nav,
 [data-state='loading'] main,
-body:not([data-state='riding']) :is(aside, #pause, #jump, #grab, #half-turn),
+body:not([data-state='riding']) :is(aside, #pause, #jump, #grab, #spin),
 [data-state='riding'] main,
 [data-state='welcome'] :is(nav, main),
 [data-state='finished'] :is(#restart, .hints),
@@ -108,7 +108,7 @@ button:active {
   transform: scale(0.97);
 }
 nav button,
-:is(#jump, #grab, #half-turn) {
+:is(#jump, #grab, #spin) {
   background: #0b1c3359;
   backdrop-filter: blur(8px);
   border-radius: 100%;
@@ -251,7 +251,7 @@ time {
   background: var(--orange);
   transform-origin: left;
 }
-:is(#jump, #grab, #half-turn) {
+:is(#jump, #grab, #spin) {
   position: absolute;
   right: 5vw;
   bottom: 24%;
@@ -268,7 +268,7 @@ time {
   }
 }
 @media (pointer: fine) {
-  :is(#jump, #grab, #half-turn),
+  :is(#jump, #grab, #spin),
   .hints.touch {
     display: none;
   }
@@ -350,11 +350,11 @@ time {
   text-shadow: 0 1px 5px #05233d;
   margin-bottom: 4px;
 }
-#half-turn {
+#spin {
   bottom: calc(24% + 80px);
   background: #103955ad;
 }
-#half-turn[hidden] {
+#spin[hidden] {
   display: none;
 }
 #grab {
@@ -363,6 +363,7 @@ time {
 body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   display: none;
 }
+#spin:active,
 #grab:active {
   background: var(--orange);
 }
@@ -437,7 +438,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   }
 }
 
-:is(#jump, #grab, #half-turn):disabled {
+:is(#jump, #grab, #spin):disabled {
   opacity: 0.45;
 }
 
@@ -658,6 +659,10 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   font: var(--display);
   font-size: clamp(24px, 2.5vw, 36px);
   margin-top: 5px;
+}
+#setup .keys.freestyle > :not(.air-keys),
+#setup .keys:not(.freestyle) .air-keys {
+  display: none;
 }
 #setup .hints {
   color: #cfdaea;

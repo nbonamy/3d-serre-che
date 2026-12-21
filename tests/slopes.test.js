@@ -200,7 +200,7 @@ test('all four new parks have a line for combining tricks without collisions', (
         turn: steer(r, aim),
         jump,
         tuck: remaining < 14 && !jump,
-        spin: !r.spins && r.air ? 1 : 0,
+        spin: r.air && r.spin < 0.96 ? 1 : 0,
         grab: r.air > 0.3 && r.air < 0.68,
       })
     }
