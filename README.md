@@ -44,7 +44,9 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 
 Tucking adds a little speed and widens your turns. Hold through a crest to stay low and soften the landing. Release just before the lip for extra air or on approach to clear a low obstacle. On open snow, release a long tuck to stand up and turn more sharply.
 
-Start a trick once the board clears the snow by 50 cm. On touch, look for the Jump button to change to 360. Combine axes for a spinning flip. In Freestyle, tap again in the second half of a rotation to queue another. Finish rotating and release grabs before touchdown.
+Tricks open at 1.75 m above the snow and close just before landing. Hold a direction through takeoff to start one rotation when there’s enough time to land it. Combine axes for a spinning flip. In Freestyle, tap again in the second half of a rotation to queue another.
+
+Tap Space or the on-screen 360 button to spin. Hold it in the air to tuck immediately and cushion the landing. Finish rotating and release grabs before touchdown.
 
 Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or restore the HUD.
 

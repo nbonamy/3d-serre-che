@@ -141,20 +141,21 @@ test('jumping a boulder earns speed instead of a collision', () => {
 })
 
 test('commit to a spin early enough to land it', () => {
-  function trick(delay) {
-    return ride(
-      (r) => ({
-        tuck: r.time < 0.5,
-        jump: Math.abs(r.time - 0.5) < dt / 2 || Math.abs(r.time - delay - 0.5) < dt / 2,
-      }),
-      1.55,
-    ).r
+  const clean = start('freeride')
+  while (clean.s < 104) advance(clean, { tuck: true })
+  advance(clean, { jump: true })
+  while (clean.air && !canTrick(clean)) advance(clean, {})
+  assert.ok(canTrick(clean))
+  const initialChain = clean.chain
+  const late = { ...clean }
+  while (late.air < 0.8 && late.air) advance(late, {})
+  assert.ok(canTrick(late))
+  for (const r of [clean, late]) {
+    advance(r, { jump: true })
+    while (r.air) advance(r, {})
   }
-  const clean = trick(0.1),
-    late = trick(0.43)
-  assert.equal(clean.air, 0)
   assert.equal(clean.move, '360')
-  assert.equal(clean.chain, 1)
+  assert.equal(clean.chain, initialChain + 1)
   assert.equal(late.chain, 0)
   assert.ok(late.speed < clean.speed - 3)
   assert.equal(late.move, 'Rough landing')
@@ -347,11 +348,25 @@ test('both axes rotate independently with no midair steering, and pay only on la
     assert.match(r.move, sign > 0 ? /360 \+ Backflip/ : /360 \+ Frontflip/)
   }
 })
-test('late flips crash and a held steering axis alone never initiates a trick', () => {
+test('held keys cross takeoff once, and a second rotation requires a fresh press', () => {
   const r = start('freestyle')
-  advance(r, { jump: true })
-  for (let i = 0; i < 48; i++) advance(r, { turn: 1 })
-  assert.equal(r.spins, 0)
+  while (r.s < 52) advance(r, { tuck: r.s > 35 })
+  const held = { heldSpin: -1, heldFlip: 1 }
+  advance(r, { ...held, jump: true })
+  while (r.air && !canTrick(r)) advance(r, held)
+  assert.equal(r.spins + r.flips, 0)
+  advance(r, held)
+  assert.equal(r.direction, 1)
+  assert.equal(r.flipDir, -1)
+  while (r.air) advance(r, held)
+  assert.equal(r.move, '360 + Frontflip')
+})
+
+test('late flips still risk a rough landing', () => {
+  const r = start('freestyle')
+  while (!r.air && r.s < 60) advance(r, {})
+  while (r.air && r.air < 0.8) advance(r, {})
+  assert.ok(canTrick(r))
   advance(r, { flip: 1 })
   while (r.air) advance(r, {})
   assert.equal(r.move, 'Rough landing')
@@ -414,24 +429,39 @@ test('a rotation takes more than half a second and a missed landing keeps moment
   assert.ok(r.speed >= speed * 0.84)
 })
 
-test('tricks require half a metre of clearance on both takeoff and approach', () => {
+test('ordinary hops and absorbed rollers never enable figure keys', () => {
+  for (const ride of ['board', 'skis', 'sled']) {
+    const r = start('freestyle', 'ambre', ride)
+    let peak = 0
+    advance(r, { jump: true })
+    while (r.s < 78) {
+      if (r.air) {
+        peak = Math.max(peak, r.y - r.course.height(r.x, r.s))
+        assert.ok(!canTrick(r))
+      }
+      advance(r, { tuck: true, spin: 1, flip: -1, grab: true, jump: !!r.air })
+      assert.equal(r.spins + r.flips + r.grabTime, 0)
+    }
+    assert.ok(peak > 0.5)
+    assert.equal(r.points, 0)
+  }
+})
+
+test('tricks need 1.75 m of clearance and close early on the descent', () => {
   const r = start('freestyle')
+  while (r.s < 52) advance(r, { tuck: true })
   advance(r, { jump: true })
-  const tricks = { spin: 1, flip: -1, grab: true, jump: true }
-  while (r.air && r.y - r.course.height(r.x, r.s) < 0.5) advance(r, tricks)
-  assert.ok(r.air)
-  advance(r, {})
-  assert.equal(r.spins + r.flips + r.grabTime, 0)
-  const high = { ...r }
-  advance(high, tricks)
-  assert.equal(high.spins, 1)
-  assert.equal(high.flips, 1)
-  assert.ok(high.grabTime > 0)
-  while (r.y - r.course.height(r.x, r.s) >= 0.5) advance(r, {})
-  assert.ok(r.air)
-  while (r.air) advance(r, tricks)
-  assert.equal(r.move, '')
+  const clearance = () => r.y - r.course.height(r.x, r.s)
+  while (r.air && clearance() < 1.75) {
+    assert.ok(!canTrick(r))
+    advance(r, {})
+  }
+  assert.ok(canTrick(r))
+  while (canTrick(r)) advance(r, {})
+  assert.ok(clearance() > 1.75)
+  while (r.air) advance(r, { spin: 1, flip: -1, grab: true, jump: true })
   assert.equal(r.points, 0)
+  assert.notEqual(r.move, 'Rough landing')
 })
 
 test('a sustained tuck adds a small speed advantage on the opening straight', () => {
@@ -529,9 +559,25 @@ test('holding a tuck absorbs natural jumps in every mode without killing forward
   }
 })
 
+test('a last-moment tuck cushions the landing immediately without a new rotation', () => {
+  const r = start('freestyle')
+  while (!canTrick(r) && r.s < 65) advance(r, {})
+  assert.ok(canTrick(r))
+  const upright = { ...r }
+  while (upright.air) advance(upright, {})
+  while (r.time < upright.time - 0.1) advance(r, {})
+  assert.ok(r.air && !canTrick(r))
+  advance(r, { tuck: true })
+  assert.ok(r.tuck > 0)
+  while (r.air) advance(r, { tuck: true })
+  assert.ok(r.impact < upright.impact * 0.7)
+  assert.equal(r.time, upright.time)
+  assert.equal(r.points, 0)
+})
+
 test('staying tucked cushions touchdown without changing the flight or saving a held grab', () => {
   const r = start('freestyle')
-  while (!canTrick(r) && r.s < 60) advance(r, { tuck: r.s > 38 })
+  while (!canTrick(r) && r.s < 65) advance(r, {})
   assert.ok(canTrick(r))
   const tucked = { ...r }
   const missed = { ...r }

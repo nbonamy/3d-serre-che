@@ -101,20 +101,12 @@ function mute() {
 }
 function updateStats() {
   const clear = canTrick(r)
-  jumpButton.disabled = !preload && !!r.air && !clear
   $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
-  jumpButton.textContent = preload
-    ? ready
-      ? 'Release'
-      : r.ride === 'sled'
-        ? 'Power'
-        : 'Tuck'
-    : clear
-      ? '360'
-      : r.ride === 'sled'
-        ? 'Gas'
-        : 'Jump'
+  const tuckLabel = r.ride === 'sled' ? 'Power' : 'Tuck'
+  if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
+  else if (r.air) jumpButton.textContent = clear ? '360' : tuckLabel
+  else jumpButton.textContent = r.ride === 'sled' ? 'Gas' : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
@@ -160,14 +152,15 @@ $('#audio').onclick = mute
 // natural takeoff must never turn its release into an accidental spin.
 function pressJump(id) {
   if (!active() || preload != null) return
-  if (canTrick(r)) jump = true
-  else if (!r.air) preload = { id, startedAt: r.time, readyAt: r.time }
+  // Start loading immediately, even in flight. Only a short tap made
+  // entirely inside the trick window counts as a request to spin.
+  preload = { id, startedAt: r.time, readyAt: r.time + (r.air ? 0.25 : 0), airborneTap: canTrick(r) }
 }
 function releaseJump(id) {
   if (preload?.id !== id) return
-  if (active() && !r.air && r.time >= preload.readyAt) {
-    jump = r.time - preload.startedAt <= 0.22 || canPop(r)
-  }
+  const tap = r.time - preload.startedAt <= 0.22
+  if (active() && tap && preload.airborneTap && canTrick(r)) jump = true
+  else if (active() && !r.air && r.time >= preload.readyAt) jump = tap || canPop(r)
   preload = null
 }
 const jumpButton = $('#jump')
@@ -202,23 +195,22 @@ addEventListener('keydown', (e) => {
     else if (state === 'paused') ride()
     return
   }
-  if (['KeyG', 'ShiftLeft', 'ShiftRight'].includes(c) && !canTrick(r)) return
-  if (active() && canTrick(r)) {
-    if (['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(c)) {
-      spin = c === 'KeyA' || c === 'ArrowLeft' ? -1 : 1
-      return
-    }
-    if (['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'].includes(c)) {
-      flip = c === 'KeyW' || c === 'ArrowUp' ? 1 : -1
-      return
-    }
+  // Keep the key down across transitions. Also queue fresh presses so a
+  // tap between physics steps still registers, including a second spin.
+  const forward = c === 'KeyW' || c === 'ArrowUp'
+  const inWindow = active() && canTrick(r)
+  if (inWindow) {
+    if (c === 'KeyA' || c === 'ArrowLeft') spin = -1
+    if (c === 'KeyD' || c === 'ArrowRight') spin = 1
+    if (forward) flip = 1
+    if (c === 'KeyS' || c === 'ArrowDown') flip = -1
   }
   if (
     !active() &&
     ['Enter', 'Space', 'ArrowUp', 'KeyW', 'ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(c)
   ) {
     ride()
-  } else if (active() && (c === 'Space' || c === 'ArrowUp' || c === 'KeyW')) pressJump(c)
+  } else if (active() && (c === 'Space' || (forward && !inWindow))) pressJump(c)
   keys.add(c)
 })
 addEventListener('keyup', (e) => {
@@ -400,14 +392,18 @@ function run() {
     if (picker.open || state === 'loading') return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
-    const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
+    const back = held('ArrowDown', 'KeyS')
+    const brake = back || !!pointer?.brake
     if (active()) {
-      const turn = pointer?.turn ?? Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
+      const heldSpin = Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
+      const heldFlip = Number(held('ArrowUp', 'KeyW')) - Number(back)
       const before = r.hits
       accumulator += delta
       while (accumulator >= dt) {
         advance(r, {
-          turn,
+          turn: pointer?.turn ?? heldSpin,
+          heldSpin,
+          heldFlip,
           brake,
           jump,
           spin,

@@ -106,9 +106,18 @@ function dodge(r) {
   r.hazard++
 }
 
-// Use local clearance so a bump or the last few centimetres of a landing
-// cannot turn a steering input into a new rotation.
-export const canTrick = (r) => r.air > 0 && r.y - r.course.height(r.x, r.s) >= 0.5
+const gravity = 15.8
+
+// Check against the runout, including the drop of the hillside. A fast
+// descent can be well above the minimum height just before touchdown.
+function aboveSnow(r, seconds) {
+  const x = r.x + r.speed * sin(r.heading) * seconds
+  const s = r.s + r.speed * cos(r.heading) * seconds
+  return r.y + seconds * (r.vy - 0.5 * gravity * (seconds + dt)) > r.course.height(x, s)
+}
+
+export const canTrick = (r) =>
+  r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1.75 && aboveSnow(r, 0.32)
 
 // Project the current line onto the lip. Use time to the crest so that
 // a faster run-in gives the player the same opportunity to extend.
@@ -250,7 +259,8 @@ function carve(r, bank, brake) {
   r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop), r.finished ? 0 : 4, ceiling)
 }
 
-function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, brake = false, grab = false }) {
+function move(r, input) {
+  const { turn = 0, tuck, jump, spin, flip, brake, grab = false, heldSpin, heldFlip } = input
   const { height, width, centre, finish, icy } = r.course
   const park = r.mode === 'freestyle'
   const clear = canTrick(r)
@@ -268,13 +278,23 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
   // change still loads the opposite edge as quickly as the initial turn.
   r.turn = approach(r.turn, turn, turn === 0 ? (r.ride === 'skis' ? 4.6 : 3.25) : 10, dt)
   const preload = r.tuck
-  r.tuck = approach(r.tuck, tuck && !brake ? 1 : 0, tuck ? 5 : 12, dt)
+  // Pull the knees up quickly for landing. Keep the slower buildup on snow.
+  const tuckRate = r.air && r.ride !== 'sled' ? 11 : 5
+  r.tuck = approach(r.tuck, tuck && !brake ? 1 : 0, tuck ? tuckRate : 12, dt)
+  const inertia = r.ride === 'sled' ? 1.26 : 1
+  const spinTime = inertia * (park ? 0.88 : 0.78)
+  const flipTime = inertia * (park ? 0.97 : 0.84)
   // Spin and somersault are independent. Buffer one follow-up input
   // per axis in the latter half of a rotation in the trick park.
   if (clear) {
-    const twist = spin || (jump ? Math.sign(r.turn) || 1 : 0)
+    // Carry a held key into one rotation only when there's room to land it.
+    // Fresh taps still allow deliberate late tricks and freestyle combos.
+    let twist = spin || (jump ? Math.sign(r.turn) || 1 : 0)
+    let pitch = flip
+    if (!twist && heldSpin && !r.spins && aboveSnow(r, spinTime)) twist = heldSpin
+    if (!pitch && heldFlip && !r.flips && aboveSnow(r, flipTime)) pitch = heldFlip
     if (twist && (!r.direction || (park && r.spin > 0.56))) r.nextSpin = -twist
-    if (flip && (!r.flipDir || (park && r.flip > 0.56))) r.nextFlip = -flip
+    if (pitch && (!r.flipDir || (park && r.flip > 0.56))) r.nextFlip = -pitch
     if (r.nextSpin && (!r.direction || r.spin === 1)) {
       r.direction = r.nextSpin
       r.nextSpin = r.spin = 0
@@ -286,13 +306,12 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
       r.flips++
     }
   }
-  const inertia = r.ride === 'sled' ? 1.26 : 1
   if (r.direction) {
-    r.spin = clamp(r.spin + dt / (r.air ? inertia * (park ? 0.88 : 0.78) : 0.21))
+    r.spin = clamp(r.spin + dt / (r.air ? spinTime : 0.21))
     if (!r.air && r.spin === 1) r.spin = r.direction = 0
   }
   if (r.flipDir) {
-    r.flip = clamp(r.flip + dt / (r.air ? inertia * (park ? 0.97 : 0.84) : 0.23))
+    r.flip = clamp(r.flip + dt / (r.air ? flipTime : 0.23))
     if (!r.air && r.flip === 1) r.flip = r.flipDir = 0
   }
   if (!r.air) {
@@ -346,7 +365,7 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
     r.board = approach(r.board, r.heading + 0.38 * r.turn, 5, dt)
     r.yawRate = r.pressure = r.slip = 0
     r.lean = approach(r.lean, r.turn * 0.5, 6, dt)
-    r.vy -= 15.8 * dt
+    r.vy -= gravity * dt
     r.y += r.vy * dt
     if (r.y <= ground) {
       r.impact = clamp(r.air * 1.1) * (1 - 0.55 * r.tuck)

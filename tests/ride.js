@@ -137,10 +137,11 @@ try {
     () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.102,
   )
   assert.equal(await page.textContent('#jump'), 'Release')
+  await key.down('ArrowLeft')
   await key.up('Space')
   await page.waitForFunction(
     () => {
-      if (!document.querySelector('#jump').disabled) return false
+      if (document.querySelector('#jump').textContent !== 'Tuck') return false
       for (const type of ['keydown', 'keyup'])
         window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowDown' }))
       return true
@@ -149,8 +150,8 @@ try {
     { timeout: 1500 },
   )
   await page.waitForFunction(() => document.querySelector('#jump').textContent === '360')
-  await page.waitForTimeout(25)
-  await key.press('Space')
+  await page.waitForFunction(() => document.querySelector('#move').textContent.startsWith('360 ·'))
+  await key.up('ArrowLeft')
   await page.waitForFunction(
     () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.11,
   )
@@ -272,7 +273,26 @@ try {
   assert.equal(await phone.getAttribute('body', 'data-state'), 'riding')
   await phone.keyboard.press('r')
   await phone.tap('#jump')
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === '360')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
+  assert.equal(await phone.isDisabled('#jump'), false)
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
+  assert.equal(await phone.textContent('time'), '0 pts')
+  // Press while the 360 shortcut is still available on the way down.
+  // Tuck immediately and stay tucked through contact without a spin or rebound.
+  await phone.waitForFunction(() => document.querySelector('#move').textContent === 'Air · 0.9s')
+  assert.equal(await phone.textContent('#jump'), '360')
+  await phone.keyboard.down('Space')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck', null, {
+    timeout: 150,
+  })
+  assert.match(await phone.textContent('#move'), /^Air ·/)
+  await phone.waitForTimeout(700)
+  assert.equal(await phone.textContent('#jump'), 'Tuck')
+  await phone.keyboard.up('Space')
+  await phone.waitForTimeout(150)
+  assert.equal(await phone.textContent('#jump'), 'Jump')
+  assert.doesNotMatch(await phone.textContent('#move'), /360|Rough landing/)
+  assert.equal(await phone.textContent('time'), '0 pts')
   await otherModes
   await phone.keyboard.press('Escape')
   // Switch courses while paused and keep the selected mode through
