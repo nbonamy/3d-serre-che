@@ -14,23 +14,52 @@ export function zone(s, from, to, ramp) {
 export const chute = (s) => zone(s, 115, 352, 72)
 export const glacier = (s) => zone(s, 503, 698, 55)
 export const glade = (s) => zone(s, 307, 548, 49) + zone(s, 711, 1030, 60)
-export const width = (s) =>
-  14 +
-  1.4 * cos(s * 0.046) -
-  6 * chute(s) +
-  3.6 * glade(s) -
-  3 * glacier(s) +
-  3 * zone(s, 40, 129, 35) -
-  4.8 * zone(s, 677, 765, 38)
+// The piste is groomed up to the markers. Across them the snow rolls
+// into banks, stands of trees, canyon walls and village streets.
+function shoulders(id, groomed, finish) {
+  return (s, side = 0) => {
+    const w = groomed(s)
+    if (!side) return w
+    let extra
+    if (id === 'birch') extra = 7 + 16 * zone(s, 1550, 2000, 74)
+    else if (id === 'gorge') extra = 3.5 + 2.4 * (1 + sin(0.048 * s + side * 1.7))
+    else if (id === 'bell') extra = 4.5 + 4 * (zone(s, 140, 220, 40) + zone(s, 1160, 1320, 42))
+    else if (id === 'cape') extra = 5.5 + 2.3 * sin(0.039 * s + side * 1.3)
+    else extra = 9 - 5 * chute(s) - (side > 0 ? 7 : 3) * glacier(s)
+    return w + extra * clamp((finish - s - 8) / 60)
+  }
+}
+
+export const width = shoulders(
+  'ambre',
+  (s) =>
+    14 +
+    1.4 * cos(s * 0.046) -
+    6 * chute(s) +
+    3.6 * glade(s) -
+    3 * glacier(s) +
+    3 * zone(s, 40, 129, 35) -
+    4.8 * zone(s, 677, 765, 38),
+  finish,
+)
 export const iceCentre = (s) => 3.5 - 2 * sin(s * 0.105)
 export const iceWidth = (s) => Math.min(7.7 + 1.5 * sin(s * 0.081), (s - 542) * 0.43, (665 - s) * 0.4)
 export const icy = (x, s) => abs(x - centre(s) - iceCentre(s)) < iceWidth(s)
 export const lips = [108, 245, 423, 515, 716, 849, 951]
 
 const kickers = [55, 151, 257, 371, 479, 582, 681, 795, 910]
+// Roll off the quadratic bank at the edge so a crossing is playable.
+// Physics, board tracks and the rendered terrain share this profile.
+function shoulderHeight(id, d, s, side) {
+  const snow = id === 'birch' ? 1 - zone(s, 1590, 2000, 50) : 1
+  const lip = (id === 'gorge' ? 0.74 : 0.4) * Math.min(d, 1.6)
+  return snow * (lip + d * (id === 'cape' ? -0.2 : 0.08) + 0.22 * sin(d * 0.74) * cos(s * 0.23 + side))
+}
 export function height(x, s, park = false) {
-  const u = x - centre(s),
+  const dx = x - centre(s)
+  const u = clamp(dx, -width(s), width(s)),
     side = abs(u)
+  x = centre(s) + u
   const bank = Math.max(0, side - width(s) * 0.61)
   let y = -s * 0.302 + 1.65 * sin(s * 0.043) - 1.1 * sin(s * 0.072) + 0.32 * sin(s * 0.126)
   y += 0.15 * sin(x * 0.45 + s * 0.057) + 0.08 * cos(x * 0.74 - s * 0.2) + u * 0.042 * sin(s * 0.043)
@@ -52,7 +81,7 @@ export function height(x, s, park = false) {
       y += shape * (1.35 + 0.28 * sin(lip)) * (1 - clamp((side - 4) / 9))
     }
   }
-  return y
+  return y + shoulderHeight('ambre', abs(dx - u), s, Math.sign(dx))
 }
 
 export const gateRadius = 3.6
@@ -814,7 +843,8 @@ const obstacleSize = {
 }
 
 function buildCourse(slope, mode) {
-  const { id, centre, width, finish, grade, profile, radius } = slope
+  const { id, centre, finish, grade, profile, radius } = slope
+  const width = shoulders(id, slope.width, finish)
   const park = mode === 'freestyle'
   const race = mode === 'race'
   const jumps = slope.jumps.map(([s, offset, rise, type]) => {
@@ -857,7 +887,9 @@ function buildCourse(slope, mode) {
         }),
     )
   function height(x, s) {
-    const u = x - centre(s)
+    const dx = x - centre(s)
+    const u = clamp(dx, -width(s), width(s))
+    x = centre(s) + u
     const shoulder = id === 'birch' ? 1 - zone(s, 1590, 2000, 50) : 1
     let y = -s * grade + profile(u, s) + shoulder * 0.046 * Math.max(0, abs(u) - width(s) * 0.69) ** 2
     for (const jump of jumps) {
@@ -871,7 +903,7 @@ function buildCourse(slope, mode) {
       else face = t < 0 ? Math.max(0, 1 + t / 16) ** 2 : Math.max(0, 1 - t / 6) ** 2
       y += jump.rise * face * zone(side, -radius, radius, radius * 0.53)
     }
-    return y
+    return y + shoulderHeight(id, abs(dx - u), s, Math.sign(dx))
   }
   return {
     id,

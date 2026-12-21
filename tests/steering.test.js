@@ -108,3 +108,31 @@ test('a roller just ahead of a kicker cannot hide a valid pop window', () => {
   }
   assert.ok(canPop(r))
 })
+
+test('original terrain lets every ride leave the trail and bank back onto it', () => {
+  for (const id of ['ambre', 'cape', 'birch', 'bell', 'gorge']) {
+    for (const ride of ['board', 'skis', 'sled']) {
+      const r = start('freeride', id, ride)
+      const c = r.course
+      for (const side of [-1, 1]) {
+        const s = 85
+        const reach = c.width(s, side)
+        assert.ok(reach >= c.width(s) + 3, id)
+        Object.assign(r, {
+          s,
+          x: c.centre(s) + side * (c.width(s) + 1.5),
+          heading: -side * 0.68,
+          board: -side * 0.68,
+          speed: 15,
+          air: 0,
+        })
+        r.y = c.height(r.x, r.s)
+        r.vy =
+          (c.height(r.x + Math.sin(r.heading) * 0.1, r.s + Math.cos(r.heading) * 0.1) - r.y) * r.speed * 10
+        run(r, 0.5)
+        assert.equal(r.blocked, 0, id)
+        assert.ok(side * (r.x - c.centre(r.s)) < c.width(r.s), id + ' failed to rejoin')
+      }
+    }
+  }
+})

@@ -190,7 +190,7 @@ function village(course, base, mesh) {
   const { ground, random, fir } = mesh
   const mid = base + 10
   const side = base % 40 ? -1 : 1
-  const post = centre(mid) + side * (width(mid) + 0.65)
+  const post = centre(mid) + side * (width(mid, side) + 0.65)
   const high = ground(post, mid) + 4.2
   beam(mesh, post, high - 2.6, mid, 0.12, 5.3, 0.12, frame)
   beam(mesh, post, high, mid, 0.33, 0.59, 0.33, bulb)
@@ -202,7 +202,7 @@ function village(course, base, mesh) {
       const s = mid + random() * 6
       chalet(
         mesh,
-        centre(s) + sign * (width(s) + 8 + random() * 3),
+        centre(s) + sign * (width(s, sign) + 8 + random() * 3),
         s,
         clock ? 5 : 6 + random() * 3,
         clock ? 18 : 4 + random() * 5,
@@ -212,7 +212,7 @@ function village(course, base, mesh) {
     }
     for (let i = 0; i < (town ? 6 : 21); i++) {
       const s = base + random() * 20
-      fir(centre(s) + sign * (width(s) + 3 + random() * 30), s, 5 + random() * 8)
+      fir(centre(s) + sign * (width(s, sign) + 3 + random() * 30), s, 5 + random() * 8)
     }
   }
   for (const j of jumps) {
@@ -255,15 +255,15 @@ export function scenery(course, base, mesh) {
       const s = mid + random() * 10
       for (let i = 0; i < 14; i++) {
         const d = s + random() * 12 - 6
-        const u = width(d) + 3.2 + random() * 7
+        const u = width(d, sign) + 3.2 + random() * 7
         basalt(mesh, centre(d) + sign * u, d, 0.79 + random() * 1.8, 3 + mass * (4 + random() * 10))
       }
-      crag(centre(s) + sign * (width(s) + 3.5), s, 2.8, 4.6, false)
+      crag(centre(s) + sign * (width(s, sign) + 3.5), s, 2.8, 4.6, false)
     } else if (id === 'birch') {
       const lake = zone(base + 10, 1540, 2000, 100)
       for (let i = 0; i < 26; i++) {
         const s = base + random() * 20
-        const x = centre(s) + sign * (width(s) + 1.6 + 31 * lake + random() ** 1.5 * 39)
+        const x = centre(s) + sign * (width(s, sign) + 1.6 + 31 * lake + random() ** 1.5 * 39)
         const h = 6 + random() * 10
         if (i < 5) birchTree(x, ground(x, s), s, h, mesh)
         else fir(x, s, h)
@@ -279,7 +279,7 @@ export function scenery(course, base, mesh) {
 // from bank to pier and the warm lanterns mark the solid centre support.
 export function footbridge(course, mesh, x, s) {
   const mid = course.centre(s)
-  const span = course.width(s) + 4
+  const span = Math.max(course.width(s, 1), course.width(s, -1)) + 4
   const y = course.height(mid, s) + 10.5
   for (const post of [x, mid - span, mid + span]) {
     beam(mesh, post, y - 6, s, 2.7, 12, 2.2, wood)

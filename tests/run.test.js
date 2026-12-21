@@ -23,7 +23,7 @@ function ride(input, time = 100) {
     peak = 0
   while (!r.finished && r.time < time) {
     advance(r, input(r))
-    assert.ok(Math.abs(r.x - centre(r.s)) <= width(r.s) + 0.01)
+    assert.ok(Math.abs(r.x - centre(r.s)) <= width(r.s, Math.sign(r.x - centre(r.s))) + 0.01)
     assert.ok(r.y >= height(r.x, r.s) - 1e-6)
     if (r.air) flight += dt
     peak = Math.max(peak, r.y - height(r.x, r.s))
@@ -267,13 +267,14 @@ test('linking full edge turns keeps speed and contact through the glades', () =>
     wall = 0
   while (!r.finished && r.time < 80) {
     // Shorten the outside carve as the trail bends away.
-    const aim = centre(r.s + 12) - r.x - r.heading * 10
-    advance(r, { turn: Math.sign(Math.cos(r.time * 3) + 0.1 * aim) })
+    const aim = centre(r.s + 16) - r.x - r.heading * 18
+    advance(r, { turn: Math.sign(Math.cos(r.time * 4.5) + 0.8 * aim) })
     if (r.air) flight += dt
-    if (Math.abs(r.x - centre(r.s)) >= width(r.s) - 0.001) wall += dt
+    if (r.blocked) wall += dt
   }
   assert.ok(flight / r.time < 0.32, String(flight))
-  assert.ok(wall / r.time < 0.09, String(wall))
+  assert.equal(wall, 0)
+  assert.equal(r.collisions, 0)
   assert.ok(r.finished && r.time < 54, String(r.time))
   const passive = start('freeride')
   while (!passive.finished && passive.time < 80) advance(passive, { tuck: true })

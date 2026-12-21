@@ -30,7 +30,9 @@ export function village(b, c, night) {
           n = y + j + rand() * 5
         if (Math.hypot(i, j) > r || rand() < 0.23) continue
         const p = c.locate(e, n)
-        if (p.s > -18 && p.s < c.finish + 72 && Math.abs(p.x - c.centre(p.s)) < c.width(p.s) + 16) continue
+        const offset = p.x - c.centre(p.s)
+        if (p.s > -18 && p.s < c.finish + 72 && Math.abs(offset) < c.width(p.s, Math.sign(offset)) + 16)
+          continue
         if (c.lifts.some((l) => l.points.some((v) => Math.hypot(v.e - e, v.n - n) < 16))) continue
         const level = c.ground(e, n)
         const steep = Math.hypot(

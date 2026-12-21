@@ -11,8 +11,9 @@ const yellow = [1.32, 0.42, 0.023, 8]
 export function nightRun(c) {
   const lamps = []
   for (let s = 1518, i = 0; s < c.finish; s += 53, i++) {
-    const side = s > 2980 || i % 2 ? -1 : 1
-    const { e, n } = c.world(c.centre(s) + side * (c.width(s) + 0.8), s)
+    let side = s > 2980 || i % 2 ? -1 : 1
+    if (c.width(s, side) > 37 && c.width(s, -side) < c.width(s, side)) side = -side
+    const { e, n } = c.world(c.centre(s) + side * (c.width(s, side) + 0.8), s)
     const y = c.ground(e, n)
     const q = s + 12,
       aim = c.world(c.centre(q), q)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { decode, buildTour } from '../src/tour/course.js'
-import { advance, clamp, coast, dt, start } from '../src/run.js'
+import { advance, canPop, canTrick, clamp, coast, dt, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
 
 import { tour } from '../src/tour/index.js'
@@ -113,22 +113,33 @@ for (const settings of Object.values(tour)) {
       for (const ride of ['board', 'skis', 'sled']) {
         const r = start(mode, course, ride)
         const record = recorder()
-        let air = 0
+        let popped = false
+        let inReach = false
+        const kickers = course.jumps.filter((j) => !j.roller)
+        let ramp = 0
         while (!r.finished && r.time < finish / 7) {
           const at = r.s + Math.max(14, 0.95 * r.speed)
-          const goal =
-            mode === 'race' ? course.gates[r.next] : course.jumps.find((j) => !j.roller && j.s > r.s)
+          const goal = mode === 'race' ? course.gates[r.next] : kickers[ramp]
           const line =
             course.centre(at) + (goal ? clamp(1 - (goal.s - at) / 42) * (goal.x - course.centre(goal.s)) : 0)
           const bend = course.yaw(at) - course.yaw(r.s)
           const turn = clamp(0.15 * (line - r.x - r.heading * r.speed * 0.47 + r.speed * bend * 0.55), -1, 1)
-          advance(r, { turn })
-          if (r.air) air += dt
+          const lip = mode === 'freestyle' && goal && goal.s - r.s <= 12
+          const jump = lip && !popped && goal.s - r.s <= 2.4 && canPop(r)
+          if (jump) popped = true
+          advance(r, { turn, jump, tuck: lip && !popped })
+          if (lip && r.s >= goal.s) {
+            assert.ok(popped && Math.abs(r.x - goal.x) < goal.radius * 0.65, ride + ' missed ' + goal.s)
+            if (ramp) assert.ok(inReach, ride + ' no trick height at ' + kickers[ramp - 1].s)
+            ramp++
+            popped = inReach = false
+          }
+          if (ramp && r.s - kickers[ramp - 1].s < 42 && canTrick(r)) inReach = true
           record(r)
         }
         assert.equal(r.s, finish, ride + ' stuck at ' + r.s)
         assert.ok(validTrail(record(r), course), ride + ' replay')
-        if (mode === 'freestyle') assert.ok(air > 2, ride + ' missed the park')
+        if (mode === 'freestyle') assert.ok(ramp === kickers.length && inReach, ride + ' missed the park')
         if (mode === 'race') assert.ok(r.hits >= r.next * 0.25, ride + ' missed most gates')
         const end = r.time
         for (let i = 0; i < 800; i++) coast(r)
@@ -303,6 +314,75 @@ test('Homeward Bound traverses the ridge, opens into the bowl and stops before t
       assert.ok(r.vy < -10, 'lost the downhill velocity crossing the line')
       for (let i = 0; i < 800; i++) coast(r)
       assert.ok(r.y > 1478 && r.speed === 0 && !r.air, ride + ' overran P4 at ' + r.s + ' / ' + r.y)
+    }
+  }
+})
+
+test('a straight line over the east ridge cuts the inside of Corbet’s and rejoins before the drop', () => {
+  const c = buildTour(data('corbet'), 'freeride', tour.corbet)
+  for (const ride of ['board', 'skis', 'sled']) {
+    const r = start('freeride', c, ride)
+    let cut = 0,
+      distance = 0
+    while (r.s < 205 && r.time < 25) {
+      advance(r, { turn: 0 })
+      distance += r.speed * dt
+      cut = Math.max(cut, r.x - c.centre(r.s) - c.width(r.s))
+      assert.equal(r.blocked, 0, ride + ' hit an invisible wall at ' + r.s)
+      assert.ok(Math.abs(r.heading + c.yaw(r.s) - c.yaw(0)) < 1e-6)
+    }
+    assert.ok(cut > 6 && distance < 201, ride + ' took the long way')
+    assert.ok(r.s >= 205 && Math.abs(r.x - c.centre(r.s)) < 4)
+    assert.equal(r.collisions, 0)
+  }
+})
+
+test('inside lines open into powder and follow the surveyed snow', () => {
+  for (const settings of Object.values(tour)) {
+    const grid = data(settings.id)
+    const c = buildTour(grid, 'race', settings)
+    assert.ok(settings.cuts?.length, settings.id)
+    for (const [from, apex, end, extra] of settings.cuts) {
+      const side = Math.sign(extra)
+      assert.ok(c.width(apex, side) > c.width(apex) + 2, settings.id + ' ' + apex)
+      for (let s = from; s < end; s += 2) {
+        const w = c.width(s, side)
+        if (w <= c.width(s) + 0.1) continue
+        const x = c.centre(s) + side * w
+        const p = c.world(x, s),
+          q = c.world(x, s + 0.2)
+        assert.ok(
+          (q.e - p.e) * Math.sin(p.bearing) + (q.n - p.n) * Math.cos(p.bearing) > 0.04,
+          settings.id + ' fold ' + s,
+        )
+        assert.ok(c.terrain.sample(p.e, p.n, true) <= 0, settings.id + ' trees ' + s)
+        assert.ok(c.depth(x, s) > c.depth(c.centre(s), s))
+        assert.equal(c.height(x, s), grid.sample(p.e, p.n))
+      }
+    }
+  }
+})
+
+test('open snow on either side of every World Tour run stays rideable between the turns', () => {
+  for (const settings of Object.values(tour)) {
+    const c = buildTour(data(settings.id), 'freeride', settings)
+    for (const side of [-1, 1]) {
+      let extra = 0
+      for (let s = 40; s < c.finish - 40; s += 4) {
+        const w = c.width(s, side)
+        if (w >= c.width(s) + 3) extra += 4
+        if (w <= c.width(s) + 0.05) continue
+        const x = c.centre(s) + side * w
+        const p = c.world(x, s),
+          q = c.world(x, s + 0.1)
+        assert.ok(
+          (q.e - p.e) * Math.sin(p.bearing) + (q.n - p.n) * Math.cos(p.bearing) > 0.015,
+          settings.id + ' fold ' + s,
+        )
+        assert.ok(c.terrain.sample(p.e, p.n, true) < 0.12, settings.id + ' trees ' + s)
+      }
+      assert.ok(extra > c.finish * 0.66, settings.id + ' ' + side + ' ' + extra)
+      assert.equal(c.width(c.finish, side), c.width(c.finish))
     }
   }
 })

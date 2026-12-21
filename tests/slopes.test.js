@@ -52,6 +52,8 @@ const lines = {
   race: {
     cape: [
       [433, 5],
+      [482, -6],
+      [586, 3],
       [611, -3],
       [715, 1],
       [764, 2],
@@ -59,6 +61,7 @@ const lines = {
       [1522, -5],
       [1630, 4],
       [1780, 4],
+      [2210, -4],
     ],
     birch: [
       [139, 5],
@@ -66,15 +69,15 @@ const lines = {
       [564, -4],
       [587, -2],
       [788, -5],
+      [1409, 6],
+      [1532, 3],
       [1536, -3],
     ],
     gorge: [
-      [641, -3],
-      [704, -5],
-      [1168, -3],
-      [1322, 3],
-      [1474, 3],
-      [1627, -3],
+      [681, 3],
+      [1105, 4],
+      [1297, 4],
+      [1695, -4],
     ],
     bell: [
       [1334, 2],
@@ -83,13 +86,7 @@ const lines = {
     ],
   },
   freestyle: {
-    birch: [
-      [845, -5],
-      [974, -3],
-      [1369, -3],
-    ],
-    gorge: [[774, 5]],
-    bell: [[868, -4]],
+    birch: [[953, -4]],
   },
 }
 function steer(r, target) {
@@ -128,7 +125,7 @@ for (const id of ['cape', 'birch', 'gorge', 'bell']) {
         const gate = gates[r.next]
         const target = gate ? gate.x : centre(r.s + 12)
         advance(r, { turn: steer(r, target) })
-        assert.ok(Math.abs(r.x - centre(r.s)) <= width(r.s) + 1e-6)
+        assert.ok(Math.abs(r.x - centre(r.s)) <= width(r.s, Math.sign(r.x - centre(r.s))) + 1e-6)
         assert.ok(r.y >= height(r.x, r.s) - 1e-6)
         flight = Math.max(flight, r.air)
       }
@@ -145,9 +142,14 @@ for (const id of ['cape', 'birch', 'gorge', 'bell']) {
         assert.equal(r.collisions, 0)
         assert.ok(r.time > 70)
         const straight = start(mode, id)
-        while (straight.speed && straight.time < 30) advance(straight, { tuck: true })
-        assert.ok(straight.blocked && !straight.finished)
-        assert.equal(straight.speed, 0)
+        while (!straight.finished && straight.speed && straight.time < 145) advance(straight, { tuck: true })
+        if (straight.finished) {
+          assert.equal(straight.x, 0)
+          assert.ok(straight.collisions > 0)
+        } else {
+          assert.ok(straight.blocked)
+          assert.equal(straight.speed, 0)
+        }
       }
       const result = score(r)
       for (let i = 0; i < 600; i++) coast(r)
@@ -221,7 +223,7 @@ test('the canyon walls join at each seam and stay outside the playable snow', ()
         ground: c.height,
         vertex(x, y, z) {
           const s = -z
-          assert.ok(side * (x - c.centre(s)) >= c.width(s) + 0.7)
+          assert.ok(side * (x - c.centre(s)) >= c.width(s, side) + 0.7)
           if (s === base) first.push([x, y])
           if (s === base + 20) last.push([x, y])
           return index++

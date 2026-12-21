@@ -13,7 +13,7 @@ function landscape(x, s, course) {
   const { centre, width, height, id } = course
   const u = x - centre(s),
     side = Math.sign(u),
-    w = width(s)
+    w = width(s, side)
   if (abs(u) <= w) return height(x, s)
   const d = abs(u) - w
   const edge = height(centre(s) + side * w, s)
@@ -94,7 +94,7 @@ export function mountain(b, stripIndices, course) {
           clamp(margin) *
           (0.021 * sin(wind) +
             0.009 * sin(2.6 * wind + x) +
-            clamp((abs(u) - width(s)) / 5) * (0.32 + 0.24 * cos(x * 0.76 + s * 1.14)))
+            clamp((abs(u) - width(s, Math.sign(u))) / 5) * (0.32 + 0.24 * cos(x * 0.76 + s * 1.14)))
         let ambient = 1
         for (const h of nearby) {
           const d2 = (x - h.x) ** 2 + (s - h.s) ** 2
@@ -168,7 +168,7 @@ export function mountain(b, stripIndices, course) {
       const columns = step * 8
       for (let i = 0; i <= columns; i++) {
         const s = base + i / 8
-        const edge = centre(s) + width(s)
+        const edge = centre(s) + width(s, 1)
         const foot = landscape(edge + 2, s, course)
         const fall = zone(s, 540, 660, 13)
         const h = fall * (9 + 3.4 * sin(s * 0.27) + 2.8 * cos(s * 0.52) + sin(s * 2.2)) - 1
@@ -416,16 +416,16 @@ export function mountain(b, stripIndices, course) {
         const forest = glade(mid) + 0.29 * zone(mid, 387, 714, 85)
         for (let i = 0; i < 43 * forest; i++) {
           const s = base + random() * step
-          const u = width(s) + 1.4 + random() ** 1.4 * 46
+          const u = width(s, sign) + 1.4 + random() ** 1.4 * 46
           if (wall > 0.28 && u < 30) continue
-          fir(centre(s) + sign * u, s, 3.8 + random() ** 1.2 * 12, u < width(s) + 3.6)
+          fir(centre(s) + sign * u, s, 3.8 + random() ** 1.2 * 12, u < width(s, sign) + 3.6)
         }
         // Broken spurs on the far side of the saddle give the panorama
         // a moving middle distance as the rider drops over the ridge.
         if (mid > 80 && mid < 200) {
           for (let i = 0; i < 6; i++) {
             const s = base + random() * step
-            const d = 29 + random() * 27
+            const d = Math.max(29, width(s, sign) + 10) + random() * 27
             const w = 3 + random() * 6
             crag(centre(s) + d * sign, s, w, w * (0.5 + 1.4 * random()), false)
           }
@@ -435,7 +435,7 @@ export function mountain(b, stripIndices, course) {
           const s = base + random() * step
           const w = i < talus ? 0.48 + random() * 2.2 : 2.4 + random() * 5.6
           const d =
-            width(s) +
+            width(s, sign) +
             w * 1.18 +
             (sign > 0 ? 2 * glacier(s) : 0) +
             1.25 +

@@ -62,7 +62,7 @@ export function outcrops(b, c) {
   for (const [a, end, side, scale, offset = 0, ice = false] of c.settings.crags ?? []) {
     for (let s = a; s < end;) {
       const size = scale * (0.48 + 0.65 * random())
-      const d = c.width(s) + offset + size * 1.41 + 4
+      const d = c.width(s, side) + offset + size * 1.41 + 4
       const x = c.centre(s) + side * d
       const { e, n, bearing } = c.world(x, s)
       const y = c.ground(e, n)

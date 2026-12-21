@@ -24,7 +24,7 @@ export function canyonWall(course, base, side, mesh) {
   const layers = 38
   for (let i = 0; i <= 40; i++) {
     const s = base + i / 2
-    const edge = course.centre(s) + side * course.width(s)
+    const edge = course.centre(s) + side * course.width(s, side)
     const pinch =
       zone(s, 305, 490, 62) + zone(s, 671, 801, 43) + zone(s, 976, 1160, 57) + zone(s, 1382, 1516, 39)
     const headland = 0.5 + 0.5 * sin(0.066 * s + side * 1.45 + 0.55 * sin(0.17 * s))
@@ -51,12 +51,12 @@ export function canyonWall(course, base, side, mesh) {
   // Large detached fins are only visible where erosion opens the canyon.
   for (let i = 0; i < 2; i++) {
     const s = base + 3 + i * 10
-    const x = course.centre(s) + side * (course.width(s) + 19 + 6 * cos(s * 0.122))
+    const x = course.centre(s) + side * (course.width(s, side) + 19 + 6 * cos(s * 0.122))
     const radius = 7 + 2 * cos(s * 0.19)
     const h = 16 + 8 * sin(s * 0.061 + side) + 5 * cos(s * 0.14)
     // Follow the outside of the bend even at the wide foot of the mesa.
     sandstone(mesh, x, s, radius, h, 1.5, (px, ps) => {
-      const edge = course.centre(ps) + side * (course.width(ps) + 1.6)
+      const edge = course.centre(ps) + side * (course.width(ps, side) + 1.6)
       return edge + side * Math.max(0, side * (px - edge))
     })
   }
@@ -110,7 +110,7 @@ export function arch(course, s, mesh) {
   const { vertex, quad } = mesh
   const mid = course.centre(s)
   const y = course.height(mid, s)
-  const half = course.width(s) + 7
+  const half = Math.max(course.width(s, 1), course.width(s, -1)) + 7
   for (let i = 0; i <= 56; i++) {
     const u = i / 28 - 1
     const rise = 16 - 12 * u ** 4 + 0.53 * sin(u * 7)

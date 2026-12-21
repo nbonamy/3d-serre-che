@@ -70,7 +70,7 @@ function swissFlags(b, c) {
     [11780, -1],
     [13461, 1],
   ]) {
-    const x = c.centre(s) + k * (s === 22 ? 10.7 : c.width(s) + 1.4)
+    const x = c.centre(s) + k * (s === 22 ? 10.7 : c.width(s, k) + 1.4)
     const { e, n, bearing } = c.world(x, s)
     b.group(e, c.ground(e, n), -n, -bearing + 0.2, () => {
       b.cyl(0, 2.92, 0, 0.084, 7.3, silver, 0.052, null, 6)

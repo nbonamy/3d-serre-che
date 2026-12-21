@@ -113,7 +113,7 @@ function fence(b, course, s0, s1, side) {
   const twine = course.id === 'streif' ? red : orange
   let prev
   for (let s = s0; s <= s1 + 1; s += 4) {
-    const x = course.centre(s) + side * (course.width(s) + 0.8)
+    const x = course.centre(s) + side * (course.width(s, side) + 0.8)
     const { e, n } = course.world(x, s)
     const y = course.ground(e, n)
     b.box(e, y + 0.69, -n, 0.072, 1.87, 0.072, red)

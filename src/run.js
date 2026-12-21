@@ -331,6 +331,7 @@ function move(r, input) {
   r.braking = approach(r.braking, brake ? 1 : 0, 9, dt)
   const edge = (r.x - centre(r.s)) / width(r.s)
   r.ice = icy(r.x, r.s) && !r.air
+  // Crossing the groomed edge adds powder drag.
   const bank = Math.sign(edge) * clamp((abs(edge) - 0.66) / 0.34)
   // Let the sidecut run out under its own momentum. A deliberate edge
   // change still loads the opposite edge as quickly as the initial turn.
@@ -404,10 +405,10 @@ function move(r, input) {
   const crossing = !r.finished && prev + ds >= finish
   const step = crossing && finish > prev ? (dt * (finish - prev)) / ds : dt
   r.s = crossing ? finish : prev + ds
-  const mid = centre(r.s),
-    bound = width(r.s)
+  const mid = centre(r.s)
   const bend = frame ? r.course.yaw(r.s) - frame.bearing : 0
   const travel = r.x + r.speed * sin(r.heading - 0.5 * bend) * step
+  const bound = width(r.s, Math.sign(travel - mid))
   r.x = clamp(travel, mid - bound, mid + bound)
   const contact = r.x !== travel
   if (contact && !r.air && !r.finished) {

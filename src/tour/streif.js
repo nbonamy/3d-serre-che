@@ -116,14 +116,14 @@ export function streif(b, c, panel, night) {
   for (const k of [-1, 1]) {
     for (let d = -5; d < 53; d += 10.4) {
       const s = c.finish + d
-      place(s, k * (c.width(s) + 5.2), () => stand(b, k, panel))
+      place(s, k * (c.width(s, k) + 5.2), () => stand(b, k, panel))
     }
     for (const s of [105, 271, 491, 1291, 1640, 2537, 2788, 3030, 3160, c.finish + 5, c.finish + 53])
-      place(s, k * (c.width(s) + 2.8), () => lights(b, night))
+      place(s, k * (c.width(s, k) + 2.8), () => lights(b, night))
     for (const s of [
       95, 177, 260, 404, 513, 748, 1270, 1625, 1840, 2120, 2430, 2540, 2855, 2980, 3110, 3160, 3200,
     ]) {
-      place(s, k * (c.width(s) + 0.52), () => {
+      place(s, k * (c.width(s, k) + 0.52), () => {
         b.group(0, 1.08, 0, -k * 1.18, () => {
           b.box(0, 0, 0, 7.1, 1.5, 0.18, red)
           panel(b, s % 3 === 0 ? 'HAHNENKAMM' : 'KITZBÜHEL', 0, 0, 0.12, 5.8, 1.44)

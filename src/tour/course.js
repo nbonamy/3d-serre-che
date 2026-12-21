@@ -71,7 +71,60 @@ export function buildTour(data, mode, settings = {}) {
     return lerp(stations[j][k], stations[j + 1][k], i - j)
   }
   const centre = (s) => field(s, 3)
-  const width = (s) => field(s, 4)
+  // Keep the mapped piste for grooming, course markers, gates and kickers.
+  // Look out across the snow on each side for a cliff, bank or tree line.
+  function shoulder(side) {
+    const room = stations.map(([e, n, bearing, x, w], i) => {
+      const s = i * spacing
+      const dx = side * cos(bearing),
+        dn = -side * sin(bearing)
+      e += (x + side * w) * cos(bearing)
+      n -= (x + side * w) * sin(bearing)
+      let previous = sample(e, n)
+      let d = 0
+      while (d < 36) {
+        const a = e + dx * (d + 2),
+          b = n + dn * (d + 2)
+        const z = sample(a, b)
+        if (abs(z - previous) > 2.25 || (d >= 4 && sample(a, b, true) > 0.1)) break
+        previous = z
+        d += 2
+      }
+      for (const [from, apex, end, metres] of settings.cuts ?? []) {
+        if (s <= from || s >= end || side * metres <= 0) continue
+        const t = s < apex ? (s - from) / (apex - from) : (end - s) / (end - apex)
+        d = max(d, abs(metres) * t * t * (3 - 2 * t))
+      }
+      return min(d, max(0, (finish - s - 6) * 0.45))
+    })
+    // Inside a hairpin the station normals eventually cross. Stop short
+    // of that radius and blend into the narrowest point from both sides.
+    for (let i = 0; i < last; i++) {
+      const a = stations[i],
+        b = stations[i + 1]
+      const angle = side * (b[2] - a[2])
+      if (angle <= 0) continue
+      for (const j of [i, i + 1]) {
+        const [, , bearing, x, w] = stations[j]
+        const along = (b[0] - a[0]) * sin(bearing) + (b[1] - a[1]) * cos(bearing)
+        room[j] = min(room[j], max(0, (along - 0.25 * spacing) / angle - side * x - w))
+      }
+    }
+    const taper = spacing * 0.52
+    for (let i = 1; i <= last; i++) room[i] = min(room[i], room[i - 1] + taper)
+    for (let i = last; i > 0; i--) room[i - 1] = min(room[i - 1], room[i] + taper)
+    return room
+  }
+  const left = shoulder(-1),
+    right = shoulder(1)
+  function width(s, side = 0) {
+    const groomed = field(s, 4)
+    if (!side) return groomed
+    const room = side > 0 ? right : left
+    const i = sat(s / extent) * last,
+      j = min(last - 1, floor(i))
+    return groomed + lerp(room[j], room[j + 1], i - j)
+  }
   const yaw = (s) => field(s, 2)
   function world(x, s) {
     const i = s / spacing,
@@ -87,6 +140,26 @@ export function buildTour(data, mode, settings = {}) {
     // Moving across a bend changes how much ground one station covers.
     const scale = (dx * sin(bearing) + dy * cos(bearing) - x * (b[2] - a[2])) / spacing
     return { e, n, bearing, scale: max(0.5, scale) }
+  }
+  // Clear vegetation only along the rideable shoulders.
+  // Preserve the original elevation and leave the rest of the forest.
+  const clearing = new Set()
+  const cell = (e, n) => key(floor(e / 2), floor(n / 2))
+  for (const side of [-1, 1]) {
+    for (let s = 0; s <= finish; s++) {
+      const edge = width(s, side) + 2
+      for (let d = width(s) - 1; d <= edge; d++) {
+        const { e, n } = world(centre(s) + d * side, s)
+        clearing.add(cell(e, n))
+      }
+    }
+  }
+  const terrain = {
+    ...data,
+    sample(e, n, land) {
+      const v = sample(e, n, land)
+      return land && clearing.has(cell(e, n)) ? min(v, -0.02) : v
+    },
   }
   function locate(e, n) {
     let best = Infinity,
@@ -173,10 +246,11 @@ export function buildTour(data, mode, settings = {}) {
       const stop = i === 0 || i === l.points.length - 1
       const { x, s } = locate(e, n)
       const dx = x - centre(s),
-        edge = abs(dx) - width(s)
+        reach = width(s, Math.sign(dx)),
+        edge = abs(dx) - reach
       if (s > -16 && s < finish + 16 && edge < (stop ? 10 : 1)) {
         if (stop) {
-          const p = world(centre(s) + (Math.sign(dx) || 1) * (width(s) + 10), s)
+          const p = world(centre(s) + (Math.sign(dx) || 1) * (reach + 10), s)
           e = p.e
           n = p.n
         } else if (s > 0 && s < finish) {
@@ -206,7 +280,7 @@ export function buildTour(data, mode, settings = {}) {
     gates,
     hazards,
     jumps,
-    terrain: data,
+    terrain,
     lifts,
     settings,
     icy: () => false,

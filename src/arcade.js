@@ -71,7 +71,8 @@ export function validTrail(ghost, course) {
     const [ms, s, x, air] = frame
     if (!Number.isInteger(ms) || ms > 3600000 || s < 0 || s > course.finish || air < 0 || air > 80)
       return false
-    if (Math.abs(x - course.centre(s)) > course.width(s) + 0.05) return false
+    const offset = x - course.centre(s)
+    if (Math.abs(offset) > course.width(s, Math.sign(offset)) + 0.05) return false
     if (!prev) {
       if (ms || s || x || air) return false
     } else {
