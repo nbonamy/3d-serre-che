@@ -38,7 +38,10 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     move: '',
     eventTime: -10,
     hazard: 0,
+    backwards: false,
     spin: 0,
+    spinTarget: 0,
+    settle: 0,
     direction: 0,
     stumble: 0,
     collisions: 0,
@@ -148,7 +151,7 @@ export function trickName(r) {
   if (r.flips) moves.push((r.flips > 1 ? r.flips + '× ' : '') + (r.flipDir > 0 ? 'Backflip' : 'Frontflip'))
   if (r.grabTime > 0.12)
     moves.push(r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab')
-  return moves.join(' + ')
+  return (r.backwards && moves.length ? 'Switch ' : '') + moves.join(' + ')
 }
 
 // One calculation for the pending trick and the amount banked at contact.
@@ -156,16 +159,37 @@ export const multiplier = (r) => 1 + Math.min(4, r.chain) * 0.25
 export function trickScore(r) {
   const name = trickName(r)
   if (!name) return null
-  const rotation = 450 * r.spins ** 2 + 600 * r.flips ** 2 + 200 * r.spins * r.flips
+  const rotation = Math.round(450 * r.spins ** 2) + 600 * r.flips ** 2 + 200 * r.spins * r.flips
   const grab = r.grabTime > 0.12 ? 250 + 10 * Math.round(r.grabTime * 20) : 0
   const base = rotation + grab + 10 * Math.round(r.air * 10)
   const factor = name === r.lastTrick ? 0.5 : multiplier(r)
   return { name, base, multiplier: factor, points: Math.round(base * factor) }
 }
 
+// Orientation is independent of the velocity heading. The sign of a completed
+// half turn no longer matters once the next part of a combo begins.
+const tau = 2 * Math.PI
+function spinAngle(r) {
+  const phase = r.spin / r.spinTarget
+  return r.direction * tau * r.spinTarget * (phase - 0.052 * sin(tau * phase))
+}
+
+export function ridingYaw(r) {
+  const stance = r.backwards ? Math.PI : 0
+  return stance + r.settle + (r.direction ? tau * (r.spins - r.spinTarget) + spinAngle(r) : 0)
+}
+
 function landed(r, brake, bank) {
+  // Judge contact against the closest 180, including a half-finished 360.
+  // Keep the remaining angle for a short slide into alignment on the snow.
+  const turns = Math.round(2 * r.spin) / 2
+  const sideways = r.direction && (!turns || abs(r.spin - turns) > 0.09)
+  if (r.direction) {
+    r.settle += spinAngle(r) - r.direction * turns * tau
+    r.spins += turns - r.spinTarget
+  }
   if (!r.finished) {
-    if ((r.direction && r.spin < 0.91) || (r.flipDir && r.flip < 0.91) || r.grab > 0.42) {
+    if (sideways || (r.flipDir && r.flip < 0.91) || r.grab > 0.42) {
       stumble(r, 'Rough landing')
     } else if (r.mode === 'freestyle') {
       const award = trickScore(r)
@@ -184,6 +208,11 @@ function landed(r, brake, bank) {
     } else if (r.direction || r.flipDir) reward(r, trickName(r), 4.2)
     else if (!brake && r.air > 0.63 && abs(r.turn) < 0.47 && !bank) reward(r, 'Smooth landing', 1.4)
   }
+  if (r.spins % 1) {
+    r.backwards = !r.backwards
+    if (r.ride === 'sled') r.tuck = 0
+  }
+  r.spin = r.spinTarget = r.direction = 0
   r.grabbing = false
   r.spins = r.flips = r.grabTime = 0
   r.nextSpin = r.nextFlip = 0
@@ -264,7 +293,7 @@ function carve(r, bank, brake) {
   // drive immediately, even before the rider lifts off the throttle.
   const ceiling = r.course.limit + (sled ? 4 : 0)
   const motor =
-    sled && !brake && !r.finished
+    sled && !r.backwards && !brake && !r.finished
       ? r.tuck * 8.4 * clamp((ceiling - r.speed) / 12) * (r.ice ? 0.62 : 1) * (1 - r.stumble)
       : 0
   r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop), r.finished ? 0 : 4, ceiling)
@@ -291,9 +320,10 @@ function move(r, input) {
   const sliding = input.drift && turn && !brake && !r.air && !jump
   r.drift = approach(r.drift, sliding ? 1 : 0, sliding ? 15 : 9, dt)
   const preload = r.tuck
+  const load = tuck && !(r.ride === 'sled' && r.backwards)
   // Pull the knees up quickly for landing. Keep the slower buildup on snow.
   const tuckRate = r.air && r.ride !== 'sled' ? 11 : 5
-  r.tuck = approach(r.tuck, tuck && !brake ? 1 : 0, tuck ? tuckRate : 12, dt)
+  r.tuck = approach(r.tuck, load && !brake ? 1 : 0, load ? tuckRate : 12, dt)
   const inertia = r.ride === 'sled' ? 1.26 : 1
   const spinTime = inertia * (park ? 0.88 : 0.78)
   const flipTime = inertia * (park ? 0.97 : 0.84)
@@ -306,12 +336,20 @@ function move(r, input) {
     let pitch = flip
     if (!twist && heldSpin && !r.spins && aboveSnow(r, spinTime)) twist = heldSpin
     if (!pitch && heldFlip && !r.flips && aboveSnow(r, flipTime)) pitch = heldFlip
-    if (twist && (!r.direction || (park && r.spin > 0.56))) r.nextSpin = -twist
+    // A held steering key may already have started a full turn. Let the
+    // half-turn control stop it at 180 without jumping to a new pose.
+    if (abs(twist) === 0.5 && r.spinTarget === 1 && r.spin <= 0.5) {
+      const angle = spinAngle(r)
+      r.spinTarget = 0.5
+      r.spins -= 0.5
+      r.settle += angle - spinAngle(r)
+    } else if (twist && (!r.direction || (park && r.spin > 0.56 * r.spinTarget))) r.nextSpin = -twist
     if (pitch && (!r.flipDir || (park && r.flip > 0.56))) r.nextFlip = -pitch
-    if (r.nextSpin && (!r.direction || r.spin === 1)) {
-      r.direction = r.nextSpin
+    if (r.nextSpin && (!r.direction || r.spin === r.spinTarget)) {
+      r.direction = Math.sign(r.nextSpin)
+      r.spinTarget = abs(r.nextSpin)
       r.nextSpin = r.spin = 0
-      r.spins++
+      r.spins += r.spinTarget
     }
     if (r.nextFlip && (!r.flipDir || r.flip === 1)) {
       r.flipDir = r.nextFlip
@@ -319,10 +357,8 @@ function move(r, input) {
       r.flips++
     }
   }
-  if (r.direction) {
-    r.spin = clamp(r.spin + dt / (r.air ? spinTime : 0.21))
-    if (!r.air && r.spin === 1) r.spin = r.direction = 0
-  }
+  r.settle = approach(r.settle, 0, 15, dt)
+  if (r.direction) r.spin = Math.min(r.spinTarget, r.spin + dt / spinTime)
   if (r.flipDir) {
     r.flip = clamp(r.flip + dt / (r.air ? flipTime : 0.23))
     if (!r.air && r.flip === 1) r.flip = r.flipDir = 0
@@ -340,7 +376,7 @@ function move(r, input) {
   }
   const prev = r.s,
     prevX = r.x
-  if (r.ride === 'sled') r.trackTravel += r.speed * dt
+  if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * dt
   r.s = Math.min(r.finished ? Infinity : finish, r.s + r.speed * cos(r.heading) * dt)
   const mid = centre(r.s),
     bound = width(r.s)

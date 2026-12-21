@@ -45,6 +45,7 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | Brake                 | ↓ or S                                      | Pull down                 |
 | Jump                  | Tap Space to hop, hold to tuck              | Tap Jump or hold to tuck  |
 | Spin                  | Tap ← or → in the air, or press Space again | Swipe sideways or tap 360 |
+| Half turn             | Press X in the air                          | Tap 180°                  |
 | Frontflip or backflip | Tap ↑ or ↓ in the air                       | Swipe up or down          |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 
@@ -54,7 +55,9 @@ Tucking adds a little speed and widens your turns. Hold through a crest to stay 
 
 Tricks open at 1.75 m above the snow and close just before landing. Hold a direction through takeoff to start one rotation when there’s enough time to land it. Combine axes for a spinning flip. In Freestyle, tap again in the second half of a rotation to queue another.
 
-Tap Space or the on-screen 360 button to spin. Hold it in the air to tuck immediately and cushion the landing. Finish rotating and release grabs before touchdown.
+Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. If a held direction starts a 360°, press X before halfway to stop at 180°. A backwards snowmobile coasts downhill with the throttle disengaged until you land facing forward.
+
+Tap Space or the on-screen 360 button to spin. Hold it in the air to tuck immediately and cushion the landing. Release grabs before touchdown. Landing sideways costs speed.
 
 Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or restore the HUD.
 
@@ -64,7 +67,7 @@ Gold shows the pending base score and multiplier. A clean landing banks the gree
 
 | Move                    | Points                       |
 | ----------------------- | ---------------------------- |
-| Spin                    | 450 × full turns squared     |
+| Spin                    | 450 × turns², including ½ turns |
 | Flip                    | 600 × full flips squared     |
 | Combined rotation       | 200 × turns × flips          |
 | Grab longer than 0.12 s | 250 plus 200 per second held |

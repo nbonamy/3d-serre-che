@@ -309,6 +309,16 @@ try {
   assert.doesNotMatch(await phone.textContent('#move'), /360|Rough landing/)
   assert.equal(await phone.textContent('time'), '0 pts')
   await otherModes
+  await phone.tap('#restart')
+  assert.ok(await phone.isHidden('#half-turn'))
+  await phone.tap('#half-turn')
+  await phone.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
+  assert.equal(await phone.textContent('#move'), '180')
+  await phone.screenshot({ path: '.check/switch.jpg' })
+  await phone.waitForSelector('#half-turn')
+  await phone.keyboard.press('x')
+  await phone.waitForFunction(() => document.querySelector('#move').textContent === 'Switch 180')
+  assert.equal(await phone.textContent('#stance'), '')
   await phone.keyboard.press('Escape')
   // Switch courses while paused and keep the selected mode through
   // loading, takeoff and restart. The current route opens preselected.

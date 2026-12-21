@@ -115,10 +115,14 @@ function updateStats() {
   const clear = canTrick(r)
   $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
-  const tuckLabel = r.ride === 'sled' ? 'Power' : 'Tuck'
+  const coasting = r.ride === 'sled' && r.backwards
+  const tuckLabel = coasting ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
+  halfTurn.hidden = !clear
+  const stance = coasting ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
+  $('#stance').textContent = clear && !touch.matches ? 'X · 180°' : stance
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = clear ? '360' : tuckLabel
-  else jumpButton.textContent = r.ride === 'sled' ? 'Gas' : 'Jump'
+  else jumpButton.textContent = coasting ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
@@ -181,6 +185,12 @@ function releaseJump(id) {
   else if (active() && !r.air && r.time >= preload.readyAt) jump = tap || canPop(r)
   preload = null
 }
+const touch = matchMedia('(pointer: coarse)')
+const halfTurn = $('#half-turn')
+function requestHalfTurn() {
+  if (active() && canTrick(r)) spin = 0.5 * (Math.sign(r.turn) || 1)
+}
+halfTurn.onpointerdown = requestHalfTurn
 const jumpButton = $('#jump')
 jumpButton.onpointerdown = (e) => {
   jumpButton.setPointerCapture(e.pointerId)
@@ -219,6 +229,7 @@ addEventListener('keydown', (e) => {
   const forward = c === 'KeyW' || c === 'ArrowUp'
   const inWindow = active() && canTrick(r)
   if (inWindow) {
+    if (c === 'KeyX') requestHalfTurn()
     if (c === 'KeyA' || c === 'ArrowLeft') spin = -1
     if (c === 'KeyD' || c === 'ArrowRight') spin = 1
     if (forward) flip = 1
@@ -414,7 +425,7 @@ $('#start').onclick = async () => {
       }[id],
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Swipe sideways to spin or vertically to flip.'
-        : 'In air, ← → spin, ↑ ↓ flip. Mix tricks to score more.',
+        : 'In air, X for 180°, ← → for 360°, ↑ ↓ to flip.',
       race: 'Miss a gate and add two seconds.',
     }[mode]
     accumulator = 0

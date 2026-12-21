@@ -74,7 +74,7 @@ export const beltLength = 2 * (arc + span)
 // Start at the rear contact patch, wrap up over the idler, return under
 // the tunnel and come down around the drive sprocket. Local -Y faces out.
 export function beltPose(distance) {
-  const d = distance % beltLength
+  const d = ((distance % beltLength) + beltLength) % beltLength
   const rear = d < arc + span
   const u = rear ? d : d - arc - span
   const angle = Math.min(PI, u / radius)
@@ -334,10 +334,60 @@ export function snowmobile(b) {
   b.round(0, 0.61, -0.645, 0.78, 0.374, 1.04, 0.138, enamel, [-0.22, 0, 0])
   b.round(0, 0.76, -0.631, 0.44, 0.302, 0.913, 0.117, charcoal, [-0.29, 0, 0])
   b.round(0, 0.991, -0.546, 0.52, 0.314, 0.071, 0.032, [0.067, 0.142, 0.222, 9], [0.51, 0, 0])
+  // The nose faces the chase camera when coasting backwards. Keep the
+  // headlights clear of the cowl, with the intake set behind the skid hoop.
+  for (let j = 0; j < 5; j++) {
+    const w = 0.13 + 0.022 * j
+    b.rod([-w, 0.293 + j * 0.036, -1.262], [w, 0.293 + j * 0.036, -1.262], 0.009, gunmetal)
+  }
   for (const k of [-1, 1]) {
-    b.round(k * 0.252, 0.608, -1.096, 0.221, 0.084, 0.085, 0.035, [2.8, 3.8, 4.6, 29], [0, k * -0.35, 0])
+    b.tube(
+      [
+        [k * 0.344, 0.394, -0.98],
+        [k * 0.338, 0.406, -1.19],
+        [k * 0.279, 0.365, -1.272],
+        [k * 0.177, 0.262, -1.297],
+        [0, 0.234, -1.32],
+      ],
+      0.021,
+      alloy,
+    )
+    const lamp = (points, z, mat) =>
+      panel(
+        b,
+        points.map(([x, y]) => [k * x, y]),
+        z,
+        0.029,
+        0.008,
+        mat,
+      )
+    lamp(
+      [
+        [0.016, 0.563],
+        [0.214, 0.536],
+        [0.337, 0.592],
+        [0.284, 0.658],
+        [0.093, 0.637],
+      ],
+      -1.231,
+      charcoal,
+    )
+    lamp(
+      [
+        [0.062, 0.588],
+        [0.202, 0.563],
+        [0.302, 0.602],
+        [0.274, 0.622],
+        [0.103, 0.604],
+      ],
+      -1.245,
+      [1.55, 2.1, 2.6, 29],
+    )
+    b.rod([k * 0.116, 0.666, -1.067], [k * 0.157, 0.805, -0.77], 0.018, enamel)
+    b.rod([k * 0.212, 0.897, -0.65], [k * 0.174, 1.123, -0.518], 0.014, gunmetal)
+    b.rod([k * 0.383, 0.224, -0.86], [k * 0.291, 0.469, -0.832], 0.029, flame)
     for (let i = 0; i < 5; i++)
-      b.box(k * 0.391, 0.605 + i * 0.013, -0.67 + i * 0.066, 0.017, 0.155, 0.03, charcoal, [0.49, 0, 0])
+      b.box(k * 0.391, 0.605 + i * 0.013, -0.67 + i * 0.066, 0.017, 0.155, 0.03, charcoal, 0, [0.49, 0, 0])
     b.rod([0, 0.828, -0.37], [k * 0.272, 1.032, -0.31], 0.021, alloy)
     b.rod([k * 0.24, 1.032, -0.31], [k * 0.421, 1.032, -0.31], 0.021, rubber)
     b.round(k * 0.347, 1.032, -0.405, 0.235, 0.106, 0.056, 0.025, enamel)
@@ -349,9 +399,7 @@ export function sledDrive(part) {
   const wheels = [part(spokes), part(spokes)]
   const track = Array.from({ length: 42 }, (_, i) => part((b) => paddle(b, i % 2)))
   const stop = part(brakeLight)
-  const flap = part(snowFlap, [
-    [62, 0.01, (rand) => [(rand() - 0.5) * 0.332, -0.164 + rand() * 0.017, 0.02]],
-  ])
+  const flap = part(snowFlap, [[62, 0.01, (rand) => [(rand() - 0.5) * 0.332, -0.164 + rand() * 0.017, 0.02]]])
   const hidden = new Matrix4().makeTranslation(0, -400, 0)
   const local = new Matrix4()
   return (put, base, r, t) => {

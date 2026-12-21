@@ -70,7 +70,7 @@ canvas {
 body:not([data-state='loading']) #loading,
 [data-state='loading'] nav,
 [data-state='loading'] main,
-body:not([data-state='riding']) :is(aside, #pause, #jump, #grab),
+body:not([data-state='riding']) :is(aside, #pause, #jump, #grab, #half-turn),
 [data-state='riding'] main,
 [data-state='welcome'] :is(nav, main),
 [data-state='finished'] :is(#restart, .hints),
@@ -108,7 +108,7 @@ button:active {
   transform: scale(0.97);
 }
 nav button,
-:is(#jump, #grab) {
+:is(#jump, #grab, #half-turn) {
   background: #0b1c3359;
   backdrop-filter: blur(8px);
   border-radius: 100%;
@@ -251,7 +251,7 @@ time {
   background: var(--orange);
   transform-origin: left;
 }
-:is(#jump, #grab) {
+:is(#jump, #grab, #half-turn) {
   position: absolute;
   right: 5vw;
   bottom: 24%;
@@ -268,7 +268,7 @@ time {
   }
 }
 @media (pointer: fine) {
-  :is(#jump, #grab),
+  :is(#jump, #grab, #half-turn),
   .hints.touch {
     display: none;
   }
@@ -343,6 +343,19 @@ time {
   font-weight: 550;
   margin: 0 6px 6px;
   text-shadow: 0 1px 5px #03142f;
+}
+#stance {
+  font-size: 13px;
+  color: #b6ffff;
+  text-shadow: 0 1px 5px #05233d;
+  margin-bottom: 4px;
+}
+#half-turn {
+  bottom: calc(24% + 80px);
+  background: #103955ad;
+}
+#half-turn[hidden] {
+  display: none;
 }
 #grab {
   right: calc(5vw + 80px);
@@ -424,7 +437,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   }
 }
 
-:is(#jump, #grab):disabled {
+:is(#jump, #grab, #half-turn):disabled {
   opacity: 0.45;
 }
 
