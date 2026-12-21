@@ -58,12 +58,34 @@ export function decode(bytes) {
   return { ...meta, sample }
 }
 
+// Let a broad shortcut cross a bend without folding back on itself. Limit
+// how quickly successive cross-sections rotate in either direction. Only
+// the coordinate frame moves. Keep each surveyed piste centre in place.
+function sections(line, spacing, radius) {
+  // Bound the change of angle from both ends of a turn, then take
+  // the middle of those two envelopes to keep the curve centred.
+  const turn = spacing / radius
+  const high = line.map((p) => p[2])
+  const low = high.slice()
+  function constrain(i, j) {
+    high[i] = max(high[i], high[j] - turn)
+    low[i] = min(low[i], low[j] + turn)
+  }
+  for (let i = 1; i < line.length; i++) constrain(i, i - 1)
+  for (let i = line.length - 2; i >= 0; i--) constrain(i, i + 1)
+  return line.map(([e, n, angle, x, w], i) => {
+    const bearing = lerp(angle, (high[i] + low[i]) / 2, sat((i * spacing) / 70))
+    return [e + x * (cos(angle) - cos(bearing)), n - x * (sin(angle) - sin(bearing)), bearing, x, w, angle]
+  })
+}
+
 export function buildTour(data, mode, settings = {}) {
-  const { id, stations, finish, sample } = data
+  const { id, finish, sample } = data
   // Keep the surveyed snow beyond a timing arch for the braking run.
   const extent = finish + (data.runout ?? 0)
-  const last = stations.length - 1,
+  const last = data.stations.length - 1,
     spacing = extent / last
+  const stations = sections(data.stations, spacing, settings.sectionRadius ?? 110)
   const park = mode === 'freestyle'
   const field = (s, k) => {
     const i = sat(s / extent) * last,
@@ -82,14 +104,16 @@ export function buildTour(data, mode, settings = {}) {
       n -= (x + side * w) * sin(bearing)
       let previous = sample(e, n)
       let d = 0
-      while (d < 36) {
+      while (d < 80) {
         const a = e + dx * (d + 2),
           b = n + dn * (d + 2)
         const z = sample(a, b)
-        if (abs(z - previous) > 2.25 || (d >= 4 && sample(a, b, true) > 0.1)) break
+        if (abs(z - previous) > 3 || (d >= 4 && sample(a, b, true) > 0.12)) break
         previous = z
         d += 2
       }
+      // Allow the last two metres up to the sampled edge.
+      d += 2
       for (const [from, apex, end, metres] of settings.cuts ?? []) {
         if (s <= from || s >= end || side * metres <= 0) continue
         const t = s < apex ? (s - from) / (apex - from) : (end - s) / (end - apex)
@@ -97,20 +121,22 @@ export function buildTour(data, mode, settings = {}) {
       }
       return min(d, max(0, (finish - s - 6) * 0.45))
     })
-    // Inside a hairpin the station normals eventually cross. Stop short
-    // of that radius and blend into the narrowest point from both sides.
+    // Keep successive sections moving forward both along the survey
+    // bearing and along their own normal, even at the inside of a bend.
     for (let i = 0; i < last; i++) {
       const a = stations[i],
         b = stations[i + 1]
       const angle = side * (b[2] - a[2])
       if (angle <= 0) continue
       for (const j of [i, i + 1]) {
-        const [, , bearing, x, w] = stations[j]
+        const [, , bearing, x, w, heading] = stations[j]
         const along = (b[0] - a[0]) * sin(bearing) + (b[1] - a[1]) * cos(bearing)
-        room[j] = min(room[j], max(0, (along - 0.25 * spacing) / angle - side * x - w))
+        const forward = (b[0] - a[0]) * sin(heading) + (b[1] - a[1]) * cos(heading)
+        const safe = min(along - 0.18 * spacing, (forward - 0.25 * spacing) / cos(heading - bearing))
+        room[j] = min(room[j], max(0, safe / angle - side * x - w))
       }
     }
-    const taper = spacing * 0.52
+    const taper = spacing * 0.92
     for (let i = 1; i <= last; i++) room[i] = min(room[i], room[i - 1] + taper)
     for (let i = last; i > 0; i--) room[i - 1] = min(room[i - 1], room[i] + taper)
     return room
@@ -125,21 +151,21 @@ export function buildTour(data, mode, settings = {}) {
       j = min(last - 1, floor(i))
     return groomed + lerp(room[j], room[j + 1], i - j)
   }
-  const yaw = (s) => field(s, 2)
+  const yaw = (s) => field(s, 5)
   function world(x, s) {
     const i = s / spacing,
       j = max(0, min(last - 1, floor(i)))
     const a = stations[j],
       b = stations[j + 1],
       f = i - j
-    const bearing = lerp(a[2], b[2], sat(f))
+    const axis = lerp(a[2], b[2], sat(f))
     const dx = b[0] - a[0],
       dy = b[1] - a[1]
-    const e = a[0] + f * dx + x * cos(bearing),
-      n = a[1] + f * dy - x * sin(bearing)
+    const e = a[0] + f * dx + x * cos(axis),
+      n = a[1] + f * dy - x * sin(axis)
     // Moving across a bend changes how much ground one station covers.
-    const scale = (dx * sin(bearing) + dy * cos(bearing) - x * (b[2] - a[2])) / spacing
-    return { e, n, bearing, scale: max(0.5, scale) }
+    const scale = (dx * sin(axis) + dy * cos(axis) - x * (b[2] - a[2])) / spacing
+    return { e, n, axis, bearing: lerp(a[5], b[5], sat(f)), scale: max(0.15, scale) }
   }
   // Clear vegetation only along the rideable shoulders.
   // Preserve the original elevation and leave the rest of the forest.
@@ -148,7 +174,7 @@ export function buildTour(data, mode, settings = {}) {
   for (const side of [-1, 1]) {
     for (let s = 0; s <= finish; s++) {
       const edge = width(s, side) + 2
-      for (let d = width(s) - 1; d <= edge; d++) {
+      for (let d = edge; d >= width(s) - 1; d--) {
         const { e, n } = world(centre(s) + d * side, s)
         clearing.add(cell(e, n))
       }
@@ -172,10 +198,21 @@ export function buildTour(data, mode, settings = {}) {
         s = i * spacing
       }
     }
-    const p = world(0, s)
-    s += ((e - p.e) * sin(p.bearing) + (n - p.n) * cos(p.bearing)) / p.scale
-    const a = world(0, s)
-    return { s, x: (e - a.e) * cos(a.bearing) - (n - a.n) * sin(a.bearing) }
+    return project(e, n, s)
+  }
+  // Recover course position from a physical step. On an inside cut the
+  // survey line can turn sharply away, compressing several metres into one.
+  function project(e, n, s, x = 0) {
+    for (let i = 0; i < 4; i++) {
+      const p = world(x, s)
+      const dx = e - p.e,
+        dn = n - p.n
+      const along = dx * sin(p.axis) + dn * cos(p.axis)
+      x += dx * cos(p.axis) - dn * sin(p.axis)
+      if (abs(along) < 1e-6) break
+      s += along / p.scale
+    }
+    return { s, x }
   }
   const jumps = []
   const ramps = new Map()
@@ -272,6 +309,7 @@ export function buildTour(data, mode, settings = {}) {
     width,
     world,
     locate,
+    project,
     yaw,
     ground,
     height,

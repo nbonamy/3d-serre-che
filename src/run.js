@@ -277,10 +277,16 @@ function landed(r, brake, bank) {
 
 // Board yaw and travel direction are independent. Pressure bends the
 // trajectory, bounded by the lateral force the edge can support.
-function carve(r, bank, brake, scale) {
-  const { height } = r.course
-  const dx = height(r.x + 0.5, r.s) - height(r.x - 0.5, r.s)
-  const ds = (height(r.x, r.s + 0.5) - height(r.x, r.s - 0.5)) / scale
+function carve(r, bank, brake, frame) {
+  const { height, ground } = r.course
+  const dx = frame
+    ? ground(frame.e + 0.5 * cos(frame.bearing), frame.n - 0.5 * sin(frame.bearing)) -
+      ground(frame.e - 0.5 * cos(frame.bearing), frame.n + 0.5 * sin(frame.bearing))
+    : height(r.x + 0.5, r.s) - height(r.x - 0.5, r.s)
+  const ds = frame
+    ? ground(frame.e + 0.5 * sin(frame.bearing), frame.n + 0.5 * cos(frame.bearing)) -
+      ground(frame.e - 0.5 * sin(frame.bearing), frame.n - 0.5 * cos(frame.bearing))
+    : height(r.x, r.s + 0.5) - height(r.x, r.s - 0.5)
   const g = 9.81 / (1 + dx * dx + ds * ds)
   const along = -g * (ds * cos(r.heading) + dx * sin(r.heading))
   // The piste is a moving coordinate frame, never a steering target.
@@ -386,7 +392,7 @@ function move(r, input) {
   const scale = frame?.scale ?? 1
   const before = r.speed
   if (!r.air) {
-    carve(r, bank, brake, scale)
+    carve(r, bank, brake, frame)
     if (jump && before > 0) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
@@ -398,16 +404,26 @@ function move(r, input) {
   }
   const prev = r.s,
     prevX = r.x
+  // Cross a survey bend along the compass heading the player chose.
+  const direction = r.heading + (frame?.axis == null ? 0 : frame.bearing - frame.axis)
+  const forward = r.speed * dt * Math.max(0, cos(direction))
+  const side = r.speed * dt * sin(direction)
+  const next = r.course.project?.(
+    frame.e + forward * sin(frame.axis) + side * cos(frame.axis),
+    frame.n + forward * cos(frame.axis) - side * sin(frame.axis),
+    prev,
+    prevX,
+  )
+  const ds = next ? Math.max(0, next.s - prev) : forward / scale
   // Only the fraction of this step before the line contributes to
   // displacement. Dividing the clipped drop by a full tick would produce
   // a false takeoff on the first frame of the braking run.
-  const ds = (r.speed * Math.max(0, cos(r.heading)) * dt) / scale
   const crossing = !r.finished && prev + ds >= finish
   const step = crossing && finish > prev ? (dt * (finish - prev)) / ds : dt
   r.s = crossing ? finish : prev + ds
   const mid = centre(r.s)
   const bend = frame ? r.course.yaw(r.s) - frame.bearing : 0
-  const travel = r.x + r.speed * sin(r.heading - 0.5 * bend) * step
+  const travel = next ? mix(r.x, next.x, step / dt) : r.x + r.speed * sin(r.heading - 0.5 * bend) * step
   const bound = width(r.s, Math.sign(travel - mid))
   r.x = clamp(travel, mid - bound, mid + bound)
   const contact = r.x !== travel
@@ -433,8 +449,12 @@ function move(r, input) {
     down = (ground - r.y) / step
   r.impact *= Math.exp(-7 * dt)
   // Carry the velocity of the takeoff face over crests. Ignore tiny chatter.
-  let takeoff = !r.air && !contact && before > 0 && r.vy - down > 1.65
+  // Cap the launch velocity on steep banks. Following the surface
+  // up a cliff can raise the board much faster than the rider travels.
+  const rise = Math.min(r.vy, r.speed * 0.42, 9.6)
+  let takeoff = !r.air && !contact && before > 0 && rise - down > 1.65
   if (takeoff) {
+    r.vy = rise
     if (park && r.course.jumps.some((j) => !j.roller && abs(r.s - j.s) < 0.4 && abs(r.x - j.x) < j.radius))
       r.vy = clamp(r.vy, Math.min(4.35, r.speed * 0.218), 5.2)
     // Let the legs fold over the lip. Measure lift relative to the runout

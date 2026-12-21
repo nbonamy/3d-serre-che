@@ -78,7 +78,15 @@ export function validTrail(ghost, course) {
     } else {
       const elapsed = ms - prev[0]
       if (elapsed <= 0 || elapsed > 1600 || s < prev[1]) return false
-      if (Math.hypot(s - prev[1], x - prev[2]) > elapsed * 0.09 + 0.2) return false
+      const reach = elapsed * 0.09 + 0.2
+      if (Math.hypot(s - prev[1], x - prev[2]) > reach) {
+        // Several course metres can fit into one metre of a hairpin.
+        // Verify the actual step and reject jumps between nearby bends.
+        if (!course.world || s - prev[1] > elapsed * 0.27 + 0.2) return false
+        const a = course.world(prev[2], prev[1])
+        const b = course.world(x, s)
+        if (Math.hypot(b.e - a.e, b.n - a.n) > reach) return false
+      }
     }
     prev = frame
   }

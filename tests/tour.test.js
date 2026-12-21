@@ -386,3 +386,107 @@ test('open snow on either side of every World Tour run stays rideable between th
     }
   }
 })
+
+test('a direct cut across the open bank from Horn’s Hole to Cirque Gully preserves speed and heading', () => {
+  const c = buildTour(data('corbet'), 'freeride', tour.corbet)
+  for (const [from, to] of [
+    [1090, 1190],
+    [1070, 1210],
+    [1070, 1230],
+  ]) {
+    const a = c.world(c.centre(from), from)
+    const b = c.world(c.centre(to), to)
+    const bearing = Math.atan2(b.e - a.e, b.n - a.n)
+    for (const ride of ['board', 'skis', 'sled']) {
+      const r = start('freeride', c, ride)
+      r.s = from
+      r.x = c.centre(from)
+      r.speed = 31
+      r.board = r.heading = bearing - a.bearing
+      r.y = c.ground(a.e, a.n)
+      r.vy = r.speed * (c.ground(a.e + Math.sin(bearing), a.n + Math.cos(bearing)) - r.y)
+      let farthest = 0,
+        travelled = 0
+      while (r.s < to && r.time < 20) {
+        advance(r, {})
+        assert.equal(r.blocked, 0, ride + ' blocked on open snow at ' + r.s)
+        assert.ok(Math.abs(r.heading + c.yaw(r.s) - bearing) < 1e-6)
+        const p = c.world(r.x, r.s)
+        const across = (p.e - a.e) * Math.cos(bearing) - (p.n - a.n) * Math.sin(bearing)
+        assert.ok(Math.abs(across) < 0.12, ride + ' deflected ' + across)
+        farthest = Math.max(farthest, c.centre(r.s) - r.x)
+        travelled += dt * r.speed
+      }
+      assert.ok(r.s >= to && Math.abs(r.x - c.centre(r.s)) < 0.6)
+      assert.ok(farthest > 25)
+      assert.ok(Math.abs(travelled - Math.hypot(b.e - a.e, b.n - a.n)) < 1)
+      assert.ok(r.speed > 7 && r.collisions === 0)
+    }
+  }
+})
+
+test('landing across the couloir bank cannot fire the rider off a rock at cliff speed', () => {
+  const c = buildTour(data('corbet'), 'freeride', tour.corbet)
+  const r = start('freeride', c)
+  r.s = 288.38
+  r.x = c.centre(r.s) + 9.83
+  r.heading = r.board = 0.742
+  r.speed = 20.7
+  r.y = c.height(r.x, r.s) + 0.64
+  r.air = 1.17
+  r.vy = -21.27
+  for (let i = 0; i < 180; i++) {
+    advance(r, { turn: -1 })
+    if (r.air) assert.ok(r.vy < 10, 'launched at ' + r.vy)
+  }
+})
+
+test('open shortcuts across the World Tour fit a continuous line on the elevation grid', () => {
+  const lines = {
+    alphand: [
+      [120, 340],
+      [2970, 3190],
+    ],
+    caron: [
+      [20, 240],
+      [1080, 1300],
+    ],
+    zermatt: [
+      [8750, 8970],
+      [8900, 9090],
+      [10100, 10170],
+    ],
+    streif: [
+      [580, 710],
+      [1480, 1700],
+    ],
+    whistler: [[5280, 5470]],
+    corbet: [[1070, 1230]],
+    hirafu: [[2940, 3160]],
+    remarkables: [
+      [910, 1100],
+      [1190, 1410],
+    ],
+  }
+  for (const [id, cuts] of Object.entries(lines)) {
+    const c = buildTour(data(id), 'freeride', tour[id])
+    for (const [a, b] of cuts) {
+      const p = c.world(c.centre(a), a)
+      const q = c.world(c.centre(b), b)
+      let s = a,
+        x = c.centre(a)
+      for (let i = 1; i <= 400; i++) {
+        const e = p.e + ((q.e - p.e) * i) / 400,
+          n = p.n + ((q.n - p.n) * i) / 400
+        const next = c.project(e, n, s, x)
+        assert.ok(next.s >= s && next.s - s < 4, id + ' discontinuity at ' + s)
+        s = next.s
+        x = next.x
+        const offset = x - c.centre(s)
+        assert.ok(Math.abs(offset) <= c.width(s, Math.sign(offset)), id + ' blocked at ' + s)
+        const spot = c.world(x, s)
+        assert.ok(Math.hypot(e - spot.e, n - spot.n) < 0.001, id + ' drift at ' + s)
+      }
+    }
+  }
+})
