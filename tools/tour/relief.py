@@ -16,7 +16,7 @@ def sat(x):
     return np.clip(x, 0, 1)
 
 
-def winter(name, spec, coord, centre, ground, trees):
+def winter(name, spec, coord, centre, ground, trees, land):
     resolution = 2048
     low, high = centre.min(axis=0), centre.max(axis=0)
     origin = np.rint((low + high) * 0.5)
@@ -62,6 +62,10 @@ def winter(name, spec, coord, centre, ground, trees):
         canopy = sat(forest * (0.95 + 0.31 * variation + 0.1 * grain))
         rgb *= 1 - canopy[:, :, None] * np.array([0.89, 0.8, 0.69]) * spec["evergreens"]
     rgb *= 1 - shadow[:, :, None] * [0.62, 0.50, 0.32]
+    if land:
+        lake = np.zeros_like(region)
+        lake[region] = land(x[region], y[region]) == 80
+        rgb[lake] = [0.077, 0.28, 0.35]
     if "water" in spec:
         rgb[h < spec["water"]] = [0.049, 0.26, 0.38]
     pixels = (sat(rgb) ** (1 / 2.2) * 255).astype("uint8")

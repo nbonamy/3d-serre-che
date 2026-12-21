@@ -29,6 +29,21 @@ function station(b, name, panel, h, chair, night) {
   b.box(0, h * 0.4, -3.3, 4.1, h * 0.85, 3.8, steel)
   b.box(0, 1.24, -3.3, 5.6, 2.73, 5.5, windows)
   b.box(0, 2.89, -3.3, 5.84, 0.5, 5.8, snow)
+  // The summit and Creekside stations are seen broadside from the piste.
+  if (name === 'Peak Express' || name?.startsWith('Creekside Gondola')) {
+    for (const k of [-1, 1]) {
+      b.box(k * (size - 0.5), 1.14, 0, 1.2, 2.7, 9.23, blue)
+      b.box(k * size, h - 0.53, 0, 0.47, 0.46, 10.37, red)
+      for (let i = -3; i <= 3; i++) {
+        b.box(k * (size + 0.15), h + 1.07, i * 1.5, 0.14, 1.51, 0.12, steel)
+        b.box(k * size, 1.49, i * 1.22, 0.22, 0.24, 0.92, silver)
+      }
+      b.group(k * (size + 0.26), h - 0.81, 0, (k * Math.PI) / 2, () => {
+        b.box(0, 0, 0, 7.77, 1.91, 0.27, dark)
+        panel(b, name.split(',')[0], 0, 0, 0.151, 7.28, 1.78)
+      })
+    }
+  }
 }
 
 function pylon(b, h, gauge, large, close) {

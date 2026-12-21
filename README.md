@@ -24,6 +24,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Cime Caron | Val Thorens, France | 3,530 m | Traverse the ridge under the panoramic tram, then dive into the black Combe de Caron bowl. |
 | Matterhorn | Zermatt, Switzerland | 13,469 m | From Klein Matterhorn, sweep across the Theodul Glacier and turn through Furgg, Furi and Blatten to the village. |
 | Streif | Kitzbühel, Austria | 3,228 m | Drop into the Mausefalle, thread the Brückenschuss and attack Hausbergkante above the finish grandstands. |
+| Peak to Creek | Whistler, Canada | 5,724 m | From the exposed summit, cross the west ridge and run between forest walls to the Creekside gondola. |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.

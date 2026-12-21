@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import swiss, tyrol
+from regional import land_cover, swiss, tyrol, whistler
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -134,7 +134,10 @@ def frame(spec, ground):
     return {"finish": finish, "stations": samples.tolist()}, centre, grade
 
 
-def source(spec, coord):
+def source(spec, coord, land):
+    if spec.get("region") == "canada":
+        return whistler(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
+
     if spec.get("region") == "swiss":
         ground = swiss(coord)
         return (
@@ -170,10 +173,25 @@ def tiles(centre, spacing, reach):
     ]
 
 
+def with_spot_height(base, anchor):
+    # A mapped spot height restores the sharp summit that a 30 m
+    # cell averages away. Taper the correction to the surrounding DTM.
+    e, n, z, radius = anchor
+    delta = z - base(np.array([e]), np.array([n]))[0]
+
+    def ground(x, y):
+        return base(x, y) + delta * np.exp(-((x - e) ** 2 + (y - n) ** 2) / radius**2)
+
+    return ground
+
+
 def bake(name):
     spec = json.loads((Path("public/tour") / f"{name}.json").read_text())
     coord = Coordinates(spec["origin"])
-    ground, trees = source(spec, coord)
+    land = land_cover(coord, name, spec["cover"]) if "cover" in spec else None
+    ground, trees = source(spec, coord, land)
+    if "summit_spot" in spec:
+        ground = with_spot_height(ground, spec["summit_spot"])
     meta, centre, grade = frame(spec, ground)
     tree = cKDTree(centre)
     meta.update(
@@ -185,7 +203,9 @@ def bake(name):
         tile=TILE,
         levels=[],
     )
-    meta["map"] = winter(name, spec, coord, centre, ground, trees)
+    if "landmarks" in spec:
+        meta["landmarks"] = spec["landmarks"]
+    meta["map"] = winter(name, spec, coord, centre, ground, trees, land)
     chunks = []
     for step, reach in LEVELS:
         blocks = tiles(centre, step, reach)

@@ -49,6 +49,10 @@ export function signage(course) {
   label(course.settings.finishName, 'red')
   label(course.settings.resort, 'blue')
   label('ALPENGLOW', 'blue')
+  if (course.id === 'whistler') {
+    label('DUSTY’S', 'red')
+    label('Creekside Gondola', 'blue')
+  }
   if (course.id === 'streif') {
     label('KITZBÜHEL', 'red')
     label('HAHNENKAMM', 'red')
@@ -115,16 +119,16 @@ export function markers(b, c, panel, night) {
   }
   // A trailhead marker and a top-station name help orient the first turns.
   const gate = Math.min(c.width(18) * 0.78, 7.8)
-  if (c.id !== 'streif')
-    for (const k of [-1, 1]) {
-      at(18, c.centre(18) + k * gate, () => {
-        const name = k === -1 ? c.settings.resort : c.settings.signs[0][1]
-        for (const d of [-1.4, 1.4]) b.box(d, 0.95, 0, 0.115, 3.8, 0.115, dark)
-        b.box(0, 2.15, 0, 4.29, 1.22, 0.19, dark)
-        b.box(0, 2.79, 0, 4.45, 0.12, 0.32, white)
-        panel(b, name, 0, 2.15, 0.101, 4.16, 1.07)
-      })
-    }
+  const trailhead = c.id === 'streif' ? [] : c.id === 'whistler' ? [-1] : [-1, 1]
+  for (const k of trailhead) {
+    at(18, c.centre(18) + k * gate, () => {
+      const name = k === -1 && trailhead.length > 1 ? c.settings.resort : c.settings.signs[0][1]
+      for (const d of [-1.4, 1.4]) b.box(d, 0.95, 0, 0.115, 3.8, 0.115, dark)
+      b.box(0, 2.15, 0, 4.29, 1.22, 0.19, dark)
+      b.box(0, 2.79, 0, 4.45, 0.12, 0.32, white)
+      panel(b, name, 0, 2.15, 0.101, 4.16, 1.07)
+    })
+  }
   let next = 160
   for (let s = 32; s < c.finish - 12; s += 27) {
     const change = c.yaw(s + 34) - c.yaw(s)

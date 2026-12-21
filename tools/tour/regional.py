@@ -1,13 +1,17 @@
 """Public raster mosaics in their native horizontal and vertical datums."""
 
 import json
+import math
 from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
 import numpy as np
+import rasterio
 from pyproj import Transformer
 from rasterio.merge import merge
-from scipy.ndimage import map_coordinates
+from rasterio.warp import transform_bounds
+from rasterio.windows import from_bounds
+from scipy.ndimage import distance_transform_edt, map_coordinates
 from sources import cache, fetch, glo_grid
 
 
@@ -96,3 +100,90 @@ def tyrol(coord):
     with ThreadPoolExecutor(3) as pool:
         files = list(pool.map(archive, features))
     return tuple(raster(coord, [a[k] for a in files], 31255, 1) for k in ["dgm", "dom"])
+
+
+def cog_clip(name, url, extent):
+    """Cache just the local window of a cloud-optimized public raster."""
+    dest = cache / "windows" / (name + ".tif")
+    if not dest.exists():
+        dest.parent.mkdir(exist_ok=True)
+        with (
+            rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_TIMEOUT="60"),
+            rasterio.open("/vsicurl/" + url) as r,
+        ):
+            box = transform_bounds("EPSG:4326", r.crs, *extent)
+            area = from_bounds(*box, transform=r.transform).round_offsets().round_lengths()
+            data = r.read(1, window=area)
+            with rasterio.open(
+                dest,
+                "w",
+                driver="GTiff",
+                dtype=data.dtype,
+                width=data.shape[1],
+                height=data.shape[0],
+                count=1,
+                crs=r.crs,
+                transform=r.window_transform(area),
+                nodata=r.nodata,
+                compress="deflate",
+            ) as f:
+                f.write(data, 1)
+    return dest
+
+
+def whistler(coord):
+    """CanElevation DTM over the mountain, blended with airborne laser coverage in Creekside."""
+    base = "https://canelevation-dem.s3.ca-central-1.amazonaws.com/"
+    path = cog_clip(
+        "whistler-mr", base + "mrdem-30/mrdem-30-dtm.tif", (-123.045, 50.02, -122.90, 50.141)
+    )
+    high = cog_clip(
+        "whistler-hr",
+        base + "hrdem-lidar/BC-Squamish_2016-1m-dtm.tif",
+        (-123.013, 50.084, -122.973, 50.12),
+    )
+    mr = raster(coord, [path], 3979, 30)
+    project = Transformer.from_crs(coord.crs, 3979, always_xy=True).transform
+    with rasterio.open(high) as r:
+        z = r.read(1)
+        conf = np.clip(distance_transform_edt(z != r.nodata) / 56, 0, 1).astype("float32")
+        z[z == r.nodata] = 0
+        inv = ~r.transform
+
+    def read(x, y):
+        h = mr(x, y)
+        col, row = inv * project(x, y)
+        loc = (row - 0.5, col - 0.5)
+        coverage = map_coordinates(conf, loc, order=1, mode="constant")
+        t = np.clip((coverage - 0.05) / 0.95, 0, 1)
+        return h + t * t * (3 - 2 * t) * (map_coordinates(z, loc, order=1, mode="constant") - h)
+
+    return read
+
+
+def land_cover(coord, name, extent):
+    """ESA WorldCover land classes, including forest (10) and water (80)."""
+    west, south, east, north = extent
+    layers = []
+    for lon in range(math.floor(west / 3) * 3, math.ceil(east / 3) * 3, 3):
+        for lat in range(math.floor(south / 3) * 3, math.ceil(north / 3) * 3, 3):
+            k = f"{'N' if lat >= 0 else 'S'}{abs(lat):02d}{'E' if lon >= 0 else 'W'}{abs(lon):03d}"
+            url = f"https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{k}_Map.tif"
+            path = cog_clip(
+                name + k,
+                url,
+                (max(west, lon), max(south, lat), min(east, lon + 3), min(north, lat + 3)),
+            )
+            with rasterio.open(path) as r:
+                layers.append((~r.transform, r.read(1)))
+
+    def read(x, y):
+        lonlat = coord.to_geo(x, y)
+        out = np.zeros_like(x, dtype="uint8")
+        for inv, z in layers:
+            col, row = inv * lonlat
+            samples = map_coordinates(z, (row - 0.5, col - 0.5), order=0, mode="constant")
+            out = np.maximum(out, samples)
+        return out
+
+    return read

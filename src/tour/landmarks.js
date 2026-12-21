@@ -1,3 +1,4 @@
+import { whistler } from './whistler.js'
 import { streif } from './streif.js'
 
 const graphite = [0.036, 0.047, 0.063, 8]
@@ -85,6 +86,7 @@ function swissFlags(b, c) {
 }
 
 export function landmarks(b, c, panel, night) {
+  if (c.id === 'whistler') whistler(b, c, panel, night)
   if (c.id === 'streif') streif(b, c, panel, night)
   if (c.id === 'caron') caron(b, c, panel, night)
   if (c.id === 'zermatt') swissFlags(b, c)

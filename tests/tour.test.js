@@ -162,3 +162,23 @@ test('Streif keeps the Mausefalle pitch, the narrow Brückenschuss and the finis
   assert.ok(clear(30, true) < 0.5)
   assert.ok(clear(15, false) < fast / 3)
 })
+
+test('Peak to Creek runs from Peak Express through the narrowing forest to the Creekside gondola', () => {
+  const c = buildTour(data('whistler'), 'freeride', tour.whistler)
+  assert.ok(c.finish > 5650 && c.finish < 5800)
+  assert.ok(Math.abs(c.height(0, 0) - 2181) < 2)
+  assert.ok(Math.abs(c.height(0, c.finish) - 654) < 2)
+  assert.ok(c.width(1500) > 27 && c.width(2250) < 14)
+  const opening = c.world(c.centre(2220), 2220)
+  assert.ok(c.terrain.sample(opening.e, opening.n, true) < 0)
+  let forest = 0
+  for (let s = 2200; s < 4000; s += 10) {
+    for (const k of [-1, 1]) {
+      const { e, n } = c.world(c.centre(s) + k * (c.width(s) + 24), s)
+      if (c.terrain.sample(e, n, true) > 0.3) forest++
+    }
+  }
+  assert.ok(forest > 170, 'missing forest along the lower run')
+  assert.ok(c.lifts.some((l) => l.name.startsWith('Creekside Gondola')))
+  assert.ok(c.hazards.some((h) => h.s > c.finish - 100 && h.type === 'tower'))
+})
