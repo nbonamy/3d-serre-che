@@ -1,7 +1,31 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start, advance, dt, slopes } from '../src/run.js'
-import { eventFor, resultFor, recorder, validTrail, sample, trailSprites } from '../src/arcade.js'
+import { eventFor, isPersonalBest, resultFor, saveBest, bestFor, recorder, validTrail, sample, trailSprites } from '../src/arcade.js'
+
+test('record prompts compare penalized times at leaderboard precision and require a positive score', () => {
+  const race = { ...start('race'), time: 58.2341, next: 4, hits: 3 }
+  const timed = { board: 'ambre-race-board', metric: 'time' }
+  const points = { board: 'ambre-freestyle-board', metric: 'points' }
+  const time = resultFor(race)
+  assert.ok(isPersonalBest(timed, time))
+  saveBest(timed, '', 59000)
+  saveBest(timed, 'A?', 59000)
+  assert.equal(bestFor(timed), null)
+  saveBest(timed, 'ACE', time)
+  assert.deepEqual(bestFor(timed), { name: 'ACE', value: 60234 })
+  assert.ok(isPersonalBest(timed, 60233))
+  assert.ok(!isPersonalBest(timed, time))
+  assert.ok(!isPersonalBest(timed, 60235))
+  assert.ok(!isPersonalBest(points, 0))
+  assert.ok(isPersonalBest(points, 880))
+  saveBest(points, 'B2B', 880)
+  saveBest(points, 'ZZZ', 780)
+  assert.deepEqual(bestFor(points), { name: 'B2B', value: 880 })
+  assert.ok(isPersonalBest(points, 881))
+  assert.ok(!isPersonalBest(points, 880))
+  assert.ok(!isPersonalBest(points, 879))
+})
 
 test('arcade boards separate slope, mode and equipment and include time penalties', () => {
   assert.deepEqual(eventFor({ slope: 'gorge', run: 'race', ride: 'sled' }), {

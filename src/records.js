@@ -1,4 +1,4 @@
-import { eventFor, validTrail } from './arcade.js'
+import { eventFor, saveBest, validName, validTrail } from './arcade.js'
 import { slopes } from './run.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -35,7 +35,7 @@ function format(value, metric) {
 }
 
 let visit
-export function openRecords(settings, finish, refresh) {
+export function openRecords(settings, finish, refresh, celebrate = false) {
   const event = eventFor(settings)
   const { slope, run, ride } = settings
   const course = slopes[slope].modes[run]
@@ -47,7 +47,22 @@ export function openRecords(settings, finish, refresh) {
   const active = () => visit === current && dialog.open
   $('#event').textContent = [slopes[slope].name, run[0].toUpperCase() + run.slice(1), equipment].join(' · ')
   $('#submission').hidden = !finish
-  initials.value = finish?.name || client?.name || ''
+  initials.value = finish?.name || (validName(client?.name) ? client.name : '')
+  let edited = false
+  function updateSubmit() {
+    submit.disabled = !!finish?.saving || !validName(initials.value)
+  }
+  initials.oninput = () => {
+    edited = true
+    initials.value = initials.value.replace(/[^a-z0-9]/gi, '').toUpperCase()
+    updateSubmit()
+  }
+  function prefill(api) {
+    if (!active() || !finish || edited || initials.value || !validName(api.name)) return
+    initials.value = api.name
+    updateSubmit()
+    if (document.activeElement === initials) initials.select()
+  }
 
   function selection(ghost) {
     settings.ghost = ghost
@@ -65,33 +80,37 @@ export function openRecords(settings, finish, refresh) {
   }
 
   function showSave() {
-    $('#done').textContent = finish?.saving ? 'Close' : finish && !finish.receipt ? 'Skip' : 'Done'
+    const award = celebrate && !finish?.receipt
+    dialog.classList.toggle('celebrating', award)
+    $('#records-title').textContent = award ? 'Congratulations!' : 'Records'
+    $('#done').textContent = !finish || finish.receipt ? 'Done' : finish.name ? 'Close' : 'Skip'
     if (!finish) return
     const receipt = finish.receipt
     form.hidden = !!receipt
-    submit.disabled = !!finish.saving
+    updateSubmit()
     initials.readOnly = !!finish.name
-    submit.textContent = finish.saving ? 'Saving…' : finish.error ? 'Retry' : 'Save run'
+    submit.textContent = finish.saving ? 'Saving…' : finish.error ? 'Retry' : award ? 'Save record' : 'Save run'
     const result = format(finish.value, event.metric)
+    $('#record-value').textContent = result
     const rank = receipt?.rank
       ? '#' + receipt.rank + ' all-time'
       : receipt?.personalRank
         ? '#' + receipt.personalRank + ' in Mine'
         : 'Outside your top 20'
+    const resultLabel = award ? 'result' : 'result (' + result + ')'
     $('#save-status').textContent = receipt
       ? [finish.name, result, rank].join(' · ')
-      : (finish.error ? 'Couldn’t save. ' : '') +
-        'Your initials, result (' +
-        result +
-        ') and replay will be public.'
+      : (finish.error ? 'Couldn’t upload. ' : '') + 'Your initials, ' + resultLabel + ' and replay will be public.'
   }
 
   form.onsubmit = async (e) => {
     e.preventDefault()
-    if (!finish || finish.receipt || finish.saving || !/^[A-Z0-9]{3}$/.test(initials.value)) return
+    if (!finish || finish.receipt || finish.saving || !validName(initials.value)) return
     finish.saving = true
     finish.error = false
     finish.name = initials.value
+    saveBest(event, finish.name, finish.value)
+    refresh()
     showSave()
     try {
       finish.runId ??= crypto.randomUUID()
@@ -106,7 +125,10 @@ export function openRecords(settings, finish, refresh) {
       visit.refresh()
       if (!dialog.open) return
       visit.showSave()
-      if (finish.receipt) visit.list()
+      if (finish.receipt) {
+        visit.list()
+        $('#done').focus({ preventScroll: true })
+      }
     }
   }
 
@@ -154,7 +176,7 @@ export function openRecords(settings, finish, refresh) {
     try {
       const api = await connect()
       if (!active() || token !== request) return
-      if (finish && !initials.value) initials.value = api.name
+      prefill(api)
       const result = await api.list({ ...event, scope, limit: scope === 'mine' ? 20 : 10 })
       if (!active() || token !== request) return
       scores.replaceChildren(...result.scores.map(row))
@@ -180,11 +202,16 @@ export function openRecords(settings, finish, refresh) {
   selection(settings.ghost)
   showSave()
   dialog.showModal()
-  if (finish && !finish.receipt) initials.focus()
-  list()
+  if (finish && !finish.receipt) {
+    initials.focus()
+    initials.select()
+  }
+  if (celebrate) connect().then(prefill).catch(() => {}) // Keep offline entry available.
+  else list()
 }
 
-initials.oninput = () => {
-  initials.value = initials.value.replace(/[^a-z0-9]/gi, '').toUpperCase()
+// A carve held across the finish line mustn't type over the saved initials.
+initials.onkeydown = (e) => {
+  if (e.repeat && e.key.length === 1) e.preventDefault()
 }
 $('#dismiss').onclick = $('#done').onclick = () => dialog.close()

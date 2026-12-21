@@ -21,6 +21,10 @@ page.on('console', (m) => {
 })
 try {
   await mkdir('.check', { recursive: true })
+  // The standalone smoke test doesn't require the local arcade server.
+  await page.route('**/3d-games/api/client.js*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: 'export const arcade = () => ({ name: "" })' }),
+  )
   // Hold one real texture back to observe partial asset progress.
   const { promise: textureReady, resolve: releaseTexture } = Promise.withResolvers()
   await page.route('**/ice.webp', async (route) => {
@@ -110,8 +114,8 @@ try {
         assert.match(await p.textContent('#result'), /720 \+ Backflip/)
         await p.screenshot({ path: '.check/park-finish.jpg' })
       }
-      const best = await p.evaluate((mode) => Number(localStorage.getItem('ambre-best-' + mode)), mode)
-      assert.ok(best > (mode === 'race' ? 30 : 1500))
+      assert.ok(await p.isVisible('#arcade.celebrating'))
+      assert.ok(await p.isDisabled('#post-run button'))
       await p.close()
     }),
   )
@@ -240,12 +244,14 @@ try {
   const score = await page.textContent('h1')
   await page.waitForTimeout(3300)
   assert.equal(await page.textContent('h1'), score)
+  await page.waitForSelector('#arcade.celebrating[open]')
+  await page.click('#done')
   await capture('finish')
   console.log(await page.textContent('#result'))
-  assert.ok(await page.evaluate(() => Number(localStorage.getItem('ambre-best-freeride')) > 30))
+  assert.equal(await page.evaluate(() => localStorage.getItem('alpenglow.best.ambre-freeride-board')), null)
   await page.click('#slope')
   const boardBest = await page.textContent('#record')
-  assert.match(boardBest, /0:\d+/)
+  assert.equal(boardBest, '–:––.––')
   for (const ride of ['skis', 'sled']) {
     await page.click('button[data-ride=' + ride + ']')
     assert.equal(await page.textContent('#record'), '–:––.––')

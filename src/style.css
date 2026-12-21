@@ -1040,3 +1040,131 @@ body:not([data-state='paused']) #back-menu,
   #arcade { font-size: 13px }
   #post-run button { padding: 11px }
 }
+
+/* Personal best */
+#arcade:not(.celebrating) :is(.award, #record-value),
+#arcade.celebrating :is(#scopes, #scores, #board-status, #remove-ghost),
+#arcade.celebrating[open] ~ main {
+  display: none;
+}
+#arcade.celebrating {
+  padding: 28px 14px 14px;
+  text-align: center;
+  background:
+    linear-gradient(#0b203360, #0d1b32df 27%, #0d1b30 49%),
+    url('/peaks.webp') center top / auto 60% no-repeat #0d1b30;
+  box-shadow: 0 20px 70px #00102c66;
+  border-color: #ffffff52;
+}
+.award, .celebrating label {
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+  font-size: 12px;
+  font-weight: 850;
+  color: #ffda7c;
+}
+.award svg {
+  display: block;
+  width: 116px;
+  margin: 0 auto 12px;
+  filter: drop-shadow(0 3px 8px #55311666);
+}
+#arcade.celebrating header, #arcade.celebrating footer {
+  justify-content: center;
+  margin-top: 6px;
+}
+#arcade.celebrating #dismiss {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #05132b66;
+}
+#arcade.celebrating h2 {
+  font-size: min(11.5vw, 58px);
+  letter-spacing: -0.02em;
+}
+#record-value {
+  margin-top: 12px;
+  font: var(--display);
+  font-size: min(16vw, 78px);
+  color: #ffdb74;
+}
+.celebrating #post-run {
+  flex-direction: column;
+}
+.celebrating label {
+  color: #bdcfe6;
+}
+.celebrating #initials {
+  width: 190px;
+  padding: 5px 0 9px calc(47px - 0.5ch);
+  font: bold 36px/1.2 ui-monospace, monospace;
+  text-align: left;
+  letter-spacing: calc(48px - 1ch);
+  border: none;
+  border-radius: 0;
+  --line: linear-gradient(#8295b0, #8295b0);
+  background: var(--line) left 27px bottom, var(--line) center bottom, var(--line) right 27px bottom;
+  background-size: 40px 3px;
+  background-repeat: no-repeat;
+  outline: none;
+  caret-color: #ffda7c;
+}
+.celebrating #initials:focus {
+  --line: linear-gradient(#ffca60, #ffca60);
+}
+.celebrating #initials::placeholder {
+  color: #6b819d;
+}
+.celebrating #initials::selection {
+  color: #10243e;
+  background: #ffda7c;
+}
+#arcade.celebrating #post-run button {
+  margin: 14px 0 0;
+  padding: 14px;
+  width: 230px;
+  font-size: 17px;
+  font-weight: 800;
+}
+#arcade.celebrating #done {
+  margin: 0;
+  background: transparent;
+  padding-inline: 30px;
+}
+#arcade.celebrating #done:hover {
+  background: #ffffff14;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #arcade.celebrating[open] .award svg {
+    animation: trophy 480ms cubic-bezier(0.18, 1.65, 0.34, 1);
+  }
+  @keyframes trophy {
+    from { transform: scale(0.4) rotate(-16deg); opacity: 0 }
+  }
+}
+@media (max-height: 600px) {
+  #arcade.celebrating { padding-block: 14px 6px }
+  .award svg { width: 76px; margin-bottom: 4px }
+  #arcade.celebrating h2 { font-size: min(10vw, 40px) }
+  .celebrating #submission, #record-value { margin-top: 8px }
+  #record-value { font-size: 48px }
+  #arcade.celebrating #post-run button { margin-top: 4px; padding: 10px }
+}
+@media (max-height: 465px) and (min-width: 555px) {
+  #arcade.celebrating[open] {
+    width: min(94vw, 700px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    align-items: center;
+    padding: 30px 12px 20px;
+    background-size: cover;
+  }
+  .celebrating :is(.award, header, #event, #record-value) { grid-column: 1 }
+  .award svg { width: 92px; margin-bottom: 8px }
+  #arcade.celebrating h2 { font-size: min(6vw, 42px) }
+  .celebrating #submission { grid-area: 1 / 2 / 4; margin: 0 }
+  .celebrating #save-status { max-width: 220px; margin-inline: auto }
+  .celebrating footer { grid-area: 4 / 2 }
+}

@@ -5,6 +5,41 @@ export function eventFor({ slope, run, ride }) {
 }
 
 export const resultFor = (r) => (r.mode === 'freestyle' ? r.points : Math.round(score(r) * 1000))
+
+// Only named saves qualify. Older, anonymous times had no reliable owner.
+const sessionBests = new Map()
+const bestKey = ({ board }) => 'alpenglow.best.' + board
+export const validName = (name) => typeof name === 'string' && /^[A-Z0-9]{3}$/.test(name)
+
+export function bestFor(event) {
+  const key = bestKey(event)
+  if (sessionBests.has(key)) return sessionBests.get(key)
+  try {
+    const best = JSON.parse(localStorage.getItem(key))
+    return validName(best?.name) && Number.isSafeInteger(best.value) && best.value > 0 ? best : null
+  } catch {
+    return null
+  }
+}
+
+export function isPersonalBest(event, value) {
+  const best = bestFor(event)
+  if (!Number.isSafeInteger(value) || value <= 0) return false
+  return !best || (event.metric === 'points' ? value > best.value : value < best.value)
+}
+
+export function saveBest(event, name, value) {
+  if (!validName(name) || !isPersonalBest(event, value)) return
+  const key = bestKey(event)
+  const best = { name, value }
+  try {
+    localStorage.setItem(key, JSON.stringify(best))
+    sessionBests.delete(key)
+  } catch {
+    sessionBests.set(key, best)
+  }
+}
+
 const round = (n) => Math.round(n * 100) / 100
 
 // Use elapsed time for playback, even when the final score includes missed gates.

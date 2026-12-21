@@ -14,7 +14,7 @@ import {
   trickScore,
   multiplier,
 } from './run.js'
-import { recorder, resultFor, sample } from './arcade.js'
+import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
 import { openRecords } from './records.js'
 import { sound } from './audio.js'
 
@@ -41,15 +41,7 @@ const pad = (n) => String(n).padStart(2, '0')
 const clock = (t) => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + pad(Math.floor(t * 100) % 100)
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
-const recordKey = (id, mode, ride) =>
-  (id === 'ambre' ? id : id + '-v2') + '-best-' + mode + (ride === 'board' ? '' : '-' + ride)
-function bestFor(id, mode, ride) {
-  try {
-    return Number(localStorage.getItem(recordKey(id, mode, ride)))
-  } catch {
-    return 0
-  }
-}
+const formatBest = (best, mode) => mode === 'freestyle' ? points(best.value) : clock(best.value / 1000)
 
 function change(next) {
   state = body.dataset.state = next
@@ -73,28 +65,16 @@ function change(next) {
   audio.silence()
   if (state === 'finished') {
     finish = { value: resultFor(r), ghost: capture(r) }
-    $('#finish-records').textContent = 'Save run & records'
-    const park = r.mode === 'freestyle'
-    const format = park ? points : clock
-    // Preserve the original alpine records. The longer routes have separate times and scores.
-    const key = recordKey(r.course.id, r.mode, r.ride)
-    let best = score(r)
-    try {
-      const previous = bestFor(r.course.id, r.mode, r.ride)
-      if (previous > 0) best = park ? Math.max(best, previous) : Math.min(best, previous)
-      localStorage.setItem(key, best)
-    } catch {
-      /* Storage can be disabled. */
-    }
     const result = {
       race: r.hits + '/' + r.course.gates.length + ' gates · +' + (r.next - r.hits) * 2 + 's',
       freeride: Math.round(r.peak * 3.6) + ' km/h · ×' + r.bestChain + ' chain',
       freestyle: r.landings + ' landed · Best chain ' + r.bestChain,
     }
-    $('#result').textContent = result[r.mode] + ' · Best ' + format(best)
-    if (r.bestTrick)
-      $('#result').textContent += '\nTop trick · ' + r.bestTrick.name + ' · ' + points(r.bestTrick.points)
-    $('h1').textContent = format(score(r))
+    finish.summary = result[r.mode]
+    if (r.bestTrick) finish.trick = 'Top trick · ' + r.bestTrick.name + ' · ' + points(r.bestTrick.points)
+    $('h1').textContent = r.mode === 'freestyle' ? points(r.points) : clock(score(r))
+    refreshFinish()
+    if (isPersonalBest(eventFor(current), finish.value)) openRecords(current, finish, refreshFinish, true)
   } else $('h1').textContent = state === 'paused' ? 'Paused' : 'Alpenglow'
   $('#go span').textContent = state === 'finished' ? 'Ride again' : state === 'paused' ? 'Resume' : 'Drop in'
 }
@@ -302,11 +282,16 @@ let pending
 if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
   $('#back-menu').href = 'http://127.0.0.1:8787/3d-games/'
 $('#records').onclick = () => openRecords(pending, null, refresh)
-$('#finish-records').onclick = () => openRecords(current, finish, () => {
+$('#finish-records').onclick = () => openRecords(current, finish, refreshFinish)
+function refreshFinish() {
   if (state !== 'finished') return
+  const best = bestFor(eventFor(current))
+  $('#result').textContent = finish.summary +
+    (best ? ' · Best ' + best.name + ' ' + formatBest(best, current.run) : '') +
+    (finish.trick ? '\n' + finish.trick : '')
   const label = finish.receipt ? 'Records' : 'Save run & records'
   $('#finish-records').textContent = current.ghost ? label + ' · Ghost ' + current.ghost.name : label
-})
+}
 function setup() {
   pending = { ...current }
   $('#close').hidden = !draw
@@ -345,9 +330,9 @@ function refresh() {
   $('#setup .touch').textContent =
     ride === 'sled' ? 'Drag to steer · Hold Gas to accelerate' : 'Drag to carve · Hold Jump to tuck'
   $('#records span').textContent = pending.ghost ? 'Ghost · ' + pending.ghost.name : 'Records'
-  const best = bestFor(slope, run, ride)
-  $('#record').textContent =
-    best > 0 ? (run === 'freestyle' ? points : clock)(best) : run === 'freestyle' ? '— pts' : '–:––.––'
+  const best = bestFor(eventFor(pending))
+  $('#best-name').textContent = best ? ' · ' + best.name : ''
+  $('#record').textContent = best ? formatBest(best, run) : run === 'freestyle' ? '— pts' : '–:––.––'
 }
 $('#rides').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
