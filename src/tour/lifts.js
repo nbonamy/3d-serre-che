@@ -87,6 +87,13 @@ function chair(b, near) {
   }
 }
 
+function tow(b) {
+  // Retracted T bar with its spool clipped to the running cable.
+  b.box(0, -0.22, 0, 0.18, 0.41, 0.42, red)
+  b.rod([0, -0.4, 0], [0, -2.63, 0.27], 0.041, dark, 0.041, 5)
+  b.box(0, -2.68, 0.27, 1.24, 0.13, 0.14, pad)
+}
+
 function cabin(b, large, near, colour) {
   const w = large ? 3.7 : 2.08,
     d = large ? 5.4 : 2.22,
@@ -115,9 +122,10 @@ function cabin(b, large, near, colour) {
 // ground along both ropes to keep chairs clear of convex slope breaks.
 export function spans(lift, ground) {
   const large = lift.type === 'cable_car',
+    surface = lift.type === 't-bar',
     chair = lift.type === 'chair_lift'
-  const gauge = large ? 5.2 : chair ? 2.45 : 2.76
-  const points = lift.points.map((p) => ({ ...p, h: p.z + (p.stop ? 8 : large ? 23 : 12.3) }))
+  const gauge = surface ? 1.65 : large ? 5.2 : chair ? 2.45 : 2.76
+  const points = lift.points.map((p) => ({ ...p, h: p.z + (surface ? 6.1 : p.stop ? 8 : large ? 23 : 12.3) }))
   const line = []
   let length = 0
   for (let i = 1; i < points.length; i++) {
@@ -139,31 +147,39 @@ export function spans(lift, ground) {
       ]
     }
     let raise = 0
-    for (let j = 0; j <= d; j += 7)
+    const checks = ceil(d / 4)
+    for (let j = 0; j <= checks; j++)
       for (const k of [-1, 1]) {
-        const [x, y, z] = point(j / d, k)
-        raise = max(raise, ground(x, -z) + (large ? 10 : 7.45) - y)
+        const [x, y, z] = point(j / checks, k)
+        raise = max(raise, ground(x, -z) + (surface ? 5.1 : large ? 10 : 7.45) - y)
       }
     a.h += raise
     b.h += raise
     line.push({ point, d, angle, start: length })
     length += d
   }
-  return { line, length, points, gauge, large, chair }
+  return { line, length, points, gauge, large, chair, surface }
 }
 
 export function lifts(b, course, panel, night) {
-  const fleet = { chair: [], cabins: [], tram: [] }
+  const fleet = { chair: [], cabins: [], tram: [], bars: [] }
   const ropes = []
   for (const lift of course.lifts) {
-    if (!['cable_car', 'gondola', 'chair_lift'].includes(lift.type)) continue
-    const { points, line, length, large, chair, gauge } = spans(lift, course.ground)
+    if (!['cable_car', 'gondola', 'chair_lift', 't-bar'].includes(lift.type)) continue
+    const { points, line, length, large, chair, gauge, surface } = spans(lift, course.ground)
     if (!line.length) continue
     for (const [i, p] of points.entries()) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
-        if (p.stop) station(b, lift.name, panel, p.h - p.z, chair, night)
+        if (p.stop && surface) {
+          const h = p.h - p.z
+          b.cyl(0, h / 2 - 0.4, 0, 0.46, h + 1, steel, 0.34, null, 8)
+          b.cyl(0, h, 0, gauge, 0.39, red, gauge, null, 16)
+          b.box(0, h + 0.93, 0, 3.78, 1.15, 3.52, blue)
+          panel(b, lift.name, 0, h + 0.93, 1.78, 3.6, 0.92)
+          b.box(0, 0.89, 0, 1.44, 2.14, 1.4, pad)
+        } else if (p.stop) station(b, lift.name, panel, p.h - p.z, chair, night)
         else pylon(b, p.h - p.z, gauge, large, near)
       })
     }
@@ -175,9 +191,9 @@ export function lifts(b, course, panel, night) {
           b.rod(point(i / segments, k), point((i + 1) / segments, k), radius, dark, radius, 4)
         }
     }
-    const group = large ? 'tram' : chair ? 'chair' : 'cabins'
-    const count = large ? 1 : Math.max(1, Math.floor(length / (chair ? 39 : 73)))
-    ropes.push({ length, count, line, group, large, speed: large ? 8.2 : chair ? 4.7 : 5.9 })
+    const group = surface ? 'bars' : large ? 'tram' : chair ? 'chair' : 'cabins'
+    const count = large ? 1 : Math.max(1, Math.floor(length / (surface ? 24 : chair ? 39 : 73)))
+    ropes.push({ length, count, line, group, large, speed: surface ? 3.1 : large ? 8.2 : chair ? 4.7 : 5.9 })
   }
   for (const [group, items] of Object.entries(fleet)) {
     const lines = ropes.filter((r) => r.group === group)
@@ -190,14 +206,15 @@ export function lifts(b, course, panel, night) {
       const item = {}
       items.push(item)
       b.movable(item, () => {
-        if (group === 'chair') chair(b, i < 13)
+        if (group === 'bars') tow(b)
+        else if (group === 'chair') chair(b, i < 13)
         else cabin(b, large, i < 9, large ? red : blue)
       })
     }
   }
   const matrix = new Matrix4()
   return (model, e, n, t) => {
-    const nearby = { chair: [], cabins: [], tram: [] }
+    const nearby = { chair: [], cabins: [], tram: [], bars: [] }
     for (const { line, length, count, group, large, speed } of ropes) {
       for (const k of [-1, 1]) {
         let span = 0

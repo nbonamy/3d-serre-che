@@ -51,6 +51,38 @@ function caron(b, c, panel, night) {
   }
 }
 
+function swissFlags(b, c) {
+  const red = [0.93, 0.016, 0.021, 8]
+  const white = [1.22, 1.24, 1.3, 8]
+  for (const [s, k] of [
+    [22, -1],
+    [51, 1],
+    [1288, -1],
+    [2410, 1],
+    [6416, -1],
+    [8940, 1],
+    [11780, -1],
+    [13461, 1],
+  ]) {
+    const x = c.centre(s) + k * (s === 22 ? 10.7 : c.width(s) + 1.4)
+    const { e, n, bearing } = c.world(x, s)
+    b.group(e, c.ground(e, n), -n, -bearing + 0.2, () => {
+      b.cyl(0, 2.92, 0, 0.084, 7.3, silver, 0.052, null, 6)
+      b.cyl(0, 0.72, 0, 0.19, 1.68, red, 0.19, null, 6)
+      for (let i = 0; i < 10; i++) {
+        const x = (i + 0.5) * 0.234
+        const y = 5.32 - x * 0.085
+        const z = 0.114 * Math.sin(x * 3)
+        const angle = -Math.atan(0.342 * Math.cos(x * 3))
+        const rot = [0, angle, -0.082]
+        b.box(x, y, z, 0.253, 2.34, 0.035, red, 0, rot)
+        if (i >= 2 && i <= 7) b.box(x, y, z, 0.253, i === 4 || i === 5 ? 1.43 : 0.47, 0.049, white, 0, rot)
+      }
+    })
+  }
+}
+
 export function landmarks(b, c, panel, night) {
   if (c.id === 'caron') caron(b, c, panel, night)
+  if (c.id === 'zermatt') swissFlags(b, c)
 }

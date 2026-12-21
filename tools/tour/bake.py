@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from regional import swiss
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -69,11 +70,13 @@ def frame(spec, ground):
     z = smooth(raw_z, 5)
     # Summer ridges and gullies under traversing snow roads can reverse the
     # pitch. Interpolate only marked sections between measured endpoints.
+    grading = np.zeros_like(z)
     for a, b in spec.get("traverses", []):
         q = np.clip((t - a) / (b - a), 0, 1)
         ramp = z[a] + (z[b] - z[a]) * q
         blend = sat(np.minimum(t - a, b - t) / 15)
         z += blend * (ramp - z)
+        grading = np.maximum(grading, blend)
     station = length(np.column_stack([centre, z]))
     finish = round(station[-1])
     s = np.linspace(0, station[-1], int(np.ceil(finish / 4)) + 1)
@@ -106,7 +109,15 @@ def frame(spec, ground):
         amount = sat((w + 5 - dist) / np.maximum(5, w * 0.32))
         amount = amount**2 * (3 - 2 * amount)
         winter = sat(0.36 + (np.abs(h - shelf) - 0.4) * 0.26)
-        h = h + amount * winter * (shelf - h)
+        if spec.get("pack_traverses"):
+            winter = np.maximum(winter, grading[index])
+        # Blend a cut-bank back into a steep uphill shoulder beyond the
+        # marked edge. Keep its rock and tree cover outside the piste.
+        bank = amount
+        if apron := spec.get("apron"):
+            a = sat((w + apron - dist) / apron)
+            bank = np.maximum(bank, a * a * (3 - 2 * a))
+        h = h + bank * winter * (shelf - h)
         # Pushed-out powder at the two margins of a groomed slope.
         h += (
             0.39
@@ -119,6 +130,20 @@ def frame(spec, ground):
 
 
 def source(spec, coord):
+    if spec.get("region") == "swiss":
+        ground = swiss(coord)
+        return (
+            ground,
+            lambda x, y, h: (
+                sat((spec["treeline"] - h) / 165)
+                * sat(
+                    0.5
+                    + 0.26 * np.sin(x * 0.038 + y * 0.019)
+                    + 0.22 * np.sin(y * 0.086 - x * 0.02)
+                    + 0.13 * np.cos(x * 0.023 + y * 0.15)
+                )
+            ),
+        )
     ground = ign(coord, spec["bounds"])
     canopy = ign(coord, spec["bounds"], True)
     return ground, lambda x, y, h: sat((canopy(x, y) - h - 3) / 10)
@@ -156,6 +181,11 @@ def bake(name):
     chunks = []
     for step, reach in LEVELS:
         blocks = tiles(centre, step, reach)
+        if step == 8 and "summit" in spec:
+            # Keep the summit separate from the coarser mountain horizon.
+            meta["summit"] = spec["summit"]
+            extra = tiles(np.array([spec["summit"]]), step, 1320)
+            blocks += [p for p in extra if p not in blocks]
         meta["levels"].append({"step": step, "count": len(blocks)})
         # Border samples for interpolation and central differences.
         iy, ix = np.mgrid[0 : TILE + 1, 0 : TILE + 1]

@@ -173,7 +173,11 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       skyTint: [0.46, 0.658, 1.04],
       ambient: 0.44,
     })
-    world.rendering.haze = { color: [0.41, 0.56, 0.78], density: 0.000104, sunGlow: 0.27 }
+    world.rendering.haze = {
+      color: [0.41, 0.56, 0.78],
+      density: terrain.summit ? 0.000066 : 0.000104,
+      sunGlow: 0.27,
+    }
     world.rendering.camera = { near: 0.2, far: 10800, fov: 53 }
   }
   if (palette) {

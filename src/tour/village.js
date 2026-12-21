@@ -33,6 +33,11 @@ export function village(b, c, night) {
         if (p.s > -18 && p.s < c.finish + 72 && Math.abs(p.x - c.centre(p.s)) < c.width(p.s) + 16) continue
         if (c.lifts.some((l) => l.points.some((v) => Math.hypot(v.e - e, v.n - n) < 16))) continue
         const level = c.ground(e, n)
+        const steep = Math.hypot(
+          c.ground(e + 8, n) - c.ground(e - 8, n),
+          c.ground(e, n + 8) - c.ground(e, n - 8),
+        )
+        if (steep > 7) continue
         const floors = 1 + Math.floor(rand() * 3)
         const w = 10 + rand() * 7,
           d = 8 + rand() * 6,

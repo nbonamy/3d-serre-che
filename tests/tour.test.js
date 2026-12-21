@@ -118,3 +118,18 @@ test('Cime Caron traverses the ridge, then opens into a steep bowl beneath the t
   assert.ok(elevation(0) - elevation(c.finish) > 830)
   assert.ok(Math.abs(c.yaw(1320) - c.yaw(720)) > 2.6)
 })
+
+test('Klein Matterhorn covers the full glacier and valley with a surveyed summit to the west', () => {
+  const c = buildTour(data('zermatt'), 'freeride', tour.zermatt)
+  const elevation = (s) => c.height(c.centre(s), s)
+  assert.ok(c.finish > 13400 && c.finish < 13500)
+  assert.ok(Math.abs(elevation(0) - 3806) < 4)
+  assert.ok(Math.abs(elevation(c.finish) - 1623) < 5)
+  assert.ok(Math.abs(c.ground(-5542, 4524) - 4478) < 8)
+  assert.ok(c.width(1600) > 40 && c.width(8950) < 11)
+  assert.equal(c.lifts.filter((l) => l.type === 't-bar').length, 3)
+  for (const s of [9300, 10600, 13260]) {
+    for (let i = s - 9; i < s + 9; i++)
+      assert.ok(elevation(i + 1) <= elevation(i) + 0.08, 'summer cut at ' + i)
+  }
+})

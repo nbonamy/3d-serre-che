@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three'
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, PlaneGeometry } from 'three'
 import { stripIndices, stripVertices } from '../spray.js'
 import { clamp } from '../run.js'
 
@@ -14,6 +14,30 @@ const cells = 128,
 const steps = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
 const faceCount = 6 * cells * cells
 const rimCount = faceCount * 0.75
+
+// Keep the skyline of a surveyed peak independent of the moving coarse
+// grids. Submerge the rim in the outer terrain to hide the join.
+function summit(b, terrain) {
+  const {
+    summit: [x, y],
+    map: [cx, cy, size],
+    sample,
+  } = terrain
+  const g = new PlaneGeometry(2304, 2304, 144, 144).rotateX(-Math.PI / 2)
+  const { position, uv } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getX(i),
+      v = -position.getZ(i)
+    const e = x + u,
+      n = y + v
+    const rim = clamp((Math.max(Math.abs(u), Math.abs(v)) - 960) / 192)
+    position.setXYZ(i, e, sample(e, n) - 200 * rim ** 2, -n)
+    uv.setXY(i, 0.5 + (e - cx) / size, 0.5 + (n - cy) / size)
+  }
+  g.computeVertexNormals()
+  b.emit(g, [0.85, 0.89, 0.97, 28])
+}
+
 export function relief(b, course) {
   const grid = new BufferGeometry()
   const count = vertices * steps.length
@@ -22,6 +46,7 @@ export function relief(b, course) {
   grid.setIndex(new BufferAttribute(new Uint32Array(faceCount + rimCount * (steps.length - 1)), 1))
   b.emit(grid, [1, 1, 1, 23])
   const { terrain, ground } = course
+  if (terrain.summit) summit(b, terrain)
   const {
     sample,
     treeline,
@@ -46,6 +71,10 @@ export function relief(b, course) {
           const e = x + i * step,
             n = y + j * step
           heights[k] = ground(e, n)
+          if (step >= 16 && terrain.summit) {
+            const r = Math.max(Math.abs(e - terrain.summit[0]), Math.abs(n - terrain.summit[1]))
+            heights[k] -= 200 * clamp((960 - r) / 420)
+          }
         }
       for (let i = 1; i < cells; i += 2) {
         for (const k of [i, vertices - 1 - i]) heights[k] = 0.5 * (heights[k - 1] + heights[k + 1])
