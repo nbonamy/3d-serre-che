@@ -15,6 +15,8 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     course,
     points: 0,
     award: null,
+    atRisk: 0,
+    loss: null,
     lastTrick: '',
     bestTrick: null,
     landings: 0,
@@ -82,20 +84,35 @@ function reward(r, name, gain) {
   r.chain++
   r.bestChain = Math.max(r.chain, r.bestChain)
   r.pendingBoost += gain + 0.22 * Math.min(6, r.chain - 1)
+  r.loss = null
   r.move = name
   r.eventTime = r.time
 }
 
-function stumble(r, name) {
-  const retention = name === 'Rough landing' ? 0.86 : r.mode === 'freeride' ? 0.75 : 0.64
-  r.speed = Math.max(4, r.speed * retention)
+function breakChain(r, name, landing = false) {
+  r.loss =
+    r.mode === 'freestyle' && (r.chain || landing)
+      ? { name, points: landing ? r.atRisk : 0, multiplier: multiplier(r) }
+      : null
+  r.atRisk = 0
   r.award = null
   r.lastTrick = ''
-  r.stumble = 1
-  r.impact = 1
-  r.chain = r.boost = r.pendingBoost = 0
+  r.chain = 0
   r.move = name
   r.eventTime = r.time
+}
+
+function stumble(r, pose) {
+  if (pose) {
+    // Measure against the nearest legal stance, using the same whole degrees as the HUD.
+    const degrees = Math.round((Math.max(abs(pose.yaw), abs(pose.pitch)) * 360) / tau)
+    breakChain(r, degrees >= 75 ? 'Awful landing' : 'Rough landing', true)
+  } else breakChain(r, 'Clipped')
+  const retention = pose ? 0.86 : r.mode === 'freeride' ? 0.75 : 0.64
+  r.speed = Math.max(4, r.speed * retention)
+  r.stumble = 1
+  r.impact = 1
+  r.boost = r.pendingBoost = 0
 }
 
 function dodge(r) {
@@ -105,7 +122,7 @@ function dodge(r) {
   const clearance = abs(dx) - h.radius - (r.ride === 'sled' ? 0.4 : 0)
   const over = r.y - r.course.height(r.x, r.s) > h.top - 0.15
   if (clearance < 0 && !over) {
-    stumble(r, 'Clipped')
+    stumble(r)
     r.collisions++
   } else if (r.s < h.s) return
   else if (clearance < 0) reward(r, 'Cleared', 3)
@@ -283,8 +300,10 @@ function landed(r, brake, bank) {
   r.settlePitch += pose.pitch
   if (!r.finished) {
     if (!pose.aligned || r.spinInput || r.flipInput || r.grabbing) {
-      stumble(r, 'Rough landing')
+      stumble(r, pose)
     } else if (r.mode === 'freestyle') {
+      // Flight cues take priority until touchdown, even if a tower broke the chain midair.
+      if (r.loss) r.eventTime = r.time
       const award = trickScore(r, pose)
       if (award) {
         if (award.multiplier < 1) r.chain = 0
@@ -295,13 +314,14 @@ function landed(r, brake, bank) {
         r.landings++
         if (!r.bestTrick || award.points > r.bestTrick.points) r.bestTrick = award
       } else if (r.air > 0.6) {
-        r.chain = 0
-        r.lastTrick = ''
+        if (r.chain) breakChain(r, 'No trick')
+        else r.lastTrick = ''
       }
     } else if (pose.spins || pose.flips) reward(r, trickName(r, pose), 4.2)
     else if (!brake && r.air > 0.63 && abs(r.turn) < 0.47 && !bank) reward(r, 'Smooth landing', 1.4)
   }
   if (pose.spins % 1) changeStance(r)
+  r.atRisk = 0
   r.spin = r.flip = r.spinRate = r.flipRate = 0
   r.spinInput = r.flipInput = r.grabTime = 0
   r.grabbing = false
@@ -437,7 +457,8 @@ function move(r, input) {
   const frame = r.course.world?.(r.x, r.s)
   const scale = frame?.scale ?? 1
   const before = r.speed
-  if (!r.air) {
+  const onSnow = !r.air
+  if (onSnow) {
     carve(r, bank, brake, frame)
     if (jump && before > 0) {
       // Already on a rising face, the legs add to the ramp impulse.
@@ -513,11 +534,18 @@ function move(r, input) {
     }
   }
   if (r.air || takeoff) {
-    if (r.award && !r.finished) {
-      if (r.move === r.award.name) r.move = ''
-      r.award = null
-    }
     r.air += step
+    if (park && !r.finished) {
+      if (onSnow) {
+        if (r.move === r.award?.name || r.move === r.loss?.name) r.move = ''
+        r.award = r.loss = null
+      }
+      // Keep the last scorable pose even if the rider rotates past the landing window.
+      if (r.spin || r.flip || r.grabTime) {
+        const attempt = trickScore(r)
+        if (attempt) r.atRisk = attempt.points
+      }
+    }
     r.board = approach(r.board, r.heading, 8, dt)
     r.yawRate = r.pressure = r.slip = 0
     r.lean = approach(r.lean, r.turn * 0.5, 6, dt)

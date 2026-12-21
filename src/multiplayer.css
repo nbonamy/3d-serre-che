@@ -417,7 +417,7 @@ body[data-room][data-state='finished'] #result {
 }
 /* Keep long trick names clear of the scoreboard. */
 @media (orientation: landscape) {
-  [data-room] #callout.banked {
+  [data-room] #callout:is(.banked, .lost) {
     padding-inline: 0;
     inset-inline: 31vw;
     font-size: clamp(14px, min(2.65vw, 5dvh), 44px);
@@ -430,7 +430,7 @@ body[data-room][data-state='finished'] #result {
   }
 }
 @media (orientation: portrait) and (max-height: 640px) {
-  [data-room] #callout.banked {
+  [data-room] #callout:is(.banked, .lost) {
     font-size: min(5.5vw, 3.5dvh);
   }
 }

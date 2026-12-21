@@ -217,6 +217,14 @@ try {
   assert.ok(toast.y > scores.y + scores.height)
   assert.equal(toast.x + toast.width / 2, guest.viewportSize().width / 2)
   await shot(guest, 'grab')
+  // An empty second jump breaks only the guest's multiplier.
+  await guest.waitForSelector('#callout.lost')
+  assert.equal(await guest.textContent('#move'), 'No trick')
+  assert.equal(await guest.textContent('#award'), '×1.25')
+  assert.equal(await guest.textContent('#my-score'), String(banked))
+  assert.ok(await host.isHidden('#callout.lost'))
+  await guest.waitForSelector('#score-snow')
+  await shot(guest, 'no-trick')
   await guest.waitForFunction(
     () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.935,
     null,

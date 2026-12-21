@@ -163,6 +163,25 @@ test('the displayed opponent keeps moving between packets without affecting the 
   guest.step(104, straight)
   assert.ok(guest.opponent().s < 6)
 })
+
+test('missed trick values survive a checkpoint without affecting either score', () => {
+  const [host, guest] = pair('board', 'freestyle')
+  Object.assign(host.other, { points: 550, loss: { name: 'Rough landing', points: 1075, multiplier: 1.25 } })
+  host.me.atRisk = 430
+  const snapshot = copy(host.snapshot(true))
+  assert.ok(guest.sync(snapshot))
+  assert.deepEqual(guest.me.loss, host.other.loss)
+  assert.equal(guest.other.atRisk, 430)
+  assert.equal(guest.standings().gap, 550)
+  for (const rider of [snapshot.leader, snapshot.guest]) {
+    delete rider.loss
+    delete rider.atRisk
+  }
+  assert.ok(guest.sync(snapshot))
+  assert.equal(guest.me.loss, null)
+  assert.equal(guest.other.atRisk, 0)
+  assert.equal(guest.standings().gap, 550)
+})
 test('use gate penalties for races, points for freestyle and wait for both riders to finish', () => {
   const [host] = pair()
   const a = { ...host.me, finished: true, time: 60, next: 4, hits: 3, points: 500 }

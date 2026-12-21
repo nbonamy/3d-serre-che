@@ -84,6 +84,92 @@ test('holding through touchdown still rotates past a full turn and loses the tri
   assert.equal(r.points, 0)
 })
 
+test('a missed grab shows the multiplied trick value without taking back banked points', () => {
+  const r = takeoff()
+  Object.assign(r, { chain: 2, points: 1350, lastTrick: '360' })
+  const last = beforeContact(r, { grab: true })
+  assert.equal(last.loss, null)
+  advance(last, {})
+  assert.equal(last.award.multiplier, 1.5)
+  assert.equal(last.loss, null)
+  assert.equal(r.loss.multiplier, 1.5)
+  assert.equal(r.loss.points, last.award.points)
+  assert.equal(r.chain, 0)
+  assert.equal(r.points, 1350)
+  assert.equal(r.award, null)
+  advance(r, { jump: true })
+  assert.equal(r.loss, null)
+  land(r)
+  assert.equal(r.move, '')
+  assert.equal(r.points, 1350)
+})
+
+test('over-rotating loses only the last scorable trick, even when landing sideways', () => {
+  const r = takeoff()
+  let possible
+  while (r.air && r.spin < 0.72) {
+    advance(r, { spin: 1 })
+    possible = trickScore(r) || possible
+  }
+  assert.equal(possible.name, '180')
+  assert.equal(trickScore(r), null)
+  land(r)
+  assert.equal(r.move, 'Awful landing')
+  assert.equal(r.loss.points, possible.points)
+  assert.equal(r.points, 0)
+})
+
+test('the worse axis grades a miss relative to forward or switch without changing the penalty', () => {
+  const approach = beforeContact(takeoff())
+  for (const sign of [-1, 1]) {
+    for (const [spin, flip, label] of [
+      [46, 0, 'Rough landing'],
+      [180 + 74, 360, 'Rough landing'],
+      [360 - 75, 0, 'Awful landing'],
+      [180, 360 - 74, 'Rough landing'],
+      [180, 360 + 75, 'Awful landing'],
+      [360 + 46, 180, 'Awful landing'],
+    ]) {
+      const r = { ...approach, spin: (sign * spin) / 360, flip: (sign * flip) / 360, atRisk: 750 }
+      advance(r, {})
+      assert.equal(r.move, label)
+      assert.equal(r.loss.name, label)
+      assert.equal(r.loss.points, 750)
+      assert.equal(r.points, 0)
+      assert.equal(r.speed, approach.speed * 0.86)
+    }
+  }
+})
+
+test('an empty jump calls out a broken multiplier only when there was a chain', () => {
+  const r = takeoff()
+  const fresh = { ...r }
+  Object.assign(r, { chain: 3, points: 2100, lastTrick: 'Grab' })
+  land(r)
+  land(fresh)
+  assert.equal(fresh.loss, null)
+  assert.equal(r.move, 'No trick')
+  assert.equal(r.loss.multiplier, 1.75)
+  assert.equal(r.loss.points, 0)
+  assert.equal(r.chain, 0)
+  assert.equal(r.points, 2100)
+  assert.equal(r.speed, fresh.speed)
+  assert.equal(r.stumble, 0)
+})
+
+test('a midair collision carries the lost multiplier through to touchdown', () => {
+  const r = takeoff()
+  r.chain = 2
+  r.course = { ...r.course, hazards: [{ s: r.s + 0.5, x: r.x, type: 'tower', radius: 2, top: 15 }] }
+  land(r)
+  assert.equal(r.collisions, 1)
+  assert.equal(r.move, 'Clipped')
+  assert.equal(r.chain, 0)
+  assert.equal(r.loss.multiplier, 1.5)
+  assert.equal(r.loss.points, 0)
+  assert.ok(r.time - r.eventTime < 2 * dt)
+})
+
 test('a released spin can land up to 45 degrees off in either direction without awarding an extra half turn', () => {
   for (const spin of [-1, 0, 0.5, 1.5]) {
     for (const [error, ok] of [
@@ -119,7 +205,8 @@ test('frontflips and backflips share the 45 degree margin, including in combinat
       land(r)
       assert.equal(!r.stumble, ok)
       assert.equal(r.points > 0, ok)
-      assert.equal(r.move, ok ? (sign > 0 ? '180 + Frontflip' : '180 + Backflip') : 'Rough landing')
+      if (ok) assert.equal(r.move, sign > 0 ? '180 + Frontflip' : '180 + Backflip')
+      else assert.equal(r.move, error === -180 ? 'Awful landing' : 'Rough landing')
     }
   }
 })

@@ -93,9 +93,11 @@ function pose({ course, mode, ride, ...data }) {
 }
 const schema = pose(start())
 const fields = Object.keys(schema)
-// Older hosts applied boosts and missed gates immediately and had no ground pivot.
+// Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {
-  return data && { pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, ...data }
+  return (
+    data && { pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, ...data }
+  )
 }
 function validPose(data, course) {
   if (

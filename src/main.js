@@ -24,6 +24,7 @@ import { Heat, latePointsPerSecond, winner } from './duel.js'
 import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
+import { scoreSnow } from './score-snow.js'
 
 const $ = (selector) => document.querySelector(selector)
 const body = document.body,
@@ -58,6 +59,8 @@ const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
+const callout = $('#callout')
+const dissolve = scoreSnow($('#score-snow'), callout)
 
 function change(next) {
   state = body.dataset.state = next
@@ -139,12 +142,12 @@ function updateStats() {
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = tuckLabel
   else jumpButton.textContent = gasOff ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
-  const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
   const age = r.time - r.eventTime
   const airtime = r.air > 0.12 && ((park && clear) || rotating || r.grabTime)
   const banked = park && !r.air && r.award?.name === r.move
+  const lost = park && !r.air && r.loss?.name === r.move
   move.textContent = airtime
     ? airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
     : r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
@@ -161,12 +164,17 @@ function updateStats() {
       (pending.multiplier < 1 ? ' · Repeat' : '')
   } else if (banked) {
     value = '+' + points(r.award.points) + (r.award.multiplier < 1 ? ' · Repeat' : '')
-  } else if (park && !r.air && r.move === 'Rough landing') {
-    value = '0 pts · Chain lost'
+  } else if (lost) {
+    if (r.loss.points) value = points(r.loss.points)
+    else if (r.loss.multiplier > 1) value = '×' + r.loss.multiplier
   }
-  $('#award').textContent = value
+  const award = $('#award')
+  if (award.textContent !== value) award.textContent = value
   callout.classList.toggle('banked', banked)
-  callout.style.opacity = airtime ? 1 : clamp(((banked ? 1.67 : 1.05) - age) * 4)
+  callout.classList.toggle('lost', lost)
+  dissolve(lost && value, age)
+  const duration = lost && value ? 2.2 : banked ? 1.67 : 1.05
+  callout.style.opacity = airtime ? 1 : clamp((duration - age) * 4)
   callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
   $('strong').textContent = Math.round(r.speed * 3.6)
   $('time').textContent = park ? points(r.points) : clock(score(r))

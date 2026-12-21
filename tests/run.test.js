@@ -285,7 +285,8 @@ test('commit to a spin early enough to land it', () => {
   assert.equal(clean.chain, initialChain + 1)
   assert.equal(late.chain, 0)
   assert.ok(late.speed < clean.speed - 3)
-  assert.equal(late.move, 'Rough landing')
+  assert.ok((Math.abs(late.settle) * 180) / Math.PI > 75)
+  assert.equal(late.move, 'Awful landing')
 })
 
 test('freeride has no missed gates or penalties, and flows faster than the race', () => {
@@ -495,25 +496,29 @@ test('held directions carry through takeoff and continue past a full rotation', 
   assert.equal(r.move, '540 + Frontflip')
 })
 
-test('late flips still risk a rough landing', () => {
+test('landing a late flip upside down earns an awful landing', () => {
   const r = start('freestyle')
   while (!r.air && r.s < 60) advance(r, {})
   while (r.air && r.air < 0.8) advance(r, {})
   assert.ok(canTrick(r))
   while (r.air) advance(r, { flip: r.flip < 0.45 ? 1 : 0 })
-  assert.equal(r.move, 'Rough landing')
+  assert.equal(r.move, 'Awful landing')
   assert.equal(r.points, 0)
 })
 
-test('a hop after landing a grab cannot replay the previous award', () => {
+test('a long empty hop after a grab loses the multiplier without replaying the previous award', () => {
   const r = start('freestyle')
   while (r.s < 100 && !r.points) advance(r, { grab: canTrick(r) && r.air < 0.7 })
   assert.equal(r.award.name, 'Grab')
   const banked = r.points
   advance(r, { jump: true })
+  assert.equal(r.move, '')
+  assert.equal(r.award, null)
   while (r.air) advance(r, {})
   assert.equal(r.award, null)
-  assert.equal(r.move, '')
+  assert.equal(r.move, 'No trick')
+  assert.equal(r.loss.multiplier, 1.25)
+  assert.equal(r.loss.points, 0)
   assert.equal(r.landings, 1)
   assert.equal(r.points, banked)
 })
@@ -606,7 +611,7 @@ test('tricks need 1.75 m of clearance and close early on the descent', () => {
   assert.ok(clearance() > 1.75)
   while (r.air) advance(r, { spin: 1, flip: -1, grab: true, jump: true })
   assert.equal(r.points, 0)
-  assert.notEqual(r.move, 'Rough landing')
+  assert.equal(r.stumble, 0)
 })
 
 test('a sustained tuck adds a small speed advantage on the opening straight', () => {

@@ -20,7 +20,7 @@ body {
   touch-action: none;
   overflow: hidden;
 }
-canvas {
+body > canvas {
   display: block;
   width: 100vw;
   height: 100dvh;
@@ -437,8 +437,8 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   color: #ffe4a3;
   text-shadow: 0 2px 6px #102536bb;
 }
-/* Keep the flight cues by the speedometer. Only celebrate a scored landing. */
-#callout.banked {
+/* Keep flight cues by the speedometer and the outcome above the rider. */
+#callout:is(.banked, .lost) {
   position: fixed;
   inset: auto 0 66dvh;
   padding-inline: 3vw;
@@ -450,10 +450,41 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
     0 2px 3px #0e2238bd,
     0 4px 16px #071628b3;
 }
-.banked #award {
+:is(.banked, .lost) #award {
   color: #a7ffdf;
   text-shadow: inherit;
   margin-top: 0.1em;
+}
+.lost #move {
+  position: relative;
+  z-index: 1;
+  color: #ffb79b;
+  text-shadow: 0 2px 3px #461523, 0 4px 14px #280924d9;
+}
+.lost #award {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+  color: white;
+}
+.lost #award:not(:empty)::before {
+  content: '';
+  position: absolute;
+  inset: 49% -0.22em auto;
+  height: 0.085em;
+  background: #ff4837;
+  box-shadow: 0 1px 2px #641120bb;
+  transform: rotate(-8deg) skewX(-38deg);
+}
+#score-snow {
+  position: absolute;
+  bottom: -0.5em;
+  left: 50%;
+  translate: -50%;
+  font-size: 1.18em;
+  width: 12em;
+  height: 5em;
+  filter: drop-shadow(0 1px 1.5px #1a385fa8);
 }
 @media (prefers-reduced-motion: no-preference) {
   .banked #award {
@@ -469,6 +500,33 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
     to {
       scale: 1;
     }
+  }
+  .lost #move {
+    animation: chain-snap 270ms ease-out;
+    /* Fade through the last digit, leaving just the drifting snow. */
+    opacity: calc((var(--score-edge, 100%) - 19%) * 6);
+  }
+  .lost #award {
+    mask: linear-gradient(
+        90deg,
+        black calc(var(--score-edge, 100%) - 6%),
+        transparent calc(var(--score-edge, 100%) + 6%)
+      )
+      center / 200% 200% no-repeat;
+    mask-clip: no-clip;
+  }
+  .lost #award::before {
+    animation: strike 140ms 100ms ease-out backwards;
+  }
+  @keyframes chain-snap {
+    from { scale: 1.24; }
+    40% { scale: 0.93; rotate: -4deg; }
+    65% { rotate: 3deg; }
+    85% { rotate: -1deg; }
+  }
+  @keyframes strike {
+    from { clip-path: inset(-100% 100% -100% 0); }
+    to { clip-path: inset(-100% 0); }
   }
 }
 [data-run='freestyle'] time {

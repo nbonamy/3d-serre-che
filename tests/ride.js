@@ -390,10 +390,47 @@ try {
   await phone.keyboard.up('Space')
   await phone.waitForTimeout(150)
   assert.equal(await phone.textContent('#jump'), 'Jump')
-  assert.doesNotMatch(await phone.textContent('#move'), /360|Rough landing/)
+  assert.doesNotMatch(await phone.textContent('#move'), /360|landing/)
   assert.equal(await phone.textContent('time'), '0 pts')
   await otherModes
+  // Keep the grab through touchdown. Only the result and its snow move
+  // to the centre, and restarting mid-effect must leave a clean HUD.
   await phone.tap('#restart')
+  await phone.waitForSelector('#grab:enabled')
+  const grab = await phone.locator('#grab').boundingBox()
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: grab.x + grab.width / 2, y: grab.y + grab.height / 2 }],
+  })
+  await phone.waitForFunction(() => document.querySelector('#award').textContent.includes('×1'))
+  await checkTrickPosition(phone, false)
+  await phone.waitForSelector('#callout.lost')
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.equal(await phone.textContent('#move'), 'Rough landing')
+  assert.match(await phone.textContent('#award'), /^[1-9][\d,]* pts$/)
+  assert.equal(await phone.textContent('time'), '0 pts')
+  await checkTrickPosition(phone, true)
+  await phone.waitForFunction(() => {
+    const c = document.querySelector('#score-snow')
+    return (
+      !c.hidden &&
+      c
+        .getContext('2d')
+        .getImageData(0, 0, c.width, c.height)
+        .data.some((v) => v > 0)
+    )
+  })
+  await phone.waitForTimeout(170)
+  await phone.screenshot({ path: '.check/rough-landing.jpg' })
+  // The title fades with the final digit. The remaining snow drifts away on its own.
+  await phone.waitForFunction(() => getComputedStyle(document.querySelector('#move')).opacity === '0', null, {
+    timeout: 1800,
+  })
+  assert.ok(await phone.isVisible('#score-snow'))
+  assert.equal(await phone.locator('#callout').evaluate((el) => el.style.opacity), '1')
+  await phone.tap('#restart')
+  assert.ok(await phone.isHidden('#score-snow'))
+  assert.equal(await phone.textContent('#award'), '')
   assert.ok(await phone.isHidden('#spin'))
   await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
   const spin = await phone.locator('#spin').boundingBox()
