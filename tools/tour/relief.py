@@ -20,7 +20,7 @@ def winter(name, spec, coord, centre, ground, trees, land):
     resolution = 2048
     low, high = centre.min(axis=0), centre.max(axis=0)
     origin = np.rint((low + high) * 0.5)
-    step = np.ceil((22400 + (high - low).max()) / resolution)
+    step = np.ceil((2 * spec.get("sight", 11200) + (high - low).max()) / resolution)
     size = step * resolution
     u = (np.arange(resolution, dtype=np.float32) + 0.5 - resolution / 2) * step
     x, y = np.meshgrid(origin[0] + u, origin[1] - u)
@@ -51,12 +51,22 @@ def winter(name, spec, coord, centre, ground, trees, land):
     shelter = sat(0.5 + (h - gaussian_filter(h, 2.1)) / (2.2 * step))
     ice = sat((slope - 0.47 + variation * 0.105 + grain * 0.075) * 4)
     forest = sat((spec["treeline"] - h + variation * 77) / 208) * spec["forest"]
+    if "woodland" in spec:
+        # Keep the mosaic of stands and open fields across the valley
+        # and the radial gullies on the flanks of the volcano.
+        classes = land(x, y)
+        forest = np.where(classes == 0, forest, (classes == 10).astype("float32"))
+        forest = gaussian_filter(forest, 0.68) * sat((spec["treeline"] + 150 - h) / 178)
+        base_height = gaussian_filter(h, 2)
+        ice = sat(ice + (base_height - h) * 0.028)
     forest[region] += local * (trees(x[region], y[region], z) - forest[region])
     forest *= sat((1 - slope) * 2.1)
     k = sat(0.8 + variation * 0.08 + grain * 0.14) * forest
     base = 0.98 - 0.74 * ice - 0.65 * k + 0.064 * grain + 0.04 * variation
     light = np.clip(base * (0.66 + 0.48 * shelter), 0.08, 1.15)
     rgb = np.stack([light * 0.98, light, light * 1.03], axis=2)
+    if "woodland" in spec:
+        rgb *= 1 - forest[:, :, None] * np.array([0.92, 0.87, 0.79]) * spec["woodland"]
     if "evergreens" in spec:
         # Dense spruce stands stay dark between snow-laden crowns.
         canopy = sat(forest * (0.95 + 0.31 * variation + 0.1 * grain))

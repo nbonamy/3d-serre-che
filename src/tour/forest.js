@@ -65,6 +65,29 @@ export function forest(b, c) {
     vertex(x + dx, y - drop, z + dz, right, base, light * 0.62)
     idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
   }
+  function birch(e, n, y, h, near) {
+    const angle = rand() * Math.PI
+    const light = 0.29 + rand() * 0.62
+    const w = h * (0.65 + 0.27 * rand())
+    for (let i = 0; i < (near ? 3 : 2); i++) {
+      const type = floor(4 * rand())
+      const left = (type % 2) / 2,
+        top = 1 - floor(type / 2) / 2
+      panel(
+        e,
+        y - 0.086 * h,
+        -n,
+        angle + i * (near ? 1.047 : 1.571),
+        w,
+        h,
+        top - 0.001,
+        top - 0.499,
+        left + 0.001,
+        left + 0.499,
+        light,
+      )
+    }
+  }
   function spruce(e, n, y, h, near) {
     const angle = rand() * Math.PI
     const tone = 0.31 + 0.41 * rand()
@@ -113,7 +136,8 @@ export function forest(b, c) {
           tile.d < 52 &&
           sample(e + 8, n, true) * sample(e - 8, n, true) * sample(e, n + 8, true) * sample(e, n - 8, true) <
             0
-        spruce(e, n, y, h, near)
+        if (c.id === 'hirafu') birch(e, n, y, h * (0.78 + rand() * 0.49), near && rand() < 0.34)
+        else spruce(e, n, y, h, near)
       }
   }
   if (!idx.length) return

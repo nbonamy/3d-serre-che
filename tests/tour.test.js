@@ -7,6 +7,8 @@ import { advance, clamp, coast, dt, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
 
 import { tour } from '../src/tour/index.js'
+import { Vector3, Vector4 } from 'three'
+import { nightRun } from '../src/tour/hirafu.js'
 import { spans } from '../src/tour/lifts.js'
 
 const data = (id) =>
@@ -193,4 +195,58 @@ test('Corbet’s leaves the cornice and landing clear between the tram and Tensl
   assert.ok(c.gates.every((g) => g.s < 235 || g.s > 345))
   assert.ok(c.gates.every((g) => Math.abs(g.x - c.centre(g.s)) + 4.43 <= c.width(g.s)))
   assert.ok(elevation(0) - elevation(c.finish) > 1220)
+})
+
+test('Grand Hirafu frames Yōtei and leaves room at both Ace crossings', () => {
+  const c = buildTour(data('hirafu'), 'freestyle', tour.hirafu)
+  assert.ok(c.finish > 3790 && c.finish < 3900)
+  assert.ok(c.height(0, 0) - c.height(c.centre(c.finish), c.finish) > 900)
+  assert.ok(c.width(202) > 32 && c.width(2160) < 14 && c.width(3600) > 25)
+  const { summit, sight } = c.terrain
+  assert.ok(Math.hypot(...summit) < sight && Math.abs(c.ground(...summit) - 1898) < 10)
+  const ace = c.lifts.find((l) => l.name === 'Ace Gondola')
+  const { line } = spans(ace, c.ground)
+  for (const seg of line)
+    for (let f = 0; f <= 1; f += 0.04)
+      for (const d of [-1, 1]) {
+        const [e, h, z] = seg.point(f, d)
+        const p = c.locate(e, -z)
+        if (p.s > 1650 && p.s < 2060)
+          assert.ok(h - c.ground(e, -z) > 14, 'too little space to jump under Ace')
+      }
+  const family = c.hazards.filter((h) => h.s > 3070)
+  assert.ok(family.length > 3)
+  assert.ok(family.every((h) => Math.abs(h.x - c.centre(h.s)) > 8))
+})
+
+test('Niseko lights the lower run and restores the headlamp on restart', () => {
+  const c = buildTour(data('hirafu'), 'freeride', tour.hirafu)
+  const lights = nightRun(c)
+  const world = {
+    lighting: { lamps: [[0, 1.6, 0]] },
+    rendering: { lighting: { fixtures: { lights: [{}] } }, haze: {} },
+  }
+  lights.configure(world)
+  const lamps = world.lighting.lamps
+  assert.equal(lamps.length, world.rendering.lighting.fixtures.lights.length)
+  const uniforms = {
+    lamps: { value: lamps.map(() => new Vector3()) },
+    fixtureDirection: { value: lamps.map(() => new Vector3()) },
+    fixtureColor: { value: lamps.map(() => new Vector4()) },
+  }
+  lights.follow(uniforms, 0)
+  const colours = uniforms.fixtureColor.value
+  const headlamp = colours[0].x
+  for (let s = 1550; s < c.finish; s += 15) {
+    lights.follow(uniforms, s)
+    assert.ok(colours[0].x < headlamp)
+    const p = c.world(c.centre(s), s)
+    assert.ok(
+      uniforms.lamps.value.some((l, i) => i > 0 && colours[i].x > 0 && Math.hypot(p.e - l.x, p.n + l.z) < 55),
+      'dark section at ' + s,
+    )
+  }
+  lights.follow(uniforms, 0)
+  assert.equal(colours[0].x, headlamp)
+  assert.ok(colours.slice(1).every((v) => v.x === 0))
 })

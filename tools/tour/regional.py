@@ -7,6 +7,7 @@ from zipfile import ZipFile
 
 import numpy as np
 import rasterio
+from PIL import Image
 from pyproj import Transformer
 from rasterio.merge import merge
 from rasterio.warp import transform_bounds
@@ -196,3 +197,59 @@ def wyoming(coord):
     )
     path = cog_clip("teton-3", href, (-110.8761, 43.58, -110.813, 43.612))
     return raster(coord, [path], 26912, 1)
+
+
+def gsi(coord, layer, zoom, bounds):
+    # GSI elevation tiles use signed RGB centimetres with -2^23 as no data.
+    m = 2 * math.pi * 6378137
+    size = 2**zoom
+    project = Transformer.from_crs(coord.crs, 3857, always_xy=True).transform
+
+    def tile(x, y):
+        u, v = project(x, y)
+        return (0.5 + u / m) * size, (0.5 - v / m) * size
+
+    x0, y0, x1, y1 = bounds
+    a, b = map(math.floor, tile(x0, y1))
+    w, h = map(math.ceil, tile(x1, y0))
+    grid = np.full(((h - b) * 256, (w - a) * 256), np.nan, dtype="float32")
+
+    def get(pair):
+        x, y = pair
+        p = f"{layer}_png/{zoom}/{x}/{y}.png"
+        path = cache / "gsi" / p
+        fetch(path, "https://cyberjapandata.gsi.go.jp/xyz/" + p)
+        img = np.asarray(Image.open(path).convert("RGB"), dtype=np.int32)
+        rgb = (img[:, :, 0] << 16) + (img[:, :, 1] << 8) + img[:, :, 2]
+        z = np.where(rgb >= 0x800000, rgb - 0x1000000, rgb) * 0.01
+        z[rgb == 0x800000] = np.nan
+        col, row = (x - a) * 256, (y - b) * 256
+        grid[row : row + 256, col : col + 256] = z
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(get, [(x, y) for x in range(a, w) for y in range(b, h)]))
+
+    def read(x, y):
+        u, v = tile(x, y)
+        return map_coordinates(
+            grid, ((v - b) * 256 - 0.5, (u - a) * 256 - 0.5), order=1, mode="constant", cval=np.nan
+        )
+
+    return read
+
+
+def hokkaido(coord):
+    hill = gsi(coord, "dem1a", 17, [-335, -1800, 3610, 515])
+    cone = gsi(coord, "dem", 14, [10100, -6070, 15300, -1430])
+
+    def read(x, y):
+        z = hill(x, y)
+        b = np.isnan(z)
+        if b.any():
+            z[b] = cone(x[b], y[b])
+        b = np.isnan(z)
+        if b.any():
+            z[b] = glo_grid(coord, x[b], y[b])
+        return z
+
+    return read

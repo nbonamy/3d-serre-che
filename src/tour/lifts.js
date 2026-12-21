@@ -13,13 +13,14 @@ const { sin, cos, hypot, ceil, abs, min, max } = Math
 
 function station(b, name, panel, h, chair, night) {
   const size = chair ? 4.7 : 6.25
+  const fascia = name === 'Ace Gondola' ? dark : blue
   const windows = night ? [1.6, 0.84, 0.32, 29] : glass
   // The return bullwheel sits in the open throat of the terminal.
   for (const k of [-1, 1]) {
     b.box(k * (size - 0.5), h / 2 - 1, 0, 0.95, h + 2, 9, steel)
     b.box(k * (size - 0.5), 1.04, 3.98, 1.1, 2.4, 1.14, pad)
   }
-  b.box(0, h, 0, 2 * size, 1.25, 10, blue)
+  b.box(0, h, 0, 2 * size, 1.25, 10, fascia)
   b.box(0, h + 1.05, 0, 2 * size + 0.3, 1.41, 10.38, windows)
   for (const z of [-5.25, 5.25]) {
     for (let i = -2; i <= 2; i++) b.box(i * size * 0.43, h + 1, z, 0.16, 1.5, 0.18, silver)
@@ -30,10 +31,10 @@ function station(b, name, panel, h, chair, night) {
   b.box(0, h * 0.4, -3.3, 4.1, h * 0.85, 3.8, steel)
   b.box(0, 1.24, -3.3, 5.6, 2.73, 5.5, windows)
   b.box(0, 2.89, -3.3, 5.84, 0.5, 5.8, snow)
-  // The summit and Creekside stations are seen broadside from the piste.
-  if (name === 'Peak Express' || name?.startsWith('Creekside Gondola')) {
+  // Stations seen broadside from the piste.
+  if (name === 'Peak Express' || name?.startsWith('Creekside Gondola') || name === 'Ace Gondola') {
     for (const k of [-1, 1]) {
-      b.box(k * (size - 0.5), 1.14, 0, 1.2, 2.7, 9.23, blue)
+      b.box(k * (size - 0.5), 1.14, 0, 1.2, 2.7, 9.23, fascia)
       b.box(k * size, h - 0.53, 0, 0.47, 0.46, 10.37, red)
       for (let i = -3; i <= 3; i++) {
         b.box(k * (size + 0.15), h + 1.07, i * 1.5, 0.14, 1.51, 0.12, steel)
@@ -141,7 +142,10 @@ export function spans(lift, ground) {
     surface = lift.type === 't-bar',
     chair = lift.type === 'chair_lift'
   const gauge = surface ? 1.65 : large ? 5.2 : chair ? 2.45 : 2.76
-  const points = lift.points.map((p) => ({ ...p, h: p.z + (surface ? 6.1 : p.stop ? 8 : large ? 23 : 12.3) }))
+  const points = lift.points.map((p) => {
+    const height = surface ? 6.1 : p.stop ? 8 : large ? 23 : 12.3
+    return { ...p, h: p.z + (p.stop ? height : max(height, lift.clearance ?? 0)) }
+  })
   const line = []
   let length = 0
   for (let i = 1; i < points.length; i++) {
@@ -163,11 +167,15 @@ export function spans(lift, ground) {
       ]
     }
     let raise = 0
+    const baseline = surface ? 5.1 : large ? 10 : 7.45
     const checks = ceil(d / 4)
     for (let j = 0; j <= checks; j++)
       for (const k of [-1, 1]) {
         const [x, y, z] = point(j / checks, k)
-        raise = max(raise, ground(x, -z) + (surface ? 5.1 : large ? 10 : 7.45) - y)
+        // Lift the rope over a jump line, easing it down into the station.
+        const margin = (lift.clearance ?? baseline) - baseline
+        const rise = a.stop ? j / checks : b.stop ? 1 - j / checks : 1
+        raise = max(raise, ground(x, -z) + baseline + margin * rise - y)
       }
     a.h += raise
     b.h += raise
@@ -228,7 +236,7 @@ export function lifts(b, course, panel, night) {
         if (group === 'bars') tow(b)
         else if (group === 'chair') chair(b, i < 13)
         else if (large && jackson) bigRed(b, panel)
-        else cabin(b, large, i < 9, large ? red : blue)
+        else cabin(b, large, i < 9, large ? red : course.id === 'hirafu' ? dark : blue)
       })
     }
   }

@@ -1,3 +1,4 @@
+import { nightRun } from './tour/hirafu.js'
 import { track, stripIndices, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
 import { approach, clamp } from './run.js'
@@ -92,6 +93,7 @@ export function createView(canvas) {
 
 async function loadCourse(engine, course, onProgress, weather, night, ride) {
   const { height, id, terrain } = course
+  const masts = id === 'hirafu' && nightRun(course)
   const signs = terrain && signage(course)
   const projected = terrain && { height: course.ground }
   const elevation = terrain ? course.ground : height
@@ -103,6 +105,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       const b = createModelBuilder(64, { seed: 67 })
       trace = track(b)
       const setup = terrain ? resort(b, course, night, signs.panel) : mountain(b, stripIndices, course)
+      if (masts) masts.build(b, night)
       animate = rider(b, ride)
       const model = b.finish()
       windowCourse = setup(model)
@@ -123,7 +126,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     textures: {
       sprite: plume(),
       sky: palette ? id + '.webp' : 'peaks.webp',
-      cutout: 'conifers.webp',
+      cutout: id === 'hirafu' ? new URL('./tour/data/birches.webp', import.meta.url).href : 'conifers.webp',
       snow: 'powder.webp',
       stone: 'rock.webp',
       cliff: id === 'gorge' ? 'sandstone.webp' : 'cliff.webp',
@@ -175,10 +178,10 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     })
     world.rendering.haze = {
       color: [0.41, 0.56, 0.78],
-      density: terrain.summit ? 0.000066 : 0.000104,
+      density: terrain.summit ? (id === 'hirafu' ? 0.000036 : 0.000066) : 0.000104,
       sunGlow: 0.27,
     }
-    world.rendering.camera = { near: 0.2, far: 10800, fov: 53 }
+    world.rendering.camera = { near: 0.2, far: terrain.sight ?? 10800, fov: 53 }
   }
   if (palette) {
     const { haze, glow, ...lighting } = palette
@@ -205,6 +208,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       },
     }
     world.rendering.haze = { color: [0.025, 0.049, 0.127], density: 0.006, sunGlow: 0.06 }
+    if (masts) masts.configure(world)
   }
   if (weather !== 'sunny') {
     const fog = weather === 'fog'
@@ -218,7 +222,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     const twilight = night
       ? `
       float moon=length(d-normalize(vec3(-.31,.16,-.88)));
-      float star=pow(max(0.,noise(d.xy*342.)),42.)*smoothstep(.06,.24,d.y);
+      float star=pow(max(0.,noise(vec2(atan(d.z,d.x),asin(clamp(d.y,-1.,1.)))*342.)),42.)*smoothstep(.06,.24,d.y);
       c=vec3(.008,.015,.045)+dot(c,vec3(.25,.62,.13))*vec3(.034,.074,.18);
       c+=vec3(.56,.71,1.)*(star+0.38*exp(-moon*8.)+2.6*(1.-smoothstep(.024,.026,moon)));
     `
@@ -313,7 +317,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     windowCourse(r.s, r.x, x, -z, t)
     camera.position.set(x, y, z)
     camera.rotation.set(
-      (frame ? 0.023 - grade * 0.91 : -0.199) -
+      (frame ? 0.023 - grade * (id === 'hirafu' ? 0.74 : 0.91) : -0.199) -
         0.024 * speed -
         moving * 0.071 +
         r.pressure * 0.036 -
@@ -328,6 +332,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     camera.fov = 49 + speed * 10 + rush * 3 + portrait * 11
     camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) {
+      if (masts) masts.follow(scene.uniforms, r.s)
       // Follow the rider's gaze and aim down the approaching pitch.
       const dx = Math.sin(pan),
         dz = Math.cos(pan)

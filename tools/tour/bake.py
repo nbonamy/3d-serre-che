@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import land_cover, swiss, tyrol, whistler, wyoming
+from regional import hokkaido, land_cover, swiss, tyrol, whistler, wyoming
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -63,6 +63,10 @@ def frame(spec, ground):
         actual = np.stack([np.interp(u, t, p) for p in route.T], axis=1)
         u -= np.sum((actual - spine) * along, axis=1)
     offset = np.sum((actual - spine) * normals, axis=1)
+    if "offsets" in spec:
+        # Keep the mapped centreline as the source. Locally shift the
+        # skiable corridor around fixed lift supports at trail merges.
+        offset += smooth(np.interp(u, *np.array(spec["offsets"]).T), 14)
     offset = smooth(offset, 3)
     widths = smooth(np.interp(u, t, widths), 6)
     centre = spine + offset[:, None] * normals
@@ -153,10 +157,9 @@ def frame(spec, ground):
 
 
 def source(spec, coord, land):
-    if spec.get("region") == "wyoming":
-        return wyoming(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
-    if spec.get("region") == "canada":
-        return whistler(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
+    dem = {"wyoming": wyoming, "canada": whistler, "hokkaido": hokkaido}.get(spec.get("region"))
+    if dem:
+        return dem(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
 
     if spec.get("region") == "swiss":
         ground = swiss(coord)
@@ -208,7 +211,11 @@ def with_spot_height(base, anchor):
 def bake(name):
     spec = json.loads((Path("public/tour") / f"{name}.json").read_text())
     coord = Coordinates(spec["origin"])
-    land = land_cover(coord, name, spec["cover"]) if "cover" in spec else None
+    land = (
+        land_cover(coord, name + ("-valley" if spec.get("woodland") else ""), spec["cover"])
+        if "cover" in spec
+        else None
+    )
     ground, trees = source(spec, coord, land)
     if "summit_spot" in spec:
         ground = with_spot_height(ground, spec["summit_spot"])
@@ -223,6 +230,8 @@ def bake(name):
         tile=TILE,
         levels=[],
     )
+    if "sight" in spec:
+        meta["sight"] = spec["sight"]
     if "landmarks" in spec:
         meta["landmarks"] = spec["landmarks"]
     meta["map"] = winter(name, spec, coord, centre, ground, trees, land)
@@ -255,6 +264,8 @@ def bake(name):
             # Ignore lift stations and buildings in the vegetation mask.
             for e, n, radius in meta["village"]:
                 vegetation *= sat((np.hypot(x - e, y - n) - radius * 0.6) / (radius * 0.4))
+            for e, n, w, *_ in spec.get("landmarks", {}).get("hotels", []):
+                vegetation *= sat((np.hypot(x - e, y - n) - w * 0.68) / 12)
             vegetation = gaussian_filter(vegetation, (0, 3 / step, 3 / step))
             h, mask = grade(x, y, dist, index, h)
             vegetation = np.where(mask > 0.02, -mask, vegetation)
@@ -262,12 +273,14 @@ def bake(name):
             raise ValueError(f"Bad elevations {h.min()}..{h.max()}")
         for (i, j), elevation, cover in zip(blocks, h, vegetation):
             # One origin per tile. Delta coding keeps sloping snow compact.
-            base = int(elevation.min())
+            # Coastal tiles can dip below sea level. The JS reader uses
+            # a signed origin and nonnegative deltas relative to it.
+            base = int(np.floor(elevation.min()))
             units = 32 if step <= 8 else (8 if step == 32 else 4)
             scaled = np.rint((elevation - base) * units).astype(int)
             if scaled.max() > 65535:
                 raise ValueError("Tile exceeds height range")
-            chunks.append(struct.pack("<hhHH", i, j, base, units))
+            chunks.append(struct.pack("<hhhH", i, j, base, units))
             chunks.append(np.diff(scaled, axis=1, prepend=0).astype("<u2").tobytes())
             chunks.append(np.rint(cover * 63).astype("i1").tobytes())
         print(f"{step}m × {len(blocks)} tiles", flush=True)

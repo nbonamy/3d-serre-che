@@ -26,6 +26,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Streif | Kitzbühel, Austria | 3,228 m | Drop into the Mausefalle, thread the Brückenschuss and attack Hausbergkante above the finish grandstands. |
 | Peak to Creek | Whistler, Canada | 5,724 m | From the exposed summit, cross the west ridge and run between forest walls to the Creekside gondola. |
 | Corbet’s Couloir | Jackson Hole, USA | 4,509 m | Leave the tram, drop over the lip into Tensleep Bowl, then take the Expert Chutes and Gros Ventre to Teton Village. |
+| Grand Hirafu | Niseko, Japan | 3,818 m | Face Mount Yōtei from Large, carve through Center and the birches on Super, then follow Family into Hirafu. |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
@@ -93,4 +94,4 @@ Each different consecutive landing raises the multiplier by 0.25 up to 2×. Repe
 - `npm run build` creates the production site in `dist/`.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 
-The mountain panoramas, tree atlas and material textures are original AI-generated artwork. The rider, terrain, track, powder, lighting and audio run locally.
+The original mountain panoramas, conifer atlas and material textures are AI-generated artwork. World Tour uses elevation data for the skyline and procedural winter birches at Niseko. The rider, terrain, track, powder, lighting and audio run locally.
