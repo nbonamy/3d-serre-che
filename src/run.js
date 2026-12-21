@@ -35,6 +35,7 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     edge: 0,
     edgeTime: -10,
     boost: 0,
+    pendingBoost: 0,
     chain: 0,
     bestChain: 0,
     move: '',
@@ -75,8 +76,7 @@ function reward(r, name, gain) {
   if (r.finished || r.stumble > 0.2) return
   r.chain++
   r.bestChain = Math.max(r.chain, r.bestChain)
-  r.speed = Math.min(r.course.limit, r.speed + gain + 0.22 * Math.min(6, r.chain - 1))
-  r.boost = 1
+  r.pendingBoost += gain + 0.22 * Math.min(6, r.chain - 1)
   r.move = name
   r.eventTime = r.time
 }
@@ -88,7 +88,7 @@ function stumble(r, name) {
   r.lastTrick = ''
   r.stumble = 1
   r.impact = 1
-  r.chain = r.boost = 0
+  r.chain = r.boost = r.pendingBoost = 0
   r.move = name
   r.eventTime = r.time
 }
@@ -371,7 +371,14 @@ function carve(r, bank, brake, frame) {
     sled && !r.backwards && !brake && !r.finished
       ? r.tuck * 8.4 * clamp((ceiling - r.speed) / 12) * (r.ice ? 0.62 : 1) * (1 - r.stumble)
       : 0
-  r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop), r.finished ? 0 : 4, ceiling)
+  // Ease into the push and taper off over the last 1.45 m/s. Overlapping
+  // rewards share the same acceleration limit, even on a gate mid-carve.
+  if (brake || r.finished || r.blocked) r.pendingBoost = 0
+  r.pendingBoost = Math.min(r.pendingBoost, Math.max(0, r.course.limit - r.speed))
+  r.boost = approach(r.boost, clamp(r.pendingBoost / 1.45), 15, dt)
+  const push = Math.min(r.pendingBoost, 10 * r.boost * dt)
+  r.pendingBoost -= push
+  r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop) + push, r.finished ? 0 : 4, ceiling)
 }
 
 function move(r, input) {
@@ -383,7 +390,7 @@ function move(r, input) {
   r.grabbing = park && grab && (clear || r.grabbing)
   r.grab = approach(r.grab, r.grabbing ? 1 : 0, 15, dt)
   if (r.grabbing) r.grabTime += dt
-  r.boost *= Math.exp(-3.3 * dt)
+  if (r.air) r.boost *= Math.exp(-5 * dt)
   r.stumble *= Math.exp(-4.2 * dt)
   r.braking = approach(r.braking, brake ? 1 : 0, 9, dt)
   const edge = (r.x - centre(r.s)) / width(r.s)

@@ -197,6 +197,9 @@ export class Heat {
     }
   }
   sync({ tick, key, leader, ack, guest }) {
+    // Hosts with instant carve rewards have already applied the entire push.
+    if (leader && leader.pendingBoost === undefined) leader = { ...leader, pendingBoost: 0 }
+    if (guest && guest.pendingBoost === undefined) guest = { ...guest, pendingBoost: 0 }
     if (
       this.host ||
       !Number.isSafeInteger(tick) ||

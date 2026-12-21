@@ -106,6 +106,27 @@ test('an authoritative correction preserves in-flight inputs, stale packets cann
   assert.deepEqual(copy(guest.other), copy(host.me))
   assert.deepEqual(host.other, guest.me)
 })
+test('a mid-carve checkpoint restores the remaining push and accepts hosts with instant rewards', () => {
+  const [host, guest] = pair('board', 'freeride')
+  const carve = (heat) => () => ({ turn: heat.me.time < 0.52 ? 1 : -1 })
+  host.step(110, carve(host))
+  guest.step(118, carve(guest))
+  host.accept(guest.inputs())
+  const checkpoint = copy(host.snapshot(true))
+  assert.ok(checkpoint.leader.pendingBoost > 0 && checkpoint.guest.pendingBoost > 0)
+  const expected = { ...guest.me }
+  guest.me.pendingBoost = 0
+  assert.ok(guest.sync(checkpoint))
+  assert.deepEqual(guest.me, expected)
+  assert.deepEqual(guest.other, host.me)
+
+  delete checkpoint.leader.pendingBoost
+  delete checkpoint.guest.pendingBoost
+  assert.ok(guest.sync(checkpoint))
+  assert.equal(guest.other.pendingBoost, 0)
+  assert.equal(guest.me.pendingBoost, 0)
+  assert.ok(Number.isFinite(guest.me.speed))
+})
 test('the displayed opponent keeps moving between packets without affecting the official run', () => {
   const [host, guest] = pair()
   host.step(6, straight)

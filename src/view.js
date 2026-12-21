@@ -2,7 +2,7 @@ import { wayfinding } from './directions.js'
 import { nightRun } from './tour/hirafu.js'
 import { track, stripIndices, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
-import { approach, clamp } from './run.js'
+import { approach, clamp, zone } from './run.js'
 import { mountain } from './mountain.js'
 import { alpineSky } from './tour/terrain.js'
 import { signage } from './tour/signs.js'
@@ -261,6 +261,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     tilt = 0,
     lift = 0,
     grade = 0,
+    pace = 0,
     rush = 0
   function resize() {
     scene.resize(
@@ -305,8 +306,12 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     trace(scene, r, spread)
     spray(scene, r, t, delta, brake, ghost, spread, extra)
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
-    const speed = r.time ? clamp(r.speed / 31) : 0.18
-    rush = approach(rush, r.boost, 12, delta)
+    // At cruising speed bring the foreground snow closer. Ease back to
+    // the higher sightline for fast runs without a zoom on the first frame.
+    pace = reset ? r.speed : approach(pace, r.speed, 7, delta)
+    const speed = clamp(pace / 31)
+    const low = zone(pace, 0, 21.5, 9)
+    rush = approach(rush, r.boost, 7, delta)
     // Keep the chase camera on the actual line as the piste turns away.
     pan = reset ? facing : approach(pan, facing, 5.6, delta)
     if (frame) {
@@ -324,9 +329,10 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     const back =
       (ride === 'sled' ? 5.38 : 4.02) +
       0.55 * speed +
-      lift +
+      lift -
+      0.1 * low +
       portrait * 1.25 +
-      startPair * (0.6 + portrait * 1.3)
+      startPair * (0.48 + portrait)
     const x = east - back * Math.sin(pan) + shoulder * 0.342 * Math.cos(bearing),
       z = -north + back * Math.cos(pan) + shoulder * 0.342 * Math.sin(bearing)
     const y = Math.max(
@@ -335,7 +341,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
         (frame ? back * Math.tan(grade * 0.89) - 1.04 : 0) +
         (ride === 'sled' ? 3.19 : 2.26) +
         speed * 0.12 +
-        moving * 0.3 +
+        moving * 0.3 -
+        0.3 * low +
         portrait * 0.38 -
         r.pressure * 0.26 -
         r.tuck * 0.22 -
@@ -348,6 +355,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       (frame ? 0.023 - grade * (id === 'hirafu' ? 0.74 : 0.91) : -0.199) -
         0.024 * speed -
         moving * 0.071 +
+        low * 0.022 +
         r.pressure * 0.036 -
         0.056 * portrait +
         0.011 * Math.sin(t * 1.2) +
@@ -359,7 +367,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       tilt,
       'YXZ',
     )
-    camera.fov = 49 + speed * 10 + rush * 3 + portrait * 11
+    camera.fov = 52 + speed * 6 + rush * 0.75 + portrait * 11
     camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) {
       if (masts) masts.follow(scene.uniforms, r.s)

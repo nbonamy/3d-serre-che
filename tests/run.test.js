@@ -125,12 +125,65 @@ test('a second jump input in midair adds no impulse', () => {
   assert.equal(r.y, free.y)
 })
 
-test('linking two clean carves gives a burst of speed, holding an edge does not', () => {
+test('linking two clean carves earns speed, holding an edge does not', () => {
   const change = ride((r) => ({ turn: r.time < 0.52 ? 1 : -1 }), 0.97).r
   const held = ride(() => ({ turn: 1 }), 0.97).r
   assert.ok(change.speed > held.speed + 1.5)
   assert.ok(change.boost > 0)
   assert.equal(held.boost, 0)
+})
+
+test('a linked carve pays out progressively through the next half second', () => {
+  const r = start('freeride')
+  r.speed = 55 / 3.6
+  let earned, speed
+  for (let i = 0; i < 180; i++) {
+    const before = r.speed
+    advance(r, { turn: r.time < 0.52 ? 1 : -1 })
+    if (!earned && r.move === 'Carve') {
+      earned = r.time
+      speed = before
+      assert.equal(r.chain, 1)
+    }
+    assert.ok(r.speed - before < 14 * dt, 'unexpected speed step of ' + (r.speed - before) * 3.6 + ' km/h')
+    if (!earned) continue
+    const age = r.time - earned
+    if (age < 0.1) assert.ok(r.speed < speed + 1)
+    if (age > 0.2 && age < 0.25) assert.ok(r.speed > speed + 1 && r.speed < speed + 2.7)
+    if (age > 0.53) assert.ok(r.speed > speed + 3.5)
+  }
+  assert.ok(earned && r.time - earned > 0.53)
+})
+
+test('overlapping rewards keep their full value on a flat glide and braking cancels the remaining push', () => {
+  const r = start('race', {
+    ...start().course,
+    height: () => 0,
+    centre: () => 0,
+    drag: 0,
+    gates: [
+      { s: 1, x: 0 },
+      { s: 2, x: 0 },
+    ],
+    hazards: [],
+  })
+  const initial = r.speed
+  while (r.s < 2) advance(r, {})
+  assert.equal(r.hits, 2)
+  assert.equal(r.chain, 2)
+  assert.ok(r.speed < initial + 1)
+  const braking = { ...r }
+  advance(braking, { brake: true })
+  const slower = braking.speed
+  assert.ok(slower < r.speed)
+  for (let i = 0; i < 120; i++) {
+    const before = r.speed
+    advance(r, {})
+    assert.ok(r.speed - before <= 12 * dt)
+    advance(braking, {})
+  }
+  assert.ok(Math.abs(r.speed - initial - 4.22) < 1e-8)
+  assert.equal(braking.speed, slower)
 })
 
 test('jumping a boulder earns speed instead of a collision', () => {

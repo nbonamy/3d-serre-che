@@ -101,9 +101,11 @@ export function sound() {
     sweep(throwSnow * (r.ice ? 0.26 : 1.03) * Math.sqrt(speed), 270 + skid * 590 + speed * 130)
     hiss(throwSnow * (r.ice ? 0.075 : 0.034), 3600 - skid * 2000)
 
+    // Let the snow carry the sharp edge change. Wind builds with the glide.
+    const airflow = (speed + Math.sqrt(speed)) * 0.5
     wind(
-      speed * (0.66 - r.tuck * 0.18) + r.boost * 0.24,
-      210 + r.boost * 580 + speed * 235 + Math.sin(r.time * 5) * 45,
+      airflow * (0.64 - r.tuck * 0.17) + r.boost * 0.055,
+      220 + airflow * 235 + r.boost * 100 + Math.sin(r.time * 5) * 25,
     )
     edge(
       r.air ? 0 : (0.22 + 0.19 * pressure) * speed,
