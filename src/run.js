@@ -29,6 +29,7 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     grabTime: 0,
     peak: 0,
     speed: launch,
+    trackTravel: 0,
     edge: 0,
     edgeTime: -10,
     boost: 0,
@@ -339,6 +340,7 @@ function move(r, input) {
   }
   const prev = r.s,
     prevX = r.x
+  if (r.ride === 'sled') r.trackTravel += r.speed * dt
   r.s = Math.min(r.finished ? Infinity : finish, r.s + r.speed * cos(r.heading) * dt)
   const mid = centre(r.s),
     bound = width(r.s)

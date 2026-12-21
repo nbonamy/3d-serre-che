@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, Euler, Quaternion } from 'three'
-import { ski, pole, snowmobile, sledSki } from './equipment.js'
+import { ski, pole, snowmobile, sledSki, sledDrive } from './equipment.js'
 import { clamp } from './run.js'
 
 const { sin, cos, abs } = Math
@@ -398,7 +398,11 @@ export function rider(b, ride = 'board') {
   const board = skis
       ? null
       : sled
-        ? part(snowmobile)
+        ? part(snowmobile, [
+            [130, 0.013, (rand) => [(rand() - 0.5) * 0.345, 0.683, 0.686 + rand() * 0.298]],
+            [75, 0.012, (rand) => [(rand() - 0.5) * 0.367, 0.526, 1.073 + rand() * 0.087]],
+            [68, 0.009, (rand) => [(rand() - 0.5) * 0.332, 0.464, 1.344 + 0.013 * rand()]],
+          ])
         : part(deck, [
             [190, 0.013, (rand) => [(rand() - 0.5) * 0.242, 0.014 + 0.01 * rand(), (rand() - 0.5) * 1.32]],
             [
@@ -425,6 +429,7 @@ export function rider(b, ride = 'board') {
       ],
     ]),
     head = part(helmet)
+  const drive = sled && sledDrive(part)
   const limbs = [-1, 1].map((side) => ({
     side,
     runner: forward ? part(skis ? ski : sledSki) : null,
@@ -484,6 +489,7 @@ export function rider(b, ride = 'board') {
       : (Math.atan(crossSlope) - lean * (0.4 + 0.22 * r.pressure)) * (1 - fly) + 0.09 * fly - 0.49 * r.grab
     const base = pose(v(x, y + 0.012 + abs(sin(roll)) * 0.115, -s), pitch, yaw, roll)
     if (board) put(board, base)
+    if (drive) drive(put, base, r, t)
     scene.uniforms.groundTransform.value.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
     const flex =
       0.06 * r.stumble +
