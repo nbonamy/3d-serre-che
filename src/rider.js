@@ -472,7 +472,7 @@ export function rider(b, ride = 'board') {
     const rotation = r.direction * 2 * Math.PI * (r.spin - 0.052 * sin(2 * Math.PI * r.spin))
     const yaw =
       rotation -
-      (sled ? heading * 0.75 + r.board * 0.25 : r.board) +
+      (sled ? heading + (r.board - heading) * (0.25 + 0.4 * r.drift) : r.board) +
       (sled ? 0 : r.braking * 0.67 - fly * (skis ? 0.14 : 0.45))
     const slope =
       height(x - 0.5 * sin(yaw), s + 0.5 * cos(yaw)) - height(x + 0.5 * sin(yaw), s - 0.5 * cos(yaw))
@@ -489,6 +489,7 @@ export function rider(b, ride = 'board') {
       0.06 * r.stumble +
       0.046 * abs(lean) +
       0.056 * r.pressure +
+      0.07 * r.drift +
       0.162 * fly +
       0.177 * r.tuck * (1 - fly) +
       0.103 * r.grab +

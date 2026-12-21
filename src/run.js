@@ -42,6 +42,7 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     stumble: 0,
     collisions: 0,
     braking: 0,
+    drift: 0,
     heading: 0, // velocity direction
     board: 0,
     yawRate: 0,
@@ -205,18 +206,24 @@ function carve(r, bank, brake) {
   const skis = r.ride === 'skis',
     sled = r.ride === 'sled'
   const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * (1 - 0.17 * depth)
-  const target = ((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder) * steer
+  // Pivot the nose across the line of travel. The tail slides outward
+  // while the front edge bites, trading forward speed for a tighter arc.
+  const pivot = r.drift * (sled ? 0.56 : 0.63)
+  const target = ((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder + pivot) * steer
   // Damped torsion from the rider twisting the bindings.
   r.yawRate +=
     dt *
-    ((skis ? 1.32 : sled ? 0.69 : 1) * (265 - 87 * powder) * (target - r.board) -
+    ((skis ? 1.32 : sled ? 0.69 : 1) * (265 - 87 * powder + 150 * r.drift) * (target - r.board) -
       (23 + powder * r.pressure * 3) * r.yawRate)
   r.board += r.yawRate * dt
   const angle = r.board - r.heading
   r.slip = r.speed * sin(angle)
   const grip = (r.ice ? 0.4 : 1) * (1 - 0.9 * r.stumble)
   const limit =
-    (skis ? 1.23 : sled ? 0.78 : 1) * (14 + Math.min(20, r.speed * 0.72)) * grip * (1 - 0.19 * powder)
+    (skis ? 1.23 : sled ? 0.78 : 1) *
+    (14 + Math.min(20, r.speed * 0.72)) *
+    grip *
+    (1 - 0.19 * powder + 0.32 * r.drift)
   const side =
     limit *
     Math.tanh(
@@ -240,14 +247,16 @@ function carve(r, bank, brake) {
     abs(r.lean) > 0.49 &&
     Math.sign(r.board) !== r.edge
   ) {
-    if (r.edge && r.time - r.edgeTime < 1.8 && r.time - r.edgeTime > 0.32) reward(r, 'Carve', 3.65)
+    if (r.drift < 0.08 && r.edge && r.time - r.edgeTime < 1.8 && r.time - r.edgeTime > 0.32)
+      reward(r, 'Carve', 3.65)
     r.edgeTime = r.time
     r.edge = Math.sign(r.board)
   }
   // Crossing a deep shoulder costs speed. Aim back into the turn early
   // to ride out cleanly instead of letting the course boundary steer.
   const scrub = bank ** 2 * Math.max(0, r.speed - 11) * 0.5
-  const plough = scrub + (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
+  const skid = r.drift * abs(r.slip) * (r.ice ? 0.13 : 0.38)
+  const plough = skid + scrub + (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
   const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.course.drag + 0.0016 * depth) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   // Track thrust falls as the engine reaches top speed. Brake cuts
@@ -278,6 +287,8 @@ function move(r, input) {
   // Let the sidecut run out under its own momentum. A deliberate edge
   // change still loads the opposite edge as quickly as the initial turn.
   r.turn = approach(r.turn, turn, turn === 0 ? (r.ride === 'skis' ? 4.6 : 3.25) : 10, dt)
+  const sliding = input.drift && turn && !brake && !r.air && !jump
+  r.drift = approach(r.drift, sliding ? 1 : 0, sliding ? 15 : 9, dt)
   const preload = r.tuck
   // Pull the knees up quickly for landing. Keep the slower buildup on snow.
   const tuckRate = r.air && r.ride !== 'sled' ? 11 : 5

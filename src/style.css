@@ -181,7 +181,12 @@ h1 {
 .hints span {
   gap: 6px;
 }
+main .keys {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
 kbd {
+  flex-shrink: 0;
   font: inherit;
   font-size: 12px;
   display: inline-grid;

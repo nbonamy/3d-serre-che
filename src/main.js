@@ -19,7 +19,8 @@ import { sound } from './audio.js'
 const $ = (selector) => document.querySelector(selector)
 const body = document.body,
   audio = sound(),
-  keys = new Set()
+  keys = new Set(),
+  grabShifts = new Set()
 let r = start('freeride'),
   draw,
   grab = false,
@@ -49,6 +50,7 @@ function bestFor(id, mode, ride) {
 function change(next) {
   state = body.dataset.state = next
   keys.clear()
+  grabShifts.clear()
   pointer = null
   preload = null
   spin = flip = 0
@@ -211,10 +213,13 @@ addEventListener('keydown', (e) => {
   ) {
     ride()
   } else if (active() && (c === 'Space' || (forward && !inWindow))) pressJump(c)
+  // Shift held from a skid must not turn into a grab at takeoff.
+  if ((c === 'ShiftLeft' || c === 'ShiftRight') && r.air) grabShifts.add(c)
   keys.add(c)
 })
 addEventListener('keyup', (e) => {
   keys.delete(e.code)
+  grabShifts.delete(e.code)
   releaseJump(e.code)
 })
 addEventListener('blur', () => {
@@ -409,11 +414,13 @@ function run() {
           spin,
           flip,
           tuck: preload != null,
-          grab: grab || held('KeyG', 'ShiftLeft', 'ShiftRight'),
+          drift: held('ShiftLeft', 'ShiftRight'),
+          grab: grab || held('KeyG') || grabShifts.size > 0,
         })
         // Keep the hold through natural air. Give the rider a moment to
         // stand up on landing without springing straight back off the snow.
         if (preload && r.air) preload.readyAt = r.time + 0.25
+        if (!r.air && grabShifts.size) grabShifts.clear()
         spin = flip = 0
         jump = false
         accumulator -= dt

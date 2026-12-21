@@ -45,3 +45,44 @@ for (const ride of ['skis', 'sled']) {
       }
   })
 }
+
+for (const ride of ['board', 'skis', 'sled']) {
+  test(ride + ' drifts tighter in both directions, trading speed for a sliding tail', () => {
+    for (const turn of [-1, 1]) {
+      const normal = sample(ride, { turn }, 60)
+      const skid = sample(ride, { turn, drift: true }, 60)
+      assert.ok(turn * skid.heading > turn * normal.heading * 1.3)
+      assert.ok(turn * skid.x > turn * normal.x * 1.25)
+      assert.ok(turn * skid.slip > turn * normal.slip * 1.25)
+      assert.ok(skid.speed < normal.speed - 0.8 && skid.speed > normal.speed * 0.8)
+      const exit = skid.heading
+      advance(skid, { turn })
+      assert.ok(Math.abs(skid.heading - exit) < 0.03)
+      for (let i = 0; i < 75; i++) advance(skid, {})
+      assert.ok(skid.drift < 0.02)
+    }
+  })
+}
+
+test('drift needs steering on snow and cannot act as a grab across takeoff', () => {
+  assert.deepEqual(sample('board', { drift: true }, 75), sample('board', {}, 75))
+  const r = start('freestyle')
+  while (r.s < 52) advance(r, { tuck: true })
+  advance(r, { jump: true, turn: 1, drift: true })
+  const free = { ...r }
+  while (r.air) {
+    advance(r, { turn: 1, drift: true })
+    advance(free, { turn: 1 })
+    assert.equal(r.heading, free.heading)
+    assert.equal(r.speed, free.speed)
+    assert.equal(r.grab, 0)
+  }
+  assert.equal(r.points, 0)
+})
+
+test('drifting from side to side does not earn clean carve boosts', () => {
+  const r = sample('board', { turn: 1, drift: true }, 55)
+  for (let i = 0; i < 66; i++) advance(r, { turn: -1, drift: true })
+  assert.equal(r.boost, 0)
+  assert.ok(r.board < -0.8)
+})

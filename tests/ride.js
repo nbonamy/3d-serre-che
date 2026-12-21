@@ -59,6 +59,7 @@ try {
         await p.waitForFunction(
           () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.031,
         )
+        await p.keyboard.down('ShiftLeft')
         await p.keyboard.down('Space')
         await p.waitForFunction(
           () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.051,
@@ -67,8 +68,12 @@ try {
         await p.waitForFunction(() => document.querySelector('#jump').textContent === '360')
         await p.keyboard.press('ArrowLeft')
         await p.keyboard.press('ArrowDown')
+        // Shift from the run-in must not add an unsolicited grab.
+        await p.waitForTimeout(180)
+        assert.doesNotMatch(await p.textContent('#move'), /Grab/)
+        await p.keyboard.up('ShiftLeft')
         await p.keyboard.down('g')
-        await p.waitForTimeout(330)
+        await p.waitForTimeout(180)
         assert.equal(await p.textContent('time'), '0 pts')
         assert.match(await p.textContent('#award'), /×1/)
         await p.screenshot({ path: '.check/grab.jpg' })
@@ -113,8 +118,18 @@ try {
   otherModes.catch((e) => errors.push(e.message))
 
   await key.press('r')
+  await key.down('ShiftRight')
   await key.down('ArrowRight')
-  await page.waitForTimeout(730)
+  await page.waitForTimeout(550)
+  const driftSpeed = Number(await page.textContent('strong'))
+  await capture('drift')
+  await key.up('ArrowRight')
+  await key.up('ShiftRight')
+  await key.press('r')
+  await key.down('ArrowRight')
+  await page.waitForTimeout(550)
+  assert.ok(Number(await page.textContent('strong')) > driftSpeed + 3)
+  await page.waitForTimeout(180)
   await capture('right')
   await key.up('ArrowRight')
   await key.down('Space')

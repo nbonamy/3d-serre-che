@@ -178,8 +178,8 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
         const curl = cloud && kind < 0.14
         const side = random() < 0.5 ? 1 : -1
         const spray = r.pressure > 0.11 && !brake && random() < 0.956 ? -edge : side
-        const lateral =
-          spray * (0.58 + random() * 2.2 + force * (1.55 + random() * 6.7)) * (0.44 + speed * 0.56)
+        const fan = 0.44 + speed * 0.56 + 0.3 * r.drift
+        const lateral = spray * (0.58 + random() * 2.2 + force * (1.55 + random() * 6.7)) * fan
         const tail = r.ride === 'sled' ? 1.09 + random() * 0.23 : random() * 0.98 - 0.32
         const drift = random() * r.speed * dt
         const trackOffset = r.ride === 'skis' ? side * 0.202 : spray * 0.127
