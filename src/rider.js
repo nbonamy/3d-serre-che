@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three'
 import { ski, pole, snowmobile, sledSki, sledDrive } from './equipment.js'
+import { snowboarder } from './snowboard.js'
 import { skier } from './skier.js'
 import { v, pose, hinge, segment, upperArm, forearm, legSegment } from './rig.js'
 import { clamp, ridingYaw, ridingPitch } from './run.js'
@@ -428,7 +429,7 @@ export function rider(b, ride = 'board') {
     ]),
     head = part(helmet)
   const drive = sled && sledDrive(part)
-  const skiing = skis && skier()
+  const stance = sled ? null : skis ? skier() : snowboarder()
   const limbs = [-1, 1].map((side) => ({
     side,
     runner: forward ? part(skis ? ski : sledSki) : null,
@@ -470,16 +471,19 @@ export function rider(b, ride = 'board') {
         .multiply(new Matrix4().makeTranslation(-x, -y - 0.69, s))
     const put = (part, matrix) =>
       part(scene.model.updateTransform, flip ? matrix.clone().premultiply(flip) : matrix, r.snow)
-    if (skiing) {
-      const body = skiing(r, t)
+    if (stance) {
+      const body = stance(r, t)
+      if (board) put(board, body.base)
       scene.uniforms.groundTransform.value.copy(body.ground)
       put(seat, body.pelvis)
       put(jacket, body.torso)
       put(head, body.head)
       for (const [i, l] of body.limbs.entries()) {
         const { parts, runner, pole } = limbs[i]
-        put(runner, l.ski)
-        put(pole, l.pole)
+        if (skis) {
+          put(runner, l.ski)
+          put(pole, l.pole)
+        }
         put(parts[0], segment(l.hip, l.knee))
         put(parts[1], segment(l.knee, l.ankle))
         put(parts[2], segment(l.shoulder, l.elbow))
@@ -489,26 +493,21 @@ export function rider(b, ride = 'board') {
     }
     const fly = clamp(air * 4) * clamp((y - height(x, s)) * 2)
     const rotation = ridingYaw(r)
-    // Keep weight on the downhill edge in either stance. Open the shoulders
-    // and look over the new leading shoulder as the snow comes into reach.
+    // The snowmobile steers at the front skis, with the rider seated
+    // on the chassis and hands on the grips unless doing a no-hander.
     const facing = cos(rotation)
     const lookBack = (1 - facing) * 0.5 * (1 - fly)
     const lean = r.lean * facing * (1 - 0.45 * fly) + 0.059 * sin(t * 2.35)
-    const yaw =
-      rotation -
-      (sled ? heading + (r.board - heading) * (0.25 + 0.4 * r.drift) : r.board) +
-      (sled ? 0 : r.braking * 0.67 - fly * 0.45)
+    const yaw = rotation - (heading + (r.board - heading) * (0.25 + 0.4 * r.drift))
     const slope =
       height(x - 0.5 * sin(yaw), s + 0.5 * cos(yaw)) - height(x + 0.5 * sin(yaw), s - 0.5 * cos(yaw))
     const pitch = Math.atan(slope) * (1 - fly) + fly * facing * clamp(r.vy * 0.035, -0.4, 0.31)
     const crossSlope =
       height(x + 0.5 * cos(yaw), s + 0.5 * sin(yaw)) - height(x - 0.5 * cos(yaw), s - 0.5 * sin(yaw))
-    const roll = sled
-      ? Math.atan(crossSlope) * (1 - fly) - 0.14 * lean
-      : (Math.atan(crossSlope) - lean * (0.4 + 0.22 * r.pressure)) * (1 - fly) + 0.09 * fly - 0.49 * r.grab
+    const roll = Math.atan(crossSlope) * (1 - fly) - 0.14 * lean
     const base = pose(v(x, y + 0.012 + abs(sin(roll)) * 0.115, -s), pitch, yaw, roll)
-    if (board) put(board, base)
-    if (drive) drive(put, base, r, t)
+    put(board, base)
+    drive(put, base, r, t)
     scene.uniforms.groundTransform.value.copy(pose(v(x, height(x, s), -s), Math.atan(slope), yaw))
     const flex =
       0.06 * r.stumble +
@@ -523,20 +522,13 @@ export function rider(b, ride = 'board') {
       0.015 * sin(s * 0.82)
     const root = pose(v(x, y, -s), 0, yaw)
     const local = (x, y, z) => v(x, y, z).applyMatrix4(root)
-    // Set the hips over the active edge. The lead knee drives into the
-    // turn while the upper body keeps facing the line through the exit.
-    const heel = Math.max(0, -lean)
-    const hip = sled
-      ? v(0.15 * lean, 0.864 - 0.041 * r.tuck - 0.046 * impact + 0.08 * fly, 0.18).applyMatrix4(base)
-      : local(-0.104 + lean * 0.28, 0.816 - flex, 0.043 + fly * 0.08 - 0.105 * r.pressure)
-    const torso = sled
-      ? pose(hip, -0.36 - flex * 0.59 - 0.13 * r.tuck, yaw + lean * 0.12 - lookBack * 0.26, -lean * 0.39)
-      : pose(
-          hip,
-          -0.35 - flex * 0.69 - r.tuck * 0.33 - heel * 0.14,
-          yaw - 0.67 - 1.65 * lookBack + lean * 0.14 + (r.board - heading) * 0.56 + 0.076 * sin(t * 2.7),
-          -0.19 - lean * 0.48 - 0.64 * r.grab,
-        )
+    const hip = v(0.15 * lean, 0.864 - 0.041 * r.tuck - 0.046 * impact + 0.08 * fly, 0.18).applyMatrix4(base)
+    const torso = pose(
+      hip,
+      -0.36 - flex * 0.59 - 0.13 * r.tuck,
+      yaw + lean * 0.12 - lookBack * 0.26,
+      -lean * 0.39,
+    )
     put(seat, torso)
     put(jacket, torso)
     put(
@@ -544,69 +536,22 @@ export function rider(b, ride = 'board') {
       pose(
         v(0, 0.601, -0.055).applyMatrix4(torso),
         -0.092,
-        sled
-          ? yaw - 0.18 * turn - lookBack * 1.34
-          : rotation + (yaw - rotation) * 0.37 - 0.16 - 2.82 * lookBack - 0.15 * turn,
+        yaw - 0.18 * turn - lookBack * 1.34,
         -lean * 0.19,
       ),
     )
     for (const { side: k, parts, runner } of limbs) {
-      let ankle
-      if (sled) {
-        put(runner, base.clone().multiply(pose(v(k * 0.475, 0, -0.82), 0, -turn * 0.37 * facing)))
-        ankle = v(k * 0.284, 0.517, 0.049).applyMatrix4(base)
-      } else ankle = v(-0.042, 0.177, k * 0.286).applyMatrix4(base)
-      const socket = hip
-        .clone()
-        .add((sled ? local(k * 0.097, 0, 0) : local(0, 0, 0.091 * k)).sub(local(0, 0, 0)))
-      const kneeDirection = (
-        sled ? local(k * 0.42 + lean * 0.23, 0, -1) : local(1, 0, k * 0.47 - 0.21 * r.pressure)
-      ).sub(local(0, 0, 0))
+      put(runner, base.clone().multiply(pose(v(k * 0.475, 0, -0.82), 0, -turn * 0.37 * facing)))
+      const ankle = v(k * 0.284, 0.517, 0.049).applyMatrix4(base)
+      const socket = hip.clone().add(local(k * 0.097, 0, 0).sub(local(0, 0, 0)))
+      const kneeDirection = local(k * 0.42 + lean * 0.23, 0, -1).sub(local(0, 0, 0))
       const knee = hinge(socket, ankle, kneeDirection, legSegment, legSegment)
       put(parts[0], segment(socket, knee))
       put(parts[1], segment(knee, ankle))
       const shoulder = v(k * 0.203, 0.387, 0).applyMatrix4(torso)
-      const arm = (p, dx, dy, dz, len) =>
-        p.clone().add(
-          local(dx, dy, dz)
-            .sub(local(0, 0, 0))
-            .setLength(len),
-        )
-      if (sled) {
-        const hand = v(k * 0.338, 1.04, -0.31).applyMatrix4(base)
-        hand.lerp(local(k * 0.81, 1.48, -0.17), r.grab)
-        const elbow = hinge(shoulder, hand, local(k, -0.55, 0.62).sub(local(0, 0, 0)), upperArm, forearm)
-        put(parts[2], segment(shoulder, elbow))
-        put(parts[3], segment(elbow, hand))
-        continue
-      }
-      const reach = 0.73 - r.tuck * 0.46 + fly * (r.spinInput || r.flipInput ? -0.42 : 0.8) + 0.28 * abs(lean)
-      const leading = k * (1 - 2 * lookBack)
-      const elbow = arm(
-        shoulder,
-        leading * reach - 0.12 + 0.15 * lean,
-        -0.76 - leading * lean * 0.35 + 0.11 * sin(t * 3),
-        k * 0.54 + facing * (r.tuck * 0.62 + 0.22 * sin(t * 2.4 + k) + r.yawRate * 0.04),
-        upperArm,
-      )
-      const hand = arm(
-        elbow,
-        leading * reach * 0.52 + 0.18,
-        -0.84 - leading * lean * 0.36 + 0.78 * fly,
-        k * 0.32 + facing * (-0.73 + r.tuck * 1.12 - 0.068 * r.yawRate),
-        forearm,
-      )
-      if (k === 1 && r.grab > 0) {
-        const edge = v(0.13, 0.04, 0.16).applyMatrix4(base)
-        hand.lerp(edge, r.grab)
-        const axis = edge.clone().sub(shoulder)
-        const bend = local(1, 0, 1)
-          .sub(local(0, 0, 0))
-          .projectOnPlane(axis.clone().normalize())
-          .normalize()
-        bend.multiplyScalar(Math.sqrt(Math.max(0, upperArm ** 2 - axis.lengthSq() * 0.25)))
-        elbow.lerp(shoulder.clone().lerp(edge, 0.5).add(bend), r.grab)
-      }
+      const hand = v(k * 0.338, 1.04, -0.31).applyMatrix4(base)
+      hand.lerp(local(k * 0.81, 1.48, -0.17), r.grab)
+      const elbow = hinge(shoulder, hand, local(k, -0.55, 0.62).sub(local(0, 0, 0)), upperArm, forearm)
       put(parts[2], segment(shoulder, elbow))
       put(parts[3], segment(elbow, hand))
     }
