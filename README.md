@@ -21,6 +21,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Descent | Resort | Distance | Line |
 | --- | --- | ---: | --- |
 | Luc Alphand | Serre Chevalier, France | 4,298 m | Leave Grand Serre, follow Pylônes under the cable car and open up on the wide pitch to Chantemerle. |
+| Cime Caron | Val Thorens, France | 3,530 m | Traverse the ridge under the panoramic tram, then dive into the black Combe de Caron bowl. |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.

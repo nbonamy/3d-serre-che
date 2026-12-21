@@ -107,3 +107,14 @@ for (const settings of Object.values(tour)) {
     })
   }
 }
+
+test('Cime Caron traverses the ridge, then opens into a steep bowl beneath the tram', () => {
+  const c = buildTour(data('caron'), 'freeride', tour.caron)
+  const elevation = (s) => c.height(c.centre(s), s)
+  assert.ok(c.lifts.some((l) => l.name === 'Cime Caron' && l.type === 'cable_car'))
+  assert.ok(c.width(635) < 12 && c.width(1910) > 30)
+  assert.ok(elevation(0) - elevation(1130) < 145)
+  assert.ok(elevation(1450) - elevation(2130) > 245)
+  assert.ok(elevation(0) - elevation(c.finish) > 830)
+  assert.ok(Math.abs(c.yaw(1320) - c.yaw(720)) > 2.6)
+})

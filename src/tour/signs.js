@@ -49,6 +49,7 @@ export function signage(course) {
   label(course.settings.finishName, 'red')
   label(course.settings.resort, 'blue')
   label('ALPENGLOW', 'blue')
+  if (course.id === 'caron') label('CARON 3200', 'black')
   for (const l of course.lifts) if (l.name) label(l.name)
   function panel(b, name, x, y, z, width, height) {
     const [u, v] = labels.get(name)

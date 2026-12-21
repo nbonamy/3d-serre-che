@@ -8,6 +8,22 @@ const glass = [0.023, 0.074, 0.119, 9],
 export function village(b, c, night) {
   const rand = b.random
   for (const [x, y, r] of c.terrain.village) {
+    // A town across a valley only needs roof and window silhouettes.
+    const distant = c.locate(x, y)
+    if (Math.abs(distant.x) > r + 500 || distant.s > c.finish + r + 500) {
+      for (let i = -r; i <= r; i += 53)
+        for (let j = -r; j <= r; j += 46) {
+          if (Math.hypot(i, j) > r || rand() < 0.16) continue
+          const e = x + i + rand() * 18,
+            n = y + j + rand() * 19,
+            z = c.ground(e, n)
+          const h = 13 + rand() * 19
+          b.box(e, z + h * 0.5 - 5, -n, 42, h + 10, 29, beam)
+          b.box(e, z + h, -n, 44, 2.6, 31, white)
+          b.box(e, z + h * 0.66, -n, 38, 5.1, 29.3, night ? warm : glass)
+        }
+      continue
+    }
     for (let i = -r; i <= r; i += 26)
       for (let j = -r; j <= r; j += 24) {
         const e = x + i + rand() * 5,

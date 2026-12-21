@@ -171,7 +171,7 @@ export function lifts(b, course, panel, night) {
       const segments = ceil(d / 27)
       for (let i = 0; i < segments; i++)
         for (const k of [-1, 1]) {
-          const radius = large ? 0.064 : 0.041
+          const radius = large ? 0.092 : 0.055
           b.rod(point(i / segments, k), point((i + 1) / segments, k), radius, dark, radius, 4)
         }
     }

@@ -67,6 +67,13 @@ def frame(spec, ground):
     centre = spine + offset[:, None] * normals
     raw_z = ground(*centre.T)
     z = smooth(raw_z, 5)
+    # Summer ridges and gullies under traversing snow roads can reverse the
+    # pitch. Interpolate only marked sections between measured endpoints.
+    for a, b in spec.get("traverses", []):
+        q = np.clip((t - a) / (b - a), 0, 1)
+        ramp = z[a] + (z[b] - z[a]) * q
+        blend = sat(np.minimum(t - a, b - t) / 15)
+        z += blend * (ramp - z)
     station = length(np.column_stack([centre, z]))
     finish = round(station[-1])
     s = np.linspace(0, station[-1], int(np.ceil(finish / 4)) + 1)
@@ -75,10 +82,12 @@ def frame(spec, ground):
     )
     samples[:, 2] = np.round(samples[:, 2], 5)
     samples[:, [0, 1, 3, 4]] = np.round(samples[:, [0, 1, 3, 4]], 2)
-    radius = 1 / np.maximum(np.abs(np.gradient(az, length(spine))), 1e-6)
+    curvature = np.gradient(az, length(spine))
+    margin = 1 - offset * curvature - widths / 2 * np.abs(curvature)
+    radius = 1 / np.maximum(np.abs(curvature), 1e-6)
     print(
         f"{finish}m, {raw_z[0]:.1f} -> {raw_z[-1]:.1f}, width {widths.min():.0f}–{widths.max():.0f}, "
-        f"min radius {radius.min():.0f}, worst edge factor {((np.abs(offset) + widths / 2) / radius).max():.2f}"
+        f"min radius {radius.min():.0f}, minimum inside scale {margin.min():.2f}"
     )
     # Measure crossfall inside the mapped piste, then soften the rough ground
     # beneath the groomed line. Retain the shoulders outside the piste.

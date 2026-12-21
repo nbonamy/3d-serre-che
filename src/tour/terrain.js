@@ -80,11 +80,11 @@ export function relief(b, course) {
           const rock = clamp((grade - 0.56 + 0.18 * lee + 0.1 * grain) * 2.65) * (1 - trail)
           let shade = (0.87 + 0.09 * lee + 0.055 * grain + 0.03 * stripe) * (1 - 0.68 * trees)
           shade += trail * (0.95 + 0.03 * grain + 0.021 * stripe - shade)
-          if (rock > 0.45) {
-            const c = (0.92 + 0.19 * grain + 0.16 * lee) * (1.55 - rock * 0.68)
+          if (rock > 0.64 && step < 2) {
+            const c = (0.81 + 0.18 * grain + 0.19 * lee) * (1.44 - rock * 0.91)
             pigment.setXYZW(d, c * 0.93, c * 0.98, c, 31)
           } else {
-            const c = shade * (1 - 0.84 * rock) * (1 - 0.18 * min(trail, 1 - trail))
+            const c = shade * (1 - 0.76 * rock) * (1 - 0.18 * min(trail, 1 - trail))
             pigment.setXYZW(
               d,
               c * (0.94 + 0.08 * trail),
@@ -106,6 +106,20 @@ export function relief(b, course) {
         for (let i = 0; i < cells; i++) {
           if (j >= v && j < v + cells / 2 && i >= u && i < u + cells / 2) continue
           const p = base + j * row + i
+          const q = p + row
+          // Keep diagonals along contour lines on crests.
+          if (
+            Math.abs(position.getY(p) - position.getY(q + 1)) <
+            Math.abs(position.getY(q) - position.getY(p + 1))
+          ) {
+            dst[cursor++] = p
+            dst[cursor++] = p + 1
+            dst[cursor++] = q + 1
+            dst[cursor++] = p
+            dst[cursor++] = q + 1
+            dst[cursor++] = q
+            continue
+          }
           dst[cursor++] = p
           dst[cursor++] = p + 1
           dst[cursor++] = p + row
