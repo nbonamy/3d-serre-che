@@ -9,14 +9,8 @@ const relief = [
 ]
 // Each ski cuts its own groove. Bury the strip between the two
 // inside edges so the original snow remains visible between tracks.
-const skiCross = [
-  -0.324, -0.295, -0.27, -0.23, -0.202, -0.16, -0.13, -0.09, 0.09, 0.13, 0.16, 0.202, 0.23, 0.27, 0.295,
-  0.324,
-]
-const skiRelief = [
-  -0.048, 0.018, 0.036, 0.008, 0.002, 0.013, 0.024, -0.07, -0.07, 0.024, 0.013, 0.002, 0.008, 0.036, 0.018,
-  -0.048,
-]
+const skiCross = [-0.122, -0.093, -0.068, 0, 0.042, 0.072, 0.112]
+const skiRelief = [-0.048, 0.018, 0.036, 0.002, 0.013, 0.024, -0.07]
 const rows = 54
 // Cross sections are fixed in the snow while the board moves away.
 // A buried row at each takeoff and landing separates the two grooves.
@@ -27,7 +21,7 @@ export function track(b) {
   const samples = []
   let last = 0,
     gap = true
-  return (scene, r) => {
+  return (scene, r, spread = 0.202) => {
     if (r.s < last || !r.time) {
       if (!samples.length) return
       samples.length = 0
@@ -45,19 +39,23 @@ export function track(b) {
       const section = []
       for (let j = 0; j < cross.length; j++) {
         const side = Math.sign(cross[j])
+        const index = side < 0 ? j : cross.length - 1 - j
         const berm = clamp(-side * (r.slip * 0.17 + r.lean * 0.61))
         const d =
-          (skis ? skiCross[j] : sled ? cross[j] * 1.46 : cross[j] * k * (1 + berm * 0.37 + random() * 0.27)) -
-          sweep
+          (skis
+            ? side * (spread - skiCross[index])
+            : sled
+              ? cross[j] * 1.46
+              : cross[j] * k * (1 + berm * 0.37 + random() * 0.27)) - sweep
         const x = r.x + d * cos(r.heading),
           s = r.s - d * sin(r.heading)
-        const profile = skis ? skiRelief[j] : relief[j]
+        const profile = skis ? skiRelief[index] : relief[j]
         const ramp = profile > 0.03
         const rise = ramp ? profile * (0.42 + random() * 0.99 + berm * 1.13) : profile
         const y = height(x, s) + rise + (rise > 0 ? 0.015 : 0)
         const light =
           (skis
-            ? 1.06 - 0.46 * Number(abs(abs(d + sweep) - 0.202) < 0.042)
+            ? 1.06 - 0.46 * Number(abs(skiCross[index]) < 0.042)
             : sled && abs(d) < 0.216
               ? 0.58 + 0.23 * cos(17 * s)
               : shade[j]) *
@@ -143,7 +141,7 @@ function snowfall(sprites, r, t) {
 export function powder(random = Math.random, weather = 'sunny', night = false) {
   let particles = [],
     last = 0
-  return (scene, r, t, delta, brake, ghost) => {
+  return (scene, r, t, delta, brake, ghost, spread = 0.202) => {
     const { height } = r.course
     if (r.time < last) particles = []
     const dt = r.time - last
@@ -152,6 +150,9 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
     // Open ridges catch low sunlight. In the lee of the gorge and trees
     // most of the light in the airborne snow comes from the blue sky.
     const depth = r.course.depth(r.x, r.s)
+    // A groomer throws a lower ribbon of crystals. Leave the deep
+    // powder plume intact off piste.
+    const packed = r.ride === 'sled' ? 0 : clamp((0.55 - depth) / 0.47)
     const shade =
       r.course.id === 'ambre'
         ? 0.26 + 0.42 * chute(r.s) + 0.24 * glade(r.s)
@@ -177,15 +178,15 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
         // Dense grains roll along the surface. The loose plume peels
         // away from this low fan and disperses more slowly.
         const kind = random()
-        const cloud = kind < (r.ice ? 0.05 : 0.24 + depth * 0.18)
-        const curl = cloud && kind < 0.14
+        const cloud = kind < (r.ice ? 0.05 : 0.24 + depth * 0.18 - packed * 0.087)
+        const curl = cloud && kind < 0.14 - 0.057 * packed
         const side = random() < 0.5 ? 1 : -1
         const spray = r.pressure > 0.11 && !brake && random() < 0.956 ? -edge : side
         const fan = 0.44 + speed * 0.56 + 0.3 * r.drift
         const lateral = spray * (0.58 + random() * 2.2 + force * (1.55 + random() * 6.7)) * fan
         const tail = r.ride === 'sled' ? 1.09 + random() * 0.23 : random() * 0.98 - 0.32
         const drift = random() * r.speed * dt
-        const trackOffset = r.ride === 'skis' ? side * 0.202 : spray * 0.127
+        const trackOffset = r.ride === 'skis' ? side * spread : spray * 0.127
         const x = r.x - tail * sin(board) + trackOffset * cos(board) - drift * sin(r.heading)
         const s = r.s - tail * cos(board) - trackOffset * sin(board) - drift * cos(r.heading)
         const forward = r.speed * ((curl ? 0.44 : 0.14) + random() * 0.46)
@@ -198,7 +199,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
           z: -s,
           vx: lateral * cos(board) + forward * sin(r.heading),
           vz: lateral * sin(board) - forward * cos(r.heading),
-          vy: 0.53 + random() * 0.91 + force * lift + r.vy * (forward / r.speed),
+          vy: 0.53 + random() * 0.91 + force * lift * (1 - 0.32 * packed) + r.vy * (forward / r.speed),
           life: curl ? 0.16 + 0.13 * random() : 0.26 + random() * 0.41,
           rotation: spray * (0.25 + 0.49 * random()),
           aspect: curl ? 1.88 : cloud ? 1.22 : 0.29 + random() * 0.57,
@@ -215,7 +216,9 @@ export function powder(random = Math.random, weather = 'sunny', night = false) {
               ? [2, 2.1, 2.3]
               : [0.57, 0.72, 1],
           age: 0,
-          alpha: curl ? 0.21 + 0.38 * force : cloud ? 0.115 + 0.275 * force : 0.83,
+          alpha:
+            (curl ? 0.21 + 0.38 * force : cloud ? 0.115 + 0.275 * force : 0.83) *
+            (1 - (cloud ? 0.4 : 0.13) * packed),
         })
       }
     }

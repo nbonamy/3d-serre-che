@@ -276,9 +276,9 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
       : r
     const reset = !r.time || r.s < lastS
     lastS = r.s
-    animate(scene, pose, t)
-    trace(scene, r)
-    spray(scene, r, t, delta, brake, ghost)
+    const spread = animate(scene, pose, t)
+    trace(scene, r, spread)
+    spray(scene, r, t, delta, brake, ghost, spread)
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     const speed = r.time ? clamp(r.speed / 31) : 0.18
     rush = approach(rush, r.boost, 12, delta)

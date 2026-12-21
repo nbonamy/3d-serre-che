@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
 import { centre, courses, start, width } from '../src/run.js'
 import { mountain } from '../src/mountain.js'
-import { powder } from '../src/spray.js'
+import { powder, track } from '../src/spray.js'
 
 test('the frozen cascade stays outside the rideable line and joins across terrain chunks', () => {
   const builder = createModelBuilder(64, { seed: 67 })
@@ -48,4 +48,42 @@ test('snow curls away from a loaded edge, disperses and clears on restart', () =
   assert.ok(mean(curl, 'size') < mean(mist, 'size'))
   spray(scene, start('freeride'), 0, 0, false)
   assert.equal(particles.length, 0)
+})
+
+test('twin ski cuts follow the stance and bury both outer edges', () => {
+  let width
+  const trace = track({
+    patch: (columns) => {
+      width = columns + 1
+    },
+  })
+  const row = Array(width)
+  const attribute = { setXYZ() {}, setXYZW() {}, addUpdateRange() {} }
+  const scene = {
+    model: {
+      geometry: {
+        attributes: {
+          position: {
+            ...attribute,
+            setXYZ: (i, x, y) => {
+              row[i % width] = { x, y }
+            },
+          },
+          normal: attribute,
+          pigment: attribute,
+        },
+      },
+    },
+  }
+  const r = start('freeride', 'ambre', 'skis')
+  r.x = r.heading = r.board = 0
+  r.course = { ...r.course, height: () => 0 }
+  for (const spread of [0.13, 0.27]) {
+    r.time += 0.1
+    r.s += 1
+    trace(scene, r, spread)
+    assert.ok(row[0].y < 0 && row.at(-1).y < 0)
+    for (const { x } of row) assert.ok(row.some((p) => Math.abs(p.x + x) < 0.00001))
+    assert.ok(row.some((p) => Math.abs(p.x - spread) < 0.00001))
+  }
 })
