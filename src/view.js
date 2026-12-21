@@ -79,15 +79,15 @@ export function createView(canvas) {
   const engine = createEngine(canvas)
   let current
   addEventListener('resize', () => current?.resize())
-  return async (course, onProgress, weather = 'sunny', night = false) => {
-    const view = await loadCourse(engine, course, onProgress, weather, night)
+  return async (course, onProgress, weather = 'sunny', night = false, ride = 'board') => {
+    const view = await loadCourse(engine, course, onProgress, weather, night, ride)
     current = view
     view.resize()
     return view.draw
   }
 }
 
-async function loadCourse(engine, course, onProgress, weather, night) {
+async function loadCourse(engine, course, onProgress, weather, night, ride) {
   const { height, id } = course
   const palette = light[id]
   const spray = powder(Math.random, weather, night)
@@ -97,7 +97,7 @@ async function loadCourse(engine, course, onProgress, weather, night) {
       const b = createModelBuilder(64, { seed: 67 })
       trace = track(b)
       const setup = mountain(b, stripIndices, course)
-      animate = rider(b)
+      animate = rider(b, ride)
       const model = b.finish()
       windowCourse = setup(model)
       windowCourse(0, 0, 0, -4)
@@ -138,7 +138,7 @@ async function loadCourse(engine, course, onProgress, weather, night) {
       snow: { tileSize: 6.8, relief: 2.65 },
       cliff: id === 'gorge' ? { tileSize: 10, relief: 1.25 } : { tileSize: 6.1, relief: 1.85 },
       ice: { tileSize: 9, relief: 2.1 },
-      groundShadow: { size: [0.57, 1.95], opacity: 0.78 },
+      groundShadow: { size: ride === 'sled' ? [1.24, 2.88] : [0.57, 1.95], opacity: 0.78 },
       sprites: { sharp: true, capacity: 1800, color: [1.28, 1.44, 1.65] },
       haze: { color: [0.302, 0.4, 0.566], density: 0.00355, sunGlow: 0.82 },
       hemisphere: 0.71,
@@ -238,13 +238,13 @@ async function loadCourse(engine, course, onProgress, weather, night) {
     const portrait = clamp((1.1 - camera.aspect) * 1.6)
     const moving = clamp(r.time * 1.65)
     const shoulder = moving * (1 - 0.39 * portrait)
-    const back = 4.02 + 0.55 * speed + lift + portrait * 1.25
+    const back = (ride === 'sled' ? 5.38 : 4.02) + 0.55 * speed + lift + portrait * 1.25
     const x = r.x - back * Math.sin(pan) + shoulder * 0.342,
       z = -r.s + back * Math.cos(pan)
     const y = Math.max(
       height(x, -z) + 0.78,
       r.y +
-        2.26 +
+        (ride === 'sled' ? 3.19 : 2.26) +
         speed * 0.12 +
         moving * 0.3 +
         portrait * 0.38 -

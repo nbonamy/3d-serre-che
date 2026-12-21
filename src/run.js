@@ -3,7 +3,7 @@ export * from './courses.js'
 
 const { sin, cos, abs } = Math
 
-export function start(mode = 'race', slope = 'ambre') {
+export function start(mode = 'race', slope = 'ambre', ride = 'board') {
   const course = slopes[slope].modes[mode]
   const { launch, height } = course
   return {
@@ -11,6 +11,7 @@ export function start(mode = 'race', slope = 'ambre') {
     s: 0,
     y: height(0, 0),
     mode,
+    ride,
     course,
     points: 0,
     award: null,
@@ -92,7 +93,7 @@ function dodge(r) {
   const h = r.course.hazards[r.hazard]
   if (!h || r.s < h.s - (h.type === 'tree' ? 2 : 1)) return
   const dx = r.x - h.x
-  const clearance = abs(dx) - h.radius
+  const clearance = abs(dx) - h.radius - (r.ride === 'sled' ? 0.4 : 0)
   const over = r.y - r.course.height(r.x, r.s) > h.top - 0.15
   if (clearance < 0 && !over) {
     // Deflect the board toward the nearer exit instead of stopping the run.
@@ -134,7 +135,8 @@ export function trickName(r) {
   const moves = []
   if (r.spins) moves.push(String(360 * r.spins))
   if (r.flips) moves.push((r.flips > 1 ? r.flips + '× ' : '') + (r.flipDir > 0 ? 'Backflip' : 'Frontflip'))
-  if (r.grabTime > 0.12) moves.push('Grab')
+  if (r.grabTime > 0.12)
+    moves.push(r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab')
   return moves.join(' + ')
 }
 
@@ -190,16 +192,26 @@ function carve(r, bank, brake) {
   const powder = r.ice ? 0 : clamp(r.speed / 19)
   // A low tuck restricts weight transfer. Banks still redirect the board.
   const depth = r.course.depth(r.x, r.s)
-  const steer = r.turn * (1 - 0.56 * r.tuck) * (1 - 0.17 * depth)
-  const target = clamp((0.81 - 0.12 * powder) * steer - bank * 1.04, -0.96, 0.96)
+  const skis = r.ride === 'skis',
+    sled = r.ride === 'sled'
+  const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * (1 - 0.17 * depth)
+  const target = clamp(((skis ? 0.9 : sled ? 0.73 : 0.81) - 0.12 * powder) * steer - bank * 1.04, -0.96, 0.96)
   // Damped torsion from the rider twisting the bindings.
-  r.yawRate += dt * ((265 - 87 * powder) * (target - r.board) - (23 + powder * r.pressure * 3) * r.yawRate)
+  r.yawRate +=
+    dt *
+    ((skis ? 1.32 : sled ? 0.69 : 1) * (265 - 87 * powder) * (target - r.board) -
+      (23 + powder * r.pressure * 3) * r.yawRate)
   r.board += r.yawRate * dt
   const angle = r.board - r.heading
   r.slip = r.speed * sin(angle)
   const grip = (r.ice ? 0.4 : 1) * (1 - 0.9 * r.stumble)
-  const limit = (14 + Math.min(20, r.speed * 0.72)) * grip * (1 - 0.19 * powder)
-  const side = limit * Math.tanh((r.slip * (6.8 - 1.65 * powder) * grip) / Math.max(0.5, limit))
+  const limit =
+    (skis ? 1.23 : sled ? 0.78 : 1) * (14 + Math.min(20, r.speed * 0.72)) * grip * (1 - 0.19 * powder)
+  const side =
+    limit *
+    Math.tanh(
+      (r.slip * (skis ? 1.22 : sled ? 0.88 : 1) * (6.8 - 1.65 * powder) * grip) / Math.max(0.5, limit),
+    )
   r.heading = clamp(r.heading + (dt * (side + across)) / r.speed, -1.05, 1.05)
   const load = clamp(abs(side) / 22 + 0.34 * abs(steer) + 0.48 * r.braking)
   r.pressure = approach(r.pressure, load, load > r.pressure ? 16 : 6, dt)
@@ -228,7 +240,14 @@ function carve(r, bank, brake) {
   const plough = scrub + (0.128 * abs(side * r.slip)) / r.speed + 0.39 * abs(steer) + 1.65 * abs(bank)
   const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : r.course.drag + 0.0016 * depth) * r.speed ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
-  r.speed = clamp(r.speed + dt * (along - drag - plough - stop), r.finished ? 0 : 4, r.course.limit)
+  // Track thrust falls as the engine reaches top speed. Brake cuts
+  // drive immediately, even before the rider lifts off the throttle.
+  const ceiling = r.course.limit + (sled ? 4 : 0)
+  const motor =
+    sled && !brake && !r.finished
+      ? r.tuck * 8.4 * clamp((ceiling - r.speed) / 12) * (r.ice ? 0.62 : 1) * (1 - r.stumble)
+      : 0
+  r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop), r.finished ? 0 : 4, ceiling)
 }
 
 function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, brake = false, grab = false }) {
@@ -247,7 +266,7 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
   const bank = Math.sign(edge) * clamp((abs(edge) - 0.66) / 0.34)
   // Let the sidecut run out under its own momentum. A deliberate edge
   // change still loads the opposite edge as quickly as the initial turn.
-  r.turn = approach(r.turn, turn, turn === 0 ? 3.25 : 10, dt)
+  r.turn = approach(r.turn, turn, turn === 0 ? (r.ride === 'skis' ? 4.6 : 3.25) : 10, dt)
   const preload = r.tuck
   r.tuck = approach(r.tuck, tuck && !brake ? 1 : 0, tuck ? 5 : 12, dt)
   // Spin and somersault are independent. Buffer one follow-up input
@@ -267,12 +286,13 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
       r.flips++
     }
   }
+  const inertia = r.ride === 'sled' ? 1.26 : 1
   if (r.direction) {
-    r.spin = clamp(r.spin + dt / (r.air ? (park ? 0.88 : 0.78) : 0.21))
+    r.spin = clamp(r.spin + dt / (r.air ? inertia * (park ? 0.88 : 0.78) : 0.21))
     if (!r.air && r.spin === 1) r.spin = r.direction = 0
   }
   if (r.flipDir) {
-    r.flip = clamp(r.flip + dt / (r.air ? (park ? 0.97 : 0.84) : 0.23))
+    r.flip = clamp(r.flip + dt / (r.air ? inertia * (park ? 0.97 : 0.84) : 0.23))
     if (!r.air && r.flip === 1) r.flip = r.flipDir = 0
   }
   if (!r.air) {
@@ -280,7 +300,7 @@ function move(r, { turn = 0, tuck = false, jump = false, spin = 0, flip = 0, bra
     if (jump) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
-      const hop = r.vy + 4.93 + 1.65 * preload
+      const hop = r.vy + (r.ride === 'sled' ? 3.35 : 4.93) + 1.65 * preload
       const launch = clamp(hop, r.speed * 0.21 + preload * 4.1, 9.6)
       r.vy = mix(Math.min(6.4, hop), launch, park ? lipTiming(r, true) : 0)
       r.air = dt

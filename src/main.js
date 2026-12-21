@@ -36,10 +36,11 @@ const pad = (n) => String(n).padStart(2, '0')
 const clock = (t) => Math.floor(t / 60) + ':' + pad(Math.floor(t % 60)) + '.' + pad(Math.floor(t * 100) % 100)
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
-const recordKey = (id, mode) => (id === 'ambre' ? id : id + '-v2') + '-best-' + mode
-function bestFor(id, mode) {
+const recordKey = (id, mode, ride) =>
+  (id === 'ambre' ? id : id + '-v2') + '-best-' + mode + (ride === 'board' ? '' : '-' + ride)
+function bestFor(id, mode, ride) {
   try {
-    return Number(localStorage.getItem(recordKey(id, mode)))
+    return Number(localStorage.getItem(recordKey(id, mode, ride)))
   } catch {
     return 0
   }
@@ -64,10 +65,10 @@ function change(next) {
     const park = r.mode === 'freestyle'
     const format = park ? points : clock
     // Preserve the original alpine records. The longer routes have separate times and scores.
-    const key = recordKey(r.course.id, r.mode)
+    const key = recordKey(r.course.id, r.mode, r.ride)
     let best = score(r)
     try {
-      const previous = bestFor(r.course.id, r.mode)
+      const previous = bestFor(r.course.id, r.mode, r.ride)
       if (previous > 0) best = park ? Math.max(best, previous) : Math.min(best, previous)
       localStorage.setItem(key, best)
     } catch {
@@ -88,7 +89,7 @@ function change(next) {
 function ride(reset = false) {
   if (state === 'loading') return
   if (reset || state !== 'paused') {
-    r = start(r.mode, r.course.id)
+    r = start(r.mode, r.course.id, r.ride)
     accumulator = 0
   }
   change('riding')
@@ -103,7 +104,17 @@ function updateStats() {
   jumpButton.disabled = !preload && !!r.air && !clear
   $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
-  jumpButton.textContent = preload ? (ready ? 'Release' : 'Tuck') : clear ? '360' : 'Jump'
+  jumpButton.textContent = preload
+    ? ready
+      ? 'Release'
+      : r.ride === 'sled'
+        ? 'Power'
+        : 'Tuck'
+    : clear
+      ? '360'
+      : r.ride === 'sled'
+        ? 'Gas'
+        : 'Jump'
   const callout = $('#callout')
   const move = $('#move')
   const park = r.mode === 'freestyle'
@@ -261,7 +272,7 @@ let load
 const loading = $('#load-progress')
 const picker = $('#slopes')
 const distance = (m) => m.toLocaleString('en-US') + ' m'
-let current = { slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
+let current = { ride: 'board', slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
 let pending
 function setup() {
   pending = { ...current }
@@ -285,23 +296,26 @@ for (const slope of Object.values(slopes)) {
   $('#routes').append(button)
 }
 function refresh() {
-  const { slope, run, weather, night } = pending
+  const { slope, run, weather, night, ride } = pending
   $('#terrain-title').style.backgroundImage = 'url(' + (slope === 'ambre' ? 'peaks' : slope) + '.webp)'
-  $('#mode-title').style.backgroundImage = 'url(setup/' + run + '.webp)'
+  $('#mode-title').style.backgroundImage =
+    'url(setup/' + (ride === 'board' ? '' : ride + '-') + run + '.webp)'
   $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
   $('#weather span').textContent = night ? 'Clear' : 'Sunny'
   $('#night').setAttribute('aria-pressed', String(night))
-  for (const button of picker.querySelectorAll(
-    '.choices button[data-slope],.choices button[data-weather],.choices button[data-run]',
-  )) {
+  for (const button of picker.querySelectorAll('.choices button:not(#night), #rides button')) {
     const field = Object.keys(button.dataset)[0]
     button.setAttribute('aria-pressed', String(button.dataset[field] === pending[field]))
   }
-  const best = bestFor(slope, run)
+  $('#setup .keys .steer').textContent = ride === 'sled' ? 'Steer' : 'Carve'
+  $('#setup .keys i').textContent = ride === 'sled' ? 'Hop / throttle' : 'Jump / tuck'
+  $('#setup .touch').textContent =
+    ride === 'sled' ? 'Drag to steer · Hold Gas to accelerate' : 'Drag to carve · Hold Jump to tuck'
+  const best = bestFor(slope, run, ride)
   $('#record').textContent =
     best > 0 ? (run === 'freestyle' ? points : clock)(best) : run === 'freestyle' ? '— pts' : '–:––.––'
 }
-$('.choices').onclick = (e) => {
+$('#rides').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
   if (!button) return
   if (button.id === 'night') pending.night = !pending.night
@@ -312,10 +326,10 @@ $('#start').onclick = async () => {
   picker.close()
   audio.wake()
   if (draw && Object.keys(current).every((k) => current[k] === pending[k])) return ride(true)
-  const { run: mode, slope: id, weather, night } = pending
+  const { run: mode, slope: id, weather, night, ride: equipment } = pending
   change('loading')
   loading.value = 0
-  const next = start(mode, id)
+  const next = start(mode, id, equipment)
   const slope = slopes[id]
   $('#loading span').textContent = slope.name
   try {
@@ -329,6 +343,7 @@ $('#start').onclick = async () => {
       },
       weather,
       night,
+      equipment,
     )
     loading.value = loading.max - 1
     await new Promise(requestAnimationFrame)
@@ -342,6 +357,17 @@ $('#start').onclick = async () => {
     $('#slope b').textContent = slope.name
     $('#distance').textContent = distance(slope.finish)
     current = pending
+    body.dataset.ride = equipment
+    const sled = equipment === 'sled'
+    $('main .steer').textContent = sled ? 'Steer' : 'Carve'
+    $('#grab').textContent = sled ? 'Hands off' : 'Grab'
+    $('.grab-hint i').textContent = sled ? 'No-hander' : 'Grab'
+    $('main .keys i').textContent = sled
+      ? 'Tap to hop · Hold for throttle'
+      : 'Tap to hop · Hold to tuck · Release at the lip'
+    $('main .touch').textContent = sled
+      ? 'Drag to steer · Pull down to brake · Hold Gas to accelerate'
+      : 'Drag to carve · Pull down to brake · Hold Jump to tuck · Release at the lip'
     body.dataset.weather = weather
     body.dataset.night = String(night)
     $('#conditions').textContent =
@@ -351,7 +377,7 @@ $('#start').onclick = async () => {
     $('#objective').textContent = {
       freeride: {
         ambre: 'Link carves and close calls for speed.',
-        cape: 'Tuck over two rollers. Pop off the third.',
+        cape: sled ? 'Hold the throttle over the rollers.' : 'Tuck over two rollers. Pop off the third.',
         birch: 'Carve through the trees to the frozen lake.',
         gorge: 'Ride the banks to carry speed through bends.',
         bell: 'Take the lit jumps or follow the winding piste.',

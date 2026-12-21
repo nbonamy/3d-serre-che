@@ -1,8 +1,12 @@
 # Alpenglow
 
-Choose a terrain, mode and weather, then select **Drop in**. Pause and select the slope name to set up a new run. Close the setup screen to keep your current run.
+Pick a ride, terrain, mode and weather, then select **Drop in**. Pause and select the slope name to set up a new run. Close the setup screen to keep your current run.
 
-Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp, alone or with fog or snow. Weather changes visibility. Each slope and mode shares its personal best across conditions.
+Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp, alone or with fog or snow. Weather changes visibility. Records are separate for each ride, slope and mode, and shared across weather conditions.
+
+- **Snowboard** links wide carves and throws powder off the loaded edge.
+- **Skis** change edges faster. Lean into tight turns and reach across for a mute grab in the air.
+- **Snowmobile** takes wider turns. Hold Space or Gas for throttle and ease off before a bend. Release at a lip for extra lift. Hold G or Hands off for a no-hander in Freestyle.
 
 | Slope        | Distance | Pick your line                                                                                                 |
 | ------------ | -------: | -------------------------------------------------------------------------------------------------------------- |

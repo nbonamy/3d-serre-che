@@ -10,6 +10,7 @@ export function sound() {
     rumble,
     sweep,
     hiss,
+    motor,
     pan,
     muted = false
   function wake() {
@@ -64,8 +65,25 @@ export function sound() {
   }
   function update(r, brake, gate) {
     if (!ctx) return
+    if (r.ride === 'sled' && !motor) {
+      const oscillator = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        filter = ctx.createBiquadFilter()
+      oscillator.type = 'sawtooth'
+      filter.type = 'lowpass'
+      gain.gain.value = 0
+      oscillator.connect(filter).connect(gain).connect(master)
+      oscillator.start()
+      motor = (drive, speed, air) => {
+        const revs = drive * (air ? 1 : 0.72) + 0.29 * speed
+        oscillator.frequency.setTargetAtTime(47 + 108 * revs, ctx.currentTime, 0.11)
+        filter.frequency.setTargetAtTime(175 + 590 * revs, ctx.currentTime, 0.08)
+        gain.gain.setTargetAtTime(speed ? 0.087 + drive * 0.093 : 0, ctx.currentTime, 0.062)
+      }
+    }
     const speed = r.speed / 24,
       pressure = r.pressure + (brake ? 0.8 : 0) + r.impact
+    if (r.ride === 'sled') motor(brake ? 0 : r.tuck, speed, r.air)
     // Slip peaks just as the tail breaks loose. Sweep down to a soft
     // low-frequency rush as the edge catches and the plume settles.
     const skid = Math.min(1, Math.abs(r.slip) / 7)
@@ -113,6 +131,7 @@ export function sound() {
     update,
     silence() {
       if (ctx) {
+        motor?.(0, 0, false)
         sweep(0, 300)
         hiss(0, 2400)
         wind(0, 240)

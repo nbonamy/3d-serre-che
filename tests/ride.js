@@ -227,6 +227,14 @@ try {
   await capture('finish')
   console.log(await page.textContent('#result'))
   assert.ok(await page.evaluate(() => Number(localStorage.getItem('ambre-best-freeride')) > 30))
+  await page.click('#slope')
+  const boardBest = await page.textContent('#record')
+  assert.match(boardBest, /0:\d+/)
+  for (const ride of ['skis', 'sled']) {
+    await page.click('button[data-ride=' + ride + ']')
+    assert.equal(await page.textContent('#record'), '–:––.––')
+  }
+  await page.click('#close')
   await page.click('#go')
   assert.equal(await state(), 'riding')
   await key.press('r')
@@ -269,19 +277,23 @@ try {
   await phone.keyboard.press('Escape')
   // Switch courses while paused and keep the selected mode through
   // loading, takeoff and restart. The current route opens preselected.
-  for (const [id, label, distance, weather, night] of [
-    ['cape', 'Black Cape', '2,400 m', 'sunny', true],
-    ['birch', 'Silver Birch', '1,740 m', 'snow', true],
-    ['gorge', 'Echo Gorge', '1,920 m', 'fog', false],
-    ['bell', 'Bellfall', '1,780 m', 'snow', false],
+  for (const [id, label, distance, weather, night, ride] of [
+    ['cape', 'Black Cape', '2,400 m', 'sunny', true, 'sled'],
+    ['birch', 'Silver Birch', '1,740 m', 'snow', true, 'skis'],
+    ['gorge', 'Echo Gorge', '1,920 m', 'fog', false, 'board'],
+    ['bell', 'Bellfall', '1,780 m', 'snow', false, 'sled'],
   ]) {
     await phone.tap('#slope')
     assert.equal(await phone.locator('#routes [aria-pressed=true]').count(), 1)
     await phone.getByRole('button', { name: new RegExp(label) }).tap()
+    await phone.tap('button[data-ride=' + ride + ']')
+    assert.equal(await phone.locator('#rides [aria-pressed=true]').count(), 1)
     await phone.tap('button[data-weather=' + weather + ']')
     if ((await phone.getAttribute('#night', 'aria-pressed')) !== String(night)) await phone.tap('#night')
     await phone.tap('#start')
     await phone.waitForSelector('body[data-state=riding][data-slope=' + id + ']')
+    assert.equal(await phone.getAttribute('body', 'data-ride'), ride)
+    assert.equal(await phone.textContent('#jump'), ride === 'sled' ? 'Gas' : 'Jump')
     assert.equal(await phone.getAttribute('body', 'data-weather'), weather)
     assert.equal(await phone.getAttribute('body', 'data-night'), String(night))
     assert.equal(await phone.textContent('#distance'), distance)
@@ -292,6 +304,7 @@ try {
     await phone.screenshot({ path: '.check/' + id + '-ride.jpg' })
     await phone.tap('#restart')
     assert.equal(await phone.getAttribute('body', 'data-slope'), id)
+    assert.equal(await phone.getAttribute('body', 'data-ride'), ride)
     await phone.tap('#pause')
     console.log(id, distance, await phone.getAttribute('body', 'data-mode'))
   }
