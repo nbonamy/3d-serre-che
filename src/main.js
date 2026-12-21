@@ -10,7 +10,7 @@ import {
   canPop,
   canTrick,
   airLabel,
-  alignment,
+  releasePose,
   trickScore,
   multiplier,
 } from './run.js'
@@ -113,7 +113,7 @@ function updateStats() {
   move.textContent = airtime
     ? airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
     : r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
-  const pose = airtime && alignment(r)
+  const pose = airtime && releasePose(r)
   const pending = park && airtime ? trickScore(r, pose) : null
   let value = ''
   if (rotating && pose.aligned && (pose.spins || pose.flips) && (r.spinInput || r.flipInput)) {

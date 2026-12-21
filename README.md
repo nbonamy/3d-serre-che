@@ -71,7 +71,7 @@ Tucking adds a little speed and widens your turns. Hold through a crest to stay 
 
 Hold a direction through takeoff to start rotating once you clear 1.75 m of snow. New tricks close in the last 0.32 s. Combine axes for a spinning flip, release either direction to stop that rotation, or hold the opposite direction to correct an overshoot. On touch, lift your finger or drag back to the starting point.
 
-Watch the degrees and **release before touchdown**. Aim within 34° of a half or full turn and within 32° of upright on a flip. Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. A backwards snowmobile coasts downhill with the throttle disengaged until you land facing forward.
+Watch for **Release** and let go before touchdown. You can land up to 45° short or long on a half turn, a full turn or a flip. Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. A backwards snowmobile coasts downhill with the throttle disengaged until you land facing forward.
 
 Hold Space or **Tuck** in the air to cushion the landing. Release grabs before touchdown. Landing sideways or still rotating costs speed and loses the trick.
 

@@ -167,6 +167,8 @@ export function canPop(r) {
 // Signed turns about the two axes. Both a forward and a switch landing
 // are valid, but the rider has to finish a somersault upright.
 const tau = 2 * Math.PI
+const landingMargin = 45 / 360
+const rotationBrake = 42
 export function alignment(r) {
   const spin = Math.round(r.spin * 2) / 2
   const flip = Math.round(r.flip)
@@ -177,8 +179,21 @@ export function alignment(r) {
     flips: abs(flip),
     yaw: yaw * tau,
     pitch: pitch * tau,
-    aligned: abs(yaw) * 360 <= 34 && abs(pitch) * 360 <= 32,
+    aligned: abs(yaw) <= landingMargin && abs(pitch) <= landingMargin,
   }
+}
+
+// Sum the remaining rotation as the angular rates decay after key-up.
+// The cue anticipates that travel, but touchdown still judges the actual pose.
+const coastTime = dt / Math.expm1(rotationBrake * dt)
+export function releasePose(r) {
+  const pose = alignment({
+    spin: r.spin + r.spinRate * coastTime,
+    flip: r.flip + r.flipRate * coastTime,
+  })
+  // Right above the snow the rider may touch down before finishing the coast.
+  if (pose.aligned && !alignment(r).aligned && !aboveSnow(r, 0.12)) pose.aligned = false
+  return pose
 }
 
 export function ridingYaw(r) {
@@ -236,8 +251,8 @@ function rotate(r, clear, spin, flip) {
   r.flipInput = clear || flip * r.flipInput > 0 ? clamp(flip, -1, 1) : 0
   const yaw = r.spinInput / ((park ? 0.87 : 0.83) * inertia)
   const pitch = r.flipInput / ((park ? 1 : 0.93) * inertia)
-  r.spinRate = approach(r.spinRate, yaw, yaw ? 19 : 42, dt)
-  r.flipRate = approach(r.flipRate, pitch, pitch ? 17 : 42, dt)
+  r.spinRate = approach(r.spinRate, yaw, yaw ? 19 : rotationBrake, dt)
+  r.flipRate = approach(r.flipRate, pitch, pitch ? 17 : rotationBrake, dt)
   r.spin += dt * r.spinRate
   r.flip += dt * r.flipRate
 }
@@ -247,7 +262,7 @@ function landed(r, brake, bank) {
   r.settle += pose.yaw
   r.settlePitch += pose.pitch
   if (!r.finished) {
-    if (!pose.aligned || r.spinInput || r.flipInput || r.grab > 0.42) {
+    if (!pose.aligned || r.spinInput || r.flipInput || r.grabbing) {
       stumble(r, 'Rough landing')
     } else if (r.mode === 'freestyle') {
       const award = trickScore(r, pose)
