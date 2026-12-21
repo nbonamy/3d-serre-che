@@ -250,3 +250,29 @@ test('Niseko lights the lower run and restores the headlamp on restart', () => {
   assert.equal(colours[0].x, headlamp)
   assert.ok(colours.slice(1).every((v) => v.x === 0))
 })
+
+test('Homeward Bound traverses the ridge, opens into the bowl and stops before the drop past P4', () => {
+  const c = buildTour(data('remarkables'), 'freeride', tour.remarkables)
+  assert.ok(Math.abs(c.height(0, 0) - 1985) < 4)
+  assert.ok(c.lifts.some((l) => l.name === 'Shadow Basin Express'))
+  assert.ok(c.width(515) < 9 && c.width(1580) > 36)
+  assert.ok(c.yaw(922) - c.yaw(1000) > 1.8)
+  const [e, n] = c.terrain.landmarks.shuttle
+  assert.ok(Math.abs(c.ground(e, n) - 1480) < 2)
+  for (const ride of ['board', 'skis', 'sled']) {
+    for (const side of [-0.8, 0, 0.8]) {
+      const r = start('freeride', c, ride)
+      // Cross early in the final physics step on the steep approach.
+      r.s = c.finish - 0.018
+      r.x = c.centre(r.s) + side * c.width(r.s)
+      r.y = c.height(r.x, r.s)
+      r.speed = c.limit + (ride === 'sled' ? 4 : 0)
+      r.vy = ((c.height(r.x, r.s + 0.5) - r.y) * r.speed) / 0.5
+      advance(r, {})
+      assert.ok(r.finished)
+      assert.ok(r.vy < -10, 'lost the downhill velocity crossing the line')
+      for (let i = 0; i < 800; i++) coast(r)
+      assert.ok(r.y > 1478 && r.speed === 0 && !r.air, ride + ' overran P4 at ' + r.s + ' / ' + r.y)
+    }
+  }
+})

@@ -299,8 +299,15 @@ function setup() {
   refresh()
   picker.showModal()
   picker.scrollTop = 0
+  revealRoute()
   $('#start').focus({ preventScroll: true })
 }
+function revealRoute() {
+  if (picker.open && tour[pending.slope]) {
+    $('#routes [aria-pressed=true]').scrollIntoView({ block: 'nearest' })
+  }
+}
+window.addEventListener('resize', revealRoute)
 $('#slope').onclick = setup
 $('#close').onclick = () => picker.close()
 picker.oncancel = (e) => {
@@ -313,7 +320,7 @@ for (const slope of Object.values(destinations)) {
   if (slope.resort) {
     button.title = slope.resort + ' · ' + slope.country
     const location = document.createElement('span')
-    location.textContent = button.title
+    location.textContent = slope.resort + '\u00a0· ' + slope.country
     const label = document.createElement('b')
     label.textContent = slope.name
     label.append(location)
@@ -323,6 +330,10 @@ for (const slope of Object.values(destinations)) {
   length.textContent = distance(slope.finish)
   button.append(length)
   $('#routes').append(button)
+}
+for (const tab of picker.querySelectorAll('[data-collection]')) {
+  const world = tab.dataset.collection === 'world'
+  tab.dataset.count = Object.keys(destinations).filter((id) => Boolean(tour[id]) === world).length
 }
 const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0] }
 function refresh() {
@@ -367,7 +378,7 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
     if (pending.slope !== id) pending.ghost = null
     pending.slope = id
     refresh()
-    $('#routes [aria-pressed=true]').scrollIntoView({ block: 'nearest' })
+    revealRoute()
     return
   }
   if (button.id === 'night') pending.night = !pending.night
@@ -377,6 +388,7 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
     Object.assign(pending, button.dataset)
   }
   refresh()
+  if (button.dataset.slope) revealRoute()
 }
 $('#start').onclick = async () => {
   picker.close()

@@ -60,11 +60,13 @@ export function decode(bytes) {
 
 export function buildTour(data, mode, settings = {}) {
   const { id, stations, finish, sample } = data
+  // Keep the surveyed snow beyond a timing arch for the braking run.
+  const extent = finish + (data.runout ?? 0)
   const last = stations.length - 1,
-    spacing = finish / last
+    spacing = extent / last
   const park = mode === 'freestyle'
   const field = (s, k) => {
-    const i = sat(s / finish) * last,
+    const i = sat(s / extent) * last,
       j = min(last - 1, floor(i))
     return lerp(stations[j][k], stations[j + 1][k], i - j)
   }

@@ -253,3 +253,9 @@ def hokkaido(coord):
         return z
 
     return read
+
+
+def otago(coord):
+    href = "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/CC11.tiff"
+    path = cog_clip("queenstown", href, (168.779, -45.071, 168.84, -45.034))
+    return raster(coord, [path], 2193, 1)

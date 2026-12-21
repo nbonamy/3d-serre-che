@@ -55,6 +55,7 @@ export function signage(course) {
     g.fillText(name, x + (icon ? 308 : 256), y + 68, icon ? 350 : 452)
     labels.set(name, [x + 4, y + 4])
   }
+  if (course.id === 'remarkables') label('THE REMARKABLES', 'green')
   if (course.id === 'hirafu') label('AYA NISEKO', 'black')
   if (course.id === 'corbet') {
     label('Corbet’s Couloir', 'black', 'diamonds')

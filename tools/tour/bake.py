@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import hokkaido, land_cover, swiss, tyrol, whistler, wyoming
+from regional import hokkaido, land_cover, otago, swiss, tyrol, whistler, wyoming
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.spatial import cKDTree
@@ -112,6 +112,11 @@ def frame(spec, ground):
     side = normals * (widths * 0.27)[:, None]
     cross = (ground(*(centre + side).T) - ground(*(centre - side).T)) / (widths * 0.54)
     cross = np.clip(smooth(cross, 9), -0.17, 0.17)
+    if "runout" in spec:
+        # A groomer levels the runout across its width. Carry that grading
+        # through the approach so the side slope can't kick a rider up
+        # into the timing arch.
+        cross *= sat((station[-1] - station - spec["runout"] - 55) / 50)
 
     def grade(x, y, dist, index, h):
         w = widths[index] / 2
@@ -157,7 +162,9 @@ def frame(spec, ground):
 
 
 def source(spec, coord, land):
-    dem = {"wyoming": wyoming, "canada": whistler, "hokkaido": hokkaido}.get(spec.get("region"))
+    dem = {"otago": otago, "wyoming": wyoming, "canada": whistler, "hokkaido": hokkaido}.get(
+        spec.get("region")
+    )
     if dem:
         return dem(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
 
@@ -220,6 +227,9 @@ def bake(name):
     if "summit_spot" in spec:
         ground = with_spot_height(ground, spec["summit_spot"])
     meta, centre, grade = frame(spec, ground)
+    if "runout" in spec:
+        meta["runout"] = spec["runout"]
+        meta["finish"] -= spec["runout"]
     tree = cKDTree(centre)
     meta.update(
         id=name,

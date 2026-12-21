@@ -30,6 +30,26 @@ try {
     .locator('#routes button:visible')
     .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))
   assert.deepEqual(ids, Object.keys(tour))
+  // Keyboard selection of the last mountain should scroll the route
+  // list while the ride controls and the start button stay on screen.
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+    [1180, 742],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('#routes button:visible').last().focus()
+    await page.keyboard.press('Enter')
+    const layout = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const selected = box('#routes [aria-pressed=true]:not([hidden])')
+      return {
+        fits: box('#rides').top >= 0 && box('#start').bottom <= innerHeight,
+        visible: selected.top >= box('#routes').top - 1 && selected.bottom <= box('#routes').bottom + 1,
+      }
+    })
+    assert.ok(layout.fits && layout.visible, 'World Tour selection clipped at ' + width + '×' + height)
+  }
   const credits = await page.request.get(new URL('terrain.html', url).href)
   assert.ok(credits.ok())
   for (const id of chosen.length ? chosen : ids) {

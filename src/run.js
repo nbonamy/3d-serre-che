@@ -387,8 +387,14 @@ function move(r, input) {
   }
   const prev = r.s,
     prevX = r.x
-  if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * dt
-  r.s = Math.min(r.finished ? Infinity : finish, r.s + (r.speed * cos(r.heading) * dt) / scale)
+  // Only the fraction of this step before the line contributes to
+  // displacement. Dividing the clipped drop by a full tick would produce
+  // a false takeoff on the first frame of the braking run.
+  const ds = (r.speed * cos(r.heading) * dt) / scale
+  const crossing = !r.finished && prev + ds >= finish
+  const step = crossing && finish > prev ? (dt * (finish - prev)) / ds : dt
+  if (r.ride === 'sled') r.trackTravel += (r.backwards ? -1 : 1) * r.speed * step
+  r.s = crossing ? finish : prev + ds
   if (frame) {
     // Transport the velocity and board into the new frame. A change of
     // bearing alone must not turn a rider, especially during a jump.
@@ -398,7 +404,7 @@ function move(r, input) {
   }
   const mid = centre(r.s),
     bound = width(r.s)
-  const travel = r.x + r.speed * sin(r.heading) * dt
+  const travel = r.x + r.speed * sin(r.heading) * step
   r.x = clamp(travel, mid - bound, mid + bound)
   const contact = r.x !== travel
   if (contact) {
@@ -416,7 +422,7 @@ function move(r, input) {
     r.impact = Math.max(r.impact, 0.55 * hit)
   }
   const ground = height(r.x, r.s),
-    down = (ground - r.y) / dt
+    down = (ground - r.y) / step
   r.impact *= Math.exp(-7 * dt)
   // Carry the velocity of the takeoff face over crests. Ignore tiny chatter.
   let takeoff = !r.air && !contact && r.vy - down > 1.65
@@ -433,17 +439,17 @@ function move(r, input) {
     }
   }
   if (r.air || takeoff) {
-    r.air += dt
+    r.air += step
     r.board = approach(r.board, r.heading + 0.38 * r.turn, 5, dt)
     r.yawRate = r.pressure = r.slip = 0
     r.lean = approach(r.lean, r.turn * 0.5, 6, dt)
-    r.vy -= gravity * dt
-    r.y += r.vy * dt
+    r.vy -= gravity * step
+    r.y += r.vy * step
     if (r.y <= ground) {
       r.impact = clamp(r.air * 1.1) * (1 - 0.55 * r.tuck)
       landed(r, brake, bank)
       r.air = 0
-      r.vy = (ground - height(prevX, prev)) / dt
+      r.vy = (ground - height(prevX, prev)) / step
     }
   } else r.vy = down
   if (!r.air) r.y = ground

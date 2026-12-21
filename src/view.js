@@ -178,7 +178,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride) {
     })
     world.rendering.haze = {
       color: [0.41, 0.56, 0.78],
-      density: terrain.summit ? (id === 'hirafu' ? 0.000036 : 0.000066) : 0.000104,
+      density: { hirafu: 0.000036, zermatt: 0.000066, remarkables: 0.000057 }[id] ?? 0.000104,
       sunGlow: 0.27,
     }
     world.rendering.camera = { near: 0.2, far: terrain.sight ?? 10800, fov: 53 }

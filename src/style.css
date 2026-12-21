@@ -1211,6 +1211,8 @@ body:not([data-state='paused']) #back-menu,
   justify-content: center;
   font: 650 clamp(11px, 1.05vw, 15px) 'Inter Variable', sans-serif;
   flex: 1;
+  white-space: nowrap;
+  gap: 5px;
   padding: 9px 3px;
   border-radius: 6px;
 }
@@ -1219,7 +1221,20 @@ body:not([data-state='paused']) #back-menu,
   box-shadow: none;
   color: white;
 }
-#terrain-art button:after, #routes [hidden] {display:none}
+#terrain-art button:after {
+  content: attr(data-count);
+  font-size: .82em;
+  margin: 0;
+  border: none;
+  height: auto;
+  width: auto;
+  padding: 1px 4px;
+  border-radius: 6px;
+  box-shadow: none;
+  background: #d3e2f526;
+}
+#routes [hidden] {display:none}
+#routes small {white-space: nowrap}
 #credits {
   position: absolute;
   bottom: 60px;
@@ -1230,13 +1245,16 @@ body:not([data-state='paused']) #back-menu,
   text-shadow: 0 1px 3px #08162d;
 }
 #routes.world {
+  /* The list scrolls within the same card height as the other controls. */
+  contain: size;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
   scrollbar-color: #6f839b #132337;
   scrollbar-width: thin;
   touch-action: pan-y;
-  height: 0;
+  scroll-padding: 6px;
+  overscroll-behavior: contain;
 }
 #routes.world button {
   flex: 0 0 auto;
@@ -1253,6 +1271,7 @@ body:not([data-state='paused']) #back-menu,
   font: 500 clamp(10px, .92vw, 13px) 'Inter Variable', sans-serif;
   opacity: .8;
   margin-top: 3px;
+  text-wrap: balance;
 }
 @media (max-width: 740px) and (orientation: portrait), (max-width: 600px) {
   #terrain-art h3 {height:100%}
@@ -1262,8 +1281,13 @@ body:not([data-state='paused']) #back-menu,
   #routes.world {height:clamp(174px,24.5dvh,250px)}
 }
 @media (max-height:620px) and (min-width:601px){
-  #slopes #terrain-title {min-height:84px}
+  #slopes #terrain-title {min-height:70px}
   #terrain-art div {bottom:4px}
   #terrain-art button {padding:6px 0}
   #credits {top:14px;bottom:auto}
+}
+@media (max-width:600px) and (max-height:610px) {
+  #routes.world {height:155px}
+  #terrain-art button {padding-block:6px}
+  #credits {bottom:73px}
 }

@@ -27,6 +27,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Peak to Creek | Whistler, Canada | 5,724 m | From the exposed summit, cross the west ridge and run between forest walls to the Creekside gondola. |
 | Corbet’s Couloir | Jackson Hole, USA | 4,509 m | Leave the tram, drop over the lip into Tensleep Bowl, then take the Expert Chutes and Gros Ventre to Teton Village. |
 | Grand Hirafu | Niseko, Japan | 3,818 m | Face Mount Yōtei from Large, carve through Center and the birches on Super, then follow Family into Hirafu. |
+| Homeward Bound | The Remarkables, New Zealand | 2,126 m | Traverse The Highway below the lookout, sweep around the headwall, then drop into the open bowl and finish at the shuttle. |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.

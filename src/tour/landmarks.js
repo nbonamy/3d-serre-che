@@ -1,4 +1,5 @@
 import { hirafu } from './hirafu.js'
+import { remarkables } from './remarkables.js'
 import { jackson } from './jackson.js'
 import { whistler } from './whistler.js'
 import { streif } from './streif.js'
@@ -88,6 +89,7 @@ function swissFlags(b, c) {
 }
 
 export function landmarks(b, c, panel, night) {
+  if (c.id === 'remarkables') remarkables(b, c, panel, night)
   if (c.id === 'hirafu') hirafu(b, c, panel, night)
   if (c.id === 'corbet') jackson(b, c, panel, night)
   if (c.id === 'whistler') whistler(b, c, panel, night)

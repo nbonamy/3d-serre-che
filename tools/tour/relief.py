@@ -67,12 +67,26 @@ def winter(name, spec, coord, centre, ground, trees, land):
     rgb = np.stack([light * 0.98, light, light * 1.03], axis=2)
     if "woodland" in spec:
         rgb *= 1 - forest[:, :, None] * np.array([0.92, 0.87, 0.79]) * spec["woodland"]
+    if "snowline" in spec:
+        # Otago's exposed tussock slopes and lake shore sit well below
+        # the snowline. Retain the mapped lake rather than flooding all
+        # of the low-lying farmland at the same elevation.
+        classes = land(x, y)
+        snow = sat((h - spec["snowline"] + variation * 48 - slope * 60 + 71) / 193)
+        pasture = np.array([0.31, 0.246, 0.143]) * (1.0 - 0.6 * sat(slope * 1.35))[:, :, None]
+        pasture[classes == 10] = [0.065, 0.087, 0.067]
+        pasture[classes == 50] = [0.21, 0.23, 0.26]
+        field = pasture * (0.72 + 0.12 * grain + 0.07 * variation)[:, :, None]
+        rgb = field + (rgb - field) * snow[:, :, None]
     if "evergreens" in spec:
         # Dense spruce stands stay dark between snow-laden crowns.
         canopy = sat(forest * (0.95 + 0.31 * variation + 0.1 * grain))
         rgb *= 1 - canopy[:, :, None] * np.array([0.89, 0.8, 0.69]) * spec["evergreens"]
     rgb *= 1 - shadow[:, :, None] * [0.62, 0.50, 0.32]
-    if land:
+    if "snowline" in spec:
+        lake = classes == 80
+        rgb[lake] = np.array([0.016, 0.134, 0.198]) * (0.95 + 0.031 * variation[lake])[:, None]
+    elif land:
         lake = np.zeros_like(region)
         lake[region] = land(x[region], y[region]) == 80
         rgb[lake] = [0.077, 0.28, 0.35]
