@@ -3,6 +3,7 @@ import { directions, hint, nextTurn, pisteGoals } from './routing.js'
 import { largeMap, miniMap } from './guide-map.js'
 import { overview, grades } from './atlas.js'
 import { plain } from './search.js'
+import { logFor } from './ski-day.js'
 
 const $ = s => document.querySelector(s)
 const distance = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'
@@ -15,10 +16,23 @@ function arrow(angle) {
   return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8]
 }
 
+export function showDay(r) {
+  const { vertical, pistes, boardings } = logFor(r)
+  const time = Math.floor(r.time)
+  const two = n => String(n).padStart(2, '0')
+  const hours = Math.floor(time / 3600)
+  $('#day-time').textContent = (hours ? hours + ':' : '') + two(Math.floor(time / 60) % 60) + ':' + two(time % 60)
+  $('#day-distance').textContent = distance(r.travelled)
+  $('#day-descent').textContent = Math.round(vertical).toLocaleString('en-US') + ' m'
+  $('#day-pistes').textContent = pistes.size
+  $('#day-lifts').textContent = boardings
+}
+
 export function navigation(canvas, rider, reset) {
   const map = $('#resort-map'), overviewCanvas = map.querySelector('canvas')
   const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
   const title = $('#guide b'), subtitle = $('#guide small'), lunch = $('#restaurant-route')
+  const unvisited = $('#unvisited')
   let partner, last, leg, active, target, pinned, leaving, atlas, preview, refreshAt
   let route = [], pins = [], items = [], pistes = false
   overview().then(value => { atlas = value; render() })
@@ -31,6 +45,7 @@ export function navigation(canvas, rider, reset) {
     const { network } = r.course
     const edge = network.edges.get(r.line)
     if (last !== r || leg !== r.leg) {
+      if (last !== r) unvisited.checked = false
       if (last !== r || target?.exit?.id === r.exit) pinned = false
       last = r
       leg = r.leg
@@ -103,9 +118,14 @@ export function navigation(canvas, rider, reset) {
     const { network } = r.course
     list.replaceChildren()
     lunch.setAttribute('aria-pressed', String(network.restaurant === target))
+    const day = logFor(r)
+    const visits = pistes ? day.pistes : day.lifts
+    $('#show-lifts small').textContent = day.lifts.size + '/' + network.lifts.size
+    $('#show-pistes small').textContent = day.pistes.size + '/' + Object.keys(network.pistes).length
     const choices = pistes ? pisteGoals(network) : [...network.lifts.values()]
     const needle = plain(search.value)
     items = choices.filter(item => {
+      if (unvisited.checked && visits.has(item.id)) return false
       const area = network.catalog.sectors[item.id.split('/')[0]]
       return plain([item.name, area, item.colour ?? types[item.type]].join(' ')).includes(needle)
     }).sort((a,b) => range(r,a)-range(r,b))
@@ -115,6 +135,12 @@ export function navigation(canvas, rider, reset) {
       button.dataset[pistes ? 'piste' : 'lift'] = item.id
       button.setAttribute('aria-pressed', String(pistes === !!target.colour && item.id === target.id))
       button.textContent = item.name
+      if (visits.has(item.id)) {
+        const check = document.createElement('span')
+        check.setAttribute('aria-label', 'Visited')
+        check.textContent = '✓'
+        button.append(check)
+      }
       const detail = document.createElement('small')
       detail.textContent = area + ' · ' + (item.colour ?? types[item.type]) + ' · ' + distance(range(r, item))
       if (pistes) button.style.borderLeft = '6px solid ' + grades[item.colour]
@@ -124,7 +150,8 @@ export function navigation(canvas, rider, reset) {
       button.onpointerenter = e => { if (e.pointerType === 'mouse') render(item) }
       list.append(button)
     }
-    if (!items.length) list.textContent = 'No matches'
+    if (!items.length) list.textContent = !needle && unvisited.checked
+      ? (pistes ? 'Every piste skied!' : 'Every lift taken!') : 'No matches'
     list.scrollTop = 0
     render(needle && items.length ? items[0] : target)
   }
@@ -173,6 +200,7 @@ export function navigation(canvas, rider, reset) {
   new ResizeObserver(() => render()).observe(overviewCanvas)
   list.onpointerleave = () => render()
   search.oninput = results
+  unvisited.onchange = results
   lunch.onclick = () => pin(rider().course.network.restaurant)
   lunch.onfocus = lunch.onpointerenter = () => render(rider().course.network.restaurant)
   lunch.onpointerleave = () => render()

@@ -85,7 +85,7 @@ body:not([data-run='explore']) :is(#guide,#board),
   #resort-map {padding:14px}
   #resort-map[open] {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);gap:10px}
 }
-@media (max-height:480px) {
+@media (max-height:480px), (max-width:740px) and (orientation:landscape) {
   #resort-map[open] {grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);grid-template-rows:auto minmax(0,1fr)}
   #board {bottom:72px}
 }
@@ -93,8 +93,79 @@ body:not([data-run='explore']) :is(#guide,#board),
   #board kbd {display:none}
 }
 #map-filter {display:flex;gap:4px;padding:4px;background:#0a1a2e;border-radius:12px}
-#map-filter button {flex:1;background:transparent;padding:9px 5px;border-radius:9px}
+#map-filter button {flex:1;background:transparent;padding:9px 5px;border-radius:9px;transition:transform .16s}
 #map-filter button[aria-pressed=true] {color:#122644;background:white}
 #resort-map section {min-width:0}
 #resort-map input {min-width:0}
 #lift-list button {touch-action:pan-y}
+
+#resort-map header label {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin-left:auto;
+  margin-right:18px;
+  cursor:pointer;
+  font-size:14px;
+}
+#unvisited {
+  appearance:none;
+  cursor:pointer;
+  width:30px;
+  height:18px;
+  border-radius:12px;
+  padding:3px;
+  background:#58718d;
+}
+#unvisited:before {display:block;content:'';border-radius:50%;width:12px;height:12px;background:white}
+#unvisited:checked {background:var(--orange)}
+#unvisited:checked:before {transform:translateX(12px)}
+#map-filter small {font-size:12px;opacity:.78}
+#lift-list button span {float:right;font-weight:800;color:#80ebc8}
+#lift-list button[aria-pressed=true] span {color:white}
+@media (max-width:500px) {
+  #map-title {font-size:clamp(20px,6.1vw,30px)}
+  #resort-map header label {font-size:12px;gap:5px;margin-right:8px;white-space:nowrap}
+  #resort-map section {gap:8px}
+}
+@media (max-width:740px) and (orientation:portrait) {
+  #resort-map[open] {grid-template-rows:auto minmax(0,.9fr) minmax(264px,1.1fr)}
+}
+@media (max-width:370px) {
+  #map-title {font-size:18px}
+  #map-close {width:32px;height:32px;font-size:26px}
+}
+@media (max-height:400px) {
+  #resort-map section {gap:6px}
+  #restaurant-route, #lift-search {padding-block:8px}
+}
+#ski-day,
+[data-run='explore'] :is(#distance,#distance + span) {display:none}
+[data-run='explore'][data-state='paused'] #ski-day {
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px clamp(15px,2.4vw,36px);
+  margin:0 0 20px;
+  text-shadow:0 1px 5px #07132682;
+}
+#ski-day div {display:flex;flex-direction:column-reverse;gap:5px}
+#ski-day dt {font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#ski-day dd {font:var(--display);font-size:clamp(22px,3vw,38px);white-space:nowrap}
+[data-run='explore'] #objective {max-width:310px;line-height:1.55;text-align:right}
+@media (max-width:740px) and (orientation:portrait) {
+  [data-run='explore'][data-state='paused'] #ski-day {justify-content:center;gap:14px}
+  [data-run='explore'] #objective {text-align:center}
+  [data-run='explore'] .eyebrow {flex-wrap:wrap;row-gap:7px;letter-spacing:.08em}
+  [data-run='explore'] .eyebrow span {display:none}
+  [data-run='explore'] #conditions {width:100%}
+  #ski-day dt {font-size:9px}
+}
+@media (max-width:389px) {
+  [data-run='explore'][data-state='paused'] #ski-day {gap:8px}
+  #ski-day dt {font-size:8px;letter-spacing:.03em}
+  #ski-day dd {font-size:5.25vw}
+}
+@media (max-height:480px) {
+  [data-run='explore'][data-state='paused'] #ski-day {margin-bottom:0}
+  [data-run='explore'] main .hints {display:none}
+}

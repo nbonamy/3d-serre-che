@@ -637,7 +637,7 @@ export function advance(r, input) {
     if (exit) {
       const { time, peak, leg, travelled } = r
       Object.assign(r, start(r.mode, course, r.ride), { time: time + dt, peak, leg: leg + 1, travelled })
-      course.place(r, exit)
+      course.place(r, exit, input.recover ? 0 : input.lift)
       return
     }
   }

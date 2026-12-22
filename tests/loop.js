@@ -124,6 +124,27 @@ try {
     }
   }
   assert.ok(pose.travelled > (pelat ? 2300 : 4000) * repeat)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.textContent('#day-lifts'), String(repeat * 2))
+  assert.equal(await page.textContent('#day-distance'), (pose.travelled / 1000).toFixed(1) + ' km')
+  assert.ok(Number((await page.textContent('#day-descent')).replace(/\D/g, '')) > 350 * repeat)
+  const pistes = Number(await page.textContent('#day-pistes'))
+  assert.ok(pistes >= (pelat ? 3 : 5))
+  await shot('ski-day')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('l')
+  const used = pelat ? 1 : 2
+  assert.equal(await page.textContent('#show-lifts small'), used + '/' + graph.lifts.size)
+  assert.equal(await page.locator('#lift-list [aria-label="Visited"]').count(), used)
+  await page.locator('#unvisited').check({ force: true })
+  assert.equal(await page.locator('#lift-list button').count(), graph.lifts.size - used)
+  await page.locator('#show-pistes').click({ force: true })
+  assert.equal(await page.locator('#lift-list button').count(), Object.keys(graph.pistes).length - pistes)
+  await shot('unvisited')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('l')
+  assert.ok(await page.locator('#unvisited').isChecked())
+  await page.keyboard.press('Escape')
   assert.deepEqual([...errors], [])
   console.log('Loop complete', Math.round(pose.travelled) + 'm', Math.round(pose.time) + 's')
 } catch (error) {

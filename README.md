@@ -4,6 +4,8 @@ Ski, snowboard or ride a snowmobile in Serre Chevalier. Pick a starting point in
 
 Press **V** to identify the summits. Search for **Échaillon** to start above the terrace, coast down and press **E** to [order lunch](docs/serre/lunch.md). [Multiplayer](docs/serre/multiplayer.md) lets two riders explore together or race.
 
+Pause to see your ski day. Turn on **Unvisited** in the lift map to find new pistes and lifts.
+
 ## Play locally
 
 Use Node.js 22.12+ and a WebGL 2 browser.

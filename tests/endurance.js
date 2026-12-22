@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { advance, dt, start } from '../src/run.js'
 import { openCourse } from '../src/serre/course.js'
-import { search } from '../src/serre/routing.js'
+import { logFor } from '../src/serre/ski-day.js'
+import { skiDay } from './serre/day.js'
 import { catalog, network, terrain } from './serre/data.js'
 import { driver } from './serre/driver.js'
 
@@ -9,40 +10,7 @@ const graph = network()
 const course = openCourse(graph, terrain, 'hub/depart')
 const head = graph.edges.get(course.departure).from
 
-// Pick a new line whenever one is available. If we have skied them all at
-// this junction, find a short connection to the next unvisited branch. A
-// lift has a small positive cost. End at the original summit.
-function itinerary() {
-  const todo = new Set([...graph.edges.values(), ...graph.lifts.values()])
-  const exits = (node) => [...node.out, ...node.lifts]
-  const unused = (node) => exits(node).find((edge) => todo.has(edge))
-  const trip = []
-  let here = head
-  while (todo.size || here !== head) {
-    const next = search(here, todo.size ? unused : (node) => node === head, (edge) => edge.length ?? 80)
-    assert.ok(next, 'Stranded at ' + here.id)
-    trip.push(...next.route)
-    if (!todo.size) break
-    const branch = unused(next.destination)
-    todo.delete(branch)
-    trip.push(branch)
-    here = branch.to
-  }
-  assert.equal(trip.at(-1).to, head)
-  const legs = []
-  let path = []
-  for (const segment of trip) {
-    if (segment.segments) path.push(segment.id)
-    else {
-      assert.ok(path.length, 'Consecutive lifts without an approach')
-      legs.push({ path, lift: segment })
-      path = []
-    }
-  }
-  assert.equal(path.length, 0)
-  return legs
-}
-const trip = itinerary()
+const trip = skiDay(graph, head)
 const observed = new Set()
 
 function day(ride) {
@@ -107,10 +75,16 @@ function day(ride) {
   assert.ok(r.time >= 14400)
   assert.deepEqual(boardings, new Set(Object.keys(catalog.lifts)))
   assert.deepEqual(pistes, new Set(Object.keys(graph.pistes)))
+  const log = logFor(r)
+  assert.deepEqual(log.pistes, pistes)
+  assert.deepEqual(log.lifts, boardings)
+  assert.equal(log.boardings, trip.length)
+  assert.ok(log.vertical > 30000 && log.vertical < r.travelled)
   console.log(
     ride,
     Math.floor(r.time / 3600) + 'h ' + Math.floor((r.time % 3600) / 60) + 'm',
     (r.travelled / 1000).toFixed(1) + ' km',
+    Math.round(log.vertical) + ' m descent',
     ticks + ' ticks',
     pistes.size + ' piste labels',
     boardings.size + ' lifts',

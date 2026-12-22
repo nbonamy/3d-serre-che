@@ -2,6 +2,10 @@
 
 The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the lift map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last exit. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
 
+## Tracking a ski day
+
+Pause to see time, distance, descent, unique pistes and total lift rides. Open **L** and switch on **Unvisited** to find fresh lines. The map counts distinct destinations. Skiing 30 continuous metres on a named piste marks it visited, so briefly crossing another piste rarely counts. Only boarding marks a lift. Taking it again adds a ride. Recovery, lunch and lift transfers add no distance or descent. Each new start begins a new log. The log stays in memory on this device.
+
 ## Shared loop
 
 From Serre Chevalier, follow Eftanis and Draye. Take the left fork to blue Forêt, then Marteau, bearing left again at Mélèzes. Turn right across the forecourt to the Forêt chair. From its exit, follow Eftanis back onto Draye. Take the middle arm at the first fork and keep right on red Draye at the Pylônes split. The short Vallons and Lièvre Blanc links lead to the Serre Chevalier cable car at Ratier. The cable returns to the first start. The two approaches, lift placements and junctions in [foundation.json](../../public/serre/foundation.json) belong to integration. Keep them intact.

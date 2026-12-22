@@ -235,8 +235,13 @@ async function touch(page) {
     await page.waitForFunction(() => window.readLine().leg === 1)
     await page.tap('#guide')
     await page.waitForSelector('#resort-map[open]')
+    assert.ok(!(await page.locator('#unvisited').isChecked()))
+    await page.tap('#unvisited')
+    assert.ok(await page.locator('#unvisited').isChecked())
     await page.tap('#map-close')
     await page.tap('#pause')
+    assert.equal(await page.textContent('#day-lifts'), '0')
+    assert.ok(await page.isVisible('#ski-day'))
     await page.tap('#slope')
   }
   console.log('Touch drag, brake and restart in snow, fog and night with all three rides passed')

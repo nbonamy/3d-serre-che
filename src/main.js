@@ -31,7 +31,7 @@ import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
 import { panorama } from './serre/lookout.js'
 import { lunchTable } from './serre/lunch.js'
-import { navigation } from './serre/navigation.js'
+import { navigation, showDay } from './serre/navigation.js'
 import { routeMap } from './route-map.js'
 import { pisteDisplay } from './tour/piste.js'
 
@@ -90,7 +90,8 @@ $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 function change(next) {
   state = body.dataset.state = next
   clearControls()
-  if (r) $('#distance').textContent = distance(r.course.network ? Math.round(r.travelled) : r.course.finish)
+  if (state === 'paused' && r?.course.network) showDay(r)
+  if (r && !r.course.network) $('#distance').textContent = distance(r.course.finish)
   if (!active()) {
     audio.silence()
     lunch(false)
@@ -704,7 +705,9 @@ async function loadRun(session) {
     document.title = 'Serre Chevalier · ' + slope.name
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
-      explore: 'Choose a line at the forks. L opens the map. E takes a lift or stops for lunch. V looks around. R returns to your last start.',
+      explore: touch.matches
+        ? 'Tap the map to find a piste, a lift or lunch. Tap the peaks to look around.'
+        : 'L opens the map. E takes a lift or stops for lunch. V looks around. R returns to your last start.',
       freeride: slope.hint,
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Drag and hold to spin or flip. Lift to land.'
