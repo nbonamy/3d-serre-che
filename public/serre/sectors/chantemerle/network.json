@@ -74,6 +74,7 @@
     "chantemerle/ratier-base": [2939,2416]
   },
   "edges": [
+    {"id":"chantemerle/michel-canac","from":"hub/draye-trois-bas","to":"hub/draye-runout","piste":"chantemerle/michel-canac","width":36,"path":[["163622f",1,13]]},
     {"id":"chantemerle/eftanis-west","from":"hub/eftanis","to":"chantemerle/eftanis-foret","piste":"chantemerle/eftanis","width":29,"path":[["c96e90a",11,27]]},
     {"id":"chantemerle/eftanis-fangeas","from":"chantemerle/eftanis-foret","to":"hub/fangeas","piste":"chantemerle/eftanis","width":24},
     {"id":"chantemerle/foret-apron","from":"chantemerle/eftanis-foret","to":"hub/foret-top","piste":null,"width":20,"path":[["70aecdc",5],[28,316],[36,309],[42,307],[51,309]]},

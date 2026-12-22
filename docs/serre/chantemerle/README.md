@@ -4,6 +4,8 @@ The [sector](../../../public/serre/sectors/chantemerle/network.json) and [shared
 
 ## Map and terrain
 
+The red **Stade Michel Canac** follows `163622f` from the lower Trois Croix junction, alongside Draye, to the runout above Ratier. The [operator](../inventory.md) groups this course with the other slalom stadiums.
+
 The [2026–27 operator map](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) supplies the names, grades and connections. The [OpenSkiMap survey](../../../public/serre/survey.json) supplies the traces. Elevations use the game's [IGN surface](../../../public/serre/credits.html).
 
 - **Mur Chevalier** has no surveyed line. The map shows a black descent from Serre Chevalier crossing the Grand Serre chair to Combes. The estimated line crosses the chair near [199, 98] and meets Combes at `fcdb4df[4]`. The terrain falls 126 m over 292 m horizontally, with no uphill section at 4 m intervals. Its bends and width are approximate.

@@ -1,6 +1,8 @@
 // Cost is used for directions only. Prefer a skiable line to an extra
 // uplift or a black descent. Steering remains completely independent.
-const effort = segment => segment.length ? segment.length * (segment.sign?.[2] === 'black' ? 1.8 : 1) : 4000
+const effort = segment => segment.length
+  ? segment.length * (segment.training ? 3 : segment.sign?.[2] === 'black' ? 1.8 : 1)
+  : 4000
 export function search(from, match, cost = effort) {
   const best = new Map([[from, 0]])
   const pending = new Set([from])

@@ -1,6 +1,6 @@
 # Villeneuve
 
-The 30 pistes and 21 lifts include the shared Forêt chair and the central Forêt and Marteau sections.
+The 30 bulletin pistes and 21 lifts include the shared Forêt chair and the central Forêt and Marteau sections. Two [printed routes](../inventory.md) have separate names in the game. Black **ENSA** takes the outside of Creux du Loup on `744f723`. Carry speed over the 3.3 m rise before the steep pitch. Red **Stade Aravet** leaves Marteau at `hub/stade`, follows `1063de3` and the lower part of `57d8b40`, then rejoins Marteau above the Forêt chair.
 
 ## Across the valley
 

@@ -94,7 +94,13 @@
   "printedMap": "https://acrobat.adobe.com/id/urn:aaid:sc:EU:3365804f-0749-46a2-aaf9-86e056f3826a",
   "mapPistes": {
     "briancon/dame-des-neiges": {"name": "Dame des Neiges", "colour": "blue", "sources": ["edf0cf4"]},
-    "briancon/club": {"name": "Club", "colour": "red", "sources": ["673b841"]}
+    "briancon/club": {"name": "Club", "colour": "red", "sources": ["673b841"]},
+    "chantemerle/michel-canac": {"name": "Stade Michel Canac", "colour": "red", "sources": ["163622f"], "training": true},
+    "villeneuve/stade-aravet": {"name": "Stade Aravet", "colour": "red", "sources": ["1063de3", "57d8b40"], "training": true},
+    "villeneuve/ensa": {"name": "ENSA", "colour": "black", "sources": ["744f723"]},
+    "monetier/chambran": {"name": "Chambran", "colour": "blue", "sources": ["1c03fad"]},
+    "monetier/traverse-mioumiou": {"name": "Traverse Mioumiou", "colour": "blue", "sources": ["74e4bdb"]},
+    "monetier/stade": {"name": "Stade du Monêtier", "colour": "red", "sources": ["d9ad69f"], "training": true}
   },
   "lifts": {
     "briancon/prorel-1": {"name": "Prorel 1", "source": "bbff3b9"},

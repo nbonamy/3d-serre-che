@@ -24,7 +24,7 @@ function reachable(start, allow = () => true) {
 test('the Monêtier catalog follows the surveyed runs, including their branches', () => {
   const pistes = Object.keys(catalog.pistes).filter(local)
   assert.equal(pistes.length, 17)
-  assert.deepEqual(new Set(edges.map(edge => edge.piste).filter(Boolean)), new Set(pistes))
+  assert.deepEqual(new Set(edges.map(edge => edge.piste).filter(Boolean)), new Set(Object.keys(graph.pistes).filter(local)))
   assert.equal(lifts.length, 12)
   assert.deepEqual(new Set(lifts.map(l => l.id)), new Set(Object.keys(catalog.lifts).filter(local)))
   for (const id of pistes) {

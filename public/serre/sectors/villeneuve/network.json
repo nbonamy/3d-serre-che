@@ -1,5 +1,7 @@
 {
   "nodes": {
+    "villeneuve/ensa-top": ["744f723",0],
+    "villeneuve/ensa-merge": ["744f723",12],
     "villeneuve/cote-top": [-49,328],
     "villeneuve/rocher": ["eee2102",4],
     "villeneuve/genepi": ["bae33a9",9],
@@ -117,6 +119,7 @@
     "villeneuve/chazelay-school": ["0f0f196",4]
   },
   "edges": [
+    {"id":"villeneuve/stade-aravet","from":"hub/stade","to":"hub/aravet-runout","piste":"villeneuve/stade-aravet","width":29,"path":[["1063de3",1,8],["57d8b40",5]]},
     {"id":"villeneuve/cote-fangeas","from":"villeneuve/cote-top","to":"hub/fangeas","piste":null,"width":23},
     {"id":"villeneuve/cote-foret","from":"villeneuve/cote-top","to":"hub/foret-top","piste":null,"width":19,"path":[[-27,321],[6,317],[24,313],[42,306]]},
     {"id":"villeneuve/fangeas-cote","from":"hub/fangeas","to":"villeneuve/cote-top","piste":null,"width":23},
@@ -154,7 +157,10 @@
     {"id":"villeneuve/eychauda-queue","from":"villeneuve/eychauda-turn","to":"villeneuve/eychauda-base","piste":null,"width":24,"path":[[-1667,189]]},
     {"id":"villeneuve/eychauda-return","from":"villeneuve/eychauda-base","to":"villeneuve/eychauda-crossing","piste":null,"width":23,"path":[["4d11a2b",0]]},
     {"id":"villeneuve/creux-du-loup-high","from":"villeneuve/eychauda-top","to":"villeneuve/ailefroide-top","piste":"villeneuve/creux-du-loup","width":27,"path":[[-1653,-430],["a28e33f",3,8]]},
-    {"id":"villeneuve/creux-du-loup-low","from":"villeneuve/ailefroide-top","to":"villeneuve/ailefroide-foot","piste":"villeneuve/creux-du-loup","width":39,"path":[["a28e33f",10,20],["80fa9cb",1,11],["7beea6b",1]]},
+    {"id":"villeneuve/creux-du-loup-low","from":"villeneuve/ailefroide-top","to":"villeneuve/ensa-top","piste":"villeneuve/creux-du-loup","width":39,"path":[["a28e33f",10,19]]},
+    {"id":"villeneuve/creux-du-loup-bowl","from":"villeneuve/ensa-top","to":"villeneuve/ensa-merge","piste":"villeneuve/creux-du-loup","width":39,"path":[["80fa9cb",1,10]]},
+    {"id":"villeneuve/ensa","from":"villeneuve/ensa-top","to":"villeneuve/ensa-merge","piste":"villeneuve/ensa","width":23,"path":[["744f723",1,11]]},
+    {"id":"villeneuve/creux-du-loup-end","from":"villeneuve/ensa-merge","to":"villeneuve/ailefroide-foot","piste":"villeneuve/creux-du-loup","width":39,"path":[["7beea6b",1]]},
     {"id":"villeneuve/ailefroide","from":"villeneuve/ailefroide-top","to":"villeneuve/ailefroide-foot","piste":"villeneuve/ailefroide","width":31,"path":[["7e4405e",1,21]]},
     {"id":"villeneuve/creux-du-loup-tow","from":"villeneuve/ailefroide-foot","to":"villeneuve/eychauda-base","piste":"villeneuve/creux-du-loup","width":32,"path":[[-1665,158]]},
     {"id":"villeneuve/isolee","from":"villeneuve/eychauda-top","to":"villeneuve/isolee","piste":"villeneuve/isolee","width":27,"path":[[-1638,-466],[-1623,-452],["e96dfa1",2,6],[-1344,-230],[-1320,-225],[-1290,-226],[-1260,-229],[-1230,-226],[-1200,-218],[-1170,-215],[-1147,-207],["e96dfa1",12,18],["dce3d35",1,18]]},

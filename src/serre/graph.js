@@ -154,7 +154,7 @@ export function buildNetwork(catalog, survey, sample, packs) {
       }
       points.push(to.point)
       const edge = {
-        id, from, to, width, piste, points, ...line(id, points),
+        id, from, to, width, piste, points, training: !!label?.training, ...line(id, points),
         top: from.height, drop: from.height - to.height,
         sector: (piste ?? id).split('/')[0],
         sign: label ? [0, label.name, label.colour] : null,

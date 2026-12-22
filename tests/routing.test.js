@@ -6,6 +6,23 @@ import { nextTurn, directions, hint, pisteGoals } from '../src/serre/routing.js'
 import { starts } from '../src/serre/index.js'
 
 const g = network()
+test('the three slalom lanes are deliberate choices, and the extra plan labels are skiable', () => {
+  const goals = pisteGoals(g)
+  const training = goals.filter(p => p.training)
+  assert.deepEqual(training.map(p => p.name).sort(), ['Stade Aravet', 'Stade Michel Canac', 'Stade du Monêtier'])
+  for (const p of training) {
+    const lane = p.from.out.find(e => e.piste === p.id)
+    assert.ok(lane.training && lane.sign[2] === 'red')
+    assert.ok(p.from.out.some(e => !e.training), p.name)
+    assert.ok(lane.length > 300)
+  }
+  for (const [name, colour] of [['ENSA', 'black'], ['Chambran', 'blue'], ['Traverse Mioumiou', 'blue']]) {
+    const line = goals.find(p => p.name === name)
+    assert.ok(line, name)
+    assert.equal(line.colour, colour)
+    assert.ok(line.from.out.some(e => e.piste === line.id))
+  }
+})
 test('the two default legs go through opposite sides of the Draye fork', () => {
   for (const [ids, destination, expected] of [[outbound, 'villeneuve/foret', '↖'], [inbound, 'chantemerle/serre-chevalier', '↑']]) {
     const route = ids.map(id => g.edges.get('hub/' + id))
