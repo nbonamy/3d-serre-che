@@ -79,7 +79,7 @@ export function invitations(enter, leave) {
 
 export function lobby(match) {
   const guest = !!match && !match.host
-  for (const button of document.querySelectorAll('#rides button, .choices button')) button.disabled = guest
+  for (const button of document.querySelectorAll('#weather button, .choices button')) button.disabled = guest
   const start = $('#start')
   start.disabled = !!match && (guest || !match.connected)
   $('#start span').textContent = !match

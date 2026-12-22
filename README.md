@@ -1,10 +1,10 @@
 # Alpenglow
 
-Pick a ride, terrain, mode and weather, then select **Drop in**. Pause and select the slope name to set up a new run. Close the setup screen to keep your current run.
+Choose your ride, terrain and mode, then select **Drop in**. Pause and select the slope name to set up a new run. Close the setup screen to keep your current run.
 
 To share a track, choose **Copy link** on the terrain preview or tap the link icon on a phone. Your friend opens the selection screen with that track highlighted and can choose their own ride, mode and weather.
 
-Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp. On World Tour runs, cut fine tracks through groomed corduroy or head off piste for deeper powder. Choose **Snow** for fresh powder across the entire run. Records are separate for each ride, slope and mode, and shared across weather conditions.
+Use the weather controls at the top to choose sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp. On World Tour runs, cut fine tracks through groomed corduroy or head off piste for deeper powder. Choose **Snow** for fresh powder across the entire run. Records are separate for each ride, slope and mode, and shared across weather conditions.
 
 - **Snowboard** links wide carves and throws powder off the loaded edge.
 - **Skis** make smooth, wide turns. Hold Shift while steering for a tight skid or reach across for a mute grab in the air.
@@ -46,7 +46,7 @@ Ride straight onto a deck for a 50-50. Hold **G** or **Slide** to turn sideways.
 
 ## Multiplayer
 
-Choose **Multiplayer → Create game** and tap the six-character room code to copy it. Your friend opens **Multiplayer**, enters the code and selects **Join game**. The host picks the terrain, ride, mode and weather, then selects **Start run**. The countdown begins when both players have loaded the mountain.
+Choose **Multiplayer → Create game** and tap the six-character room code to copy it. Your friend opens **Multiplayer**, enters the code and selects **Join game**. The host picks the ride, terrain, mode and weather, then selects **Start run**. The countdown begins when both players have loaded the mountain.
 
 You always wear orange. Your rival wears blue. You can pass through each other. Fastest time wins in Freeride and Race, including missed gates in Race. Most points wins in Freestyle. Multiplayer results stay in the room, separate from solo records and ghosts.
 

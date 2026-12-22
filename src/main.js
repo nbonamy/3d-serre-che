@@ -500,7 +500,7 @@ for (const tab of picker.querySelectorAll('[data-collection]')) {
 const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0], park: 'park' }
 let mountainMode
 function refresh() {
-  const { slope, run, weather, night, ride } = pending
+  const { slope, run, night, ride } = pending
   showTrack(slope)
   const collection = collectionFor(slope)
   const park = collection === 'park'
@@ -531,6 +531,7 @@ function refresh() {
   $('#routes').classList.toggle('world', Boolean(tour[slope]))
   $('#credits').hidden = !tour[slope]
   const image = collection !== 'originals' ? 'setup/' + slope : slope === 'ambre' ? 'peaks' : slope
+  $('#ride-title').style.backgroundImage = 'url(setup/ride-' + ride + '.webp)'
   $('#terrain-title').style.backgroundImage = 'url(' + image + '.webp)'
   $('#mode-title').style.backgroundImage =
     'url(setup/' + (ride === 'board' ? '' : ride + '-') + run + '.webp)'
@@ -539,12 +540,9 @@ function refresh() {
     : rails
       ? 'Rails & jumps'
       : 'Tricks & jumps'
-  $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
   $('#weather span').textContent = night ? 'Clear' : 'Sunny'
   $('#night').setAttribute('aria-pressed', String(night))
-  for (const button of picker.querySelectorAll(
-    '.choices button:not(#night,[data-collection]), #rides button',
-  )) {
+  for (const button of picker.querySelectorAll('[data-ride], [data-slope], [data-run], [data-weather]')) {
     const field = Object.keys(button.dataset)[0]
     button.setAttribute('aria-pressed', String(button.dataset[field] === pending[field]))
   }
@@ -562,7 +560,7 @@ function refresh() {
   $('#best-name').textContent = best ? ' · ' + best.name : ''
   $('#record').textContent = best ? formatBest(best, run) : run === 'freestyle' ? '— pts' : '–:––.––'
 }
-$('#rides').onclick = $('.choices').onclick = (e) => {
+$('#weather').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
   if (!button || button.disabled || (match && !match.host)) return
   if (button.dataset.collection) {
@@ -586,6 +584,7 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
     const field = Object.keys(button.dataset)[0]
     if (field !== 'weather' && pending[field] !== button.dataset[field]) pending.ghost = null
     Object.assign(pending, button.dataset)
+    if (field === 'ride' && mountainMode) mountainMode.ride = pending.ride
   }
   match?.choose(pending)
   refresh()

@@ -109,7 +109,9 @@ try {
   await host.waitForSelector('#start:enabled')
   await host.click('[data-run=race]')
   await guest.waitForSelector('[data-run=race][aria-pressed=true]')
-  for (const s of ['#start', '[data-run=freestyle]', '[data-ride=sled]', '#night', '[data-collection=world]'])
+  for (const s of [
+    '#start', '[data-ride=sled]', '[data-collection=world]', '[data-run=freestyle]', '[data-weather=snow]', '#night',
+  ])
     assert.ok(await guest.isDisabled(s))
   await both((p, i) => shot(p, 'lobby-' + i))
   await host.click('#start')
@@ -271,6 +273,7 @@ try {
   await host.click('[data-weather=snow]')
   await host.click('#night')
   await guest.waitForSelector('#night[aria-pressed=true]')
+  assert.ok(await guest.isVisible('#weather [data-weather=snow][aria-pressed=true]'))
   await host.click('#start')
   await state('countdown', 40000)
   await both((p, i) => shot(p, 'ski-' + i))

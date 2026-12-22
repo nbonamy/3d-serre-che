@@ -63,6 +63,12 @@ try {
   for (const item of ['[data-ride=sled]', '[data-run=race]'])
     assert.ok(await p.isVisible(item + '[aria-pressed=true]'))
   await p.click('[data-collection=park]')
+  // An explicit choice of ride takes priority over the automatic board fallback.
+  await p.click('[data-ride=skis]')
+  await p.click('[data-collection=world]')
+  assert.ok(await p.isVisible('#rides [data-ride=skis][aria-pressed=true]'))
+  await p.click('[data-ride=board]')
+  await p.click('[data-collection=park]')
   await p.click('#start')
   await p.waitForSelector(onSnow)
   await p.keyboard.down('g')

@@ -893,7 +893,6 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   text-transform: uppercase;
 }
 #close {
-  margin-left: auto;
   width: 38px;
   height: 38px;
   background: #ffffff20;
@@ -988,17 +987,6 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   border-color: #ff8355;
   box-shadow: inset 0 0 0 3px #202637;
 }
-.choices #night:after {
-  width: 29px;
-  height: 16px;
-  border: 0;
-  border-radius: 20px;
-  background: #536780 radial-gradient(circle at 8px, #fff 5px, transparent 6px);
-  box-shadow: none;
-}
-.choices #night[aria-pressed='true']:after {
-  background: var(--orange) radial-gradient(circle at 21px, #fff 5px, transparent 6px);
-}
 .choices small {
   margin-left: auto;
   color: inherit;
@@ -1010,8 +998,12 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
 .choices button:has(small):after {
   margin: 0;
 }
-#weather-title {
-  background-position: center 20%;
+#ride-title {
+  background-position: 76% 22%;
+}
+#rides svg {
+  width: 1.28em;
+  height: 1em;
 }
 #setup footer,
 #start {
@@ -1132,7 +1124,8 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
     font-size: 30px;
   }
   .choices h3 {
-    height: clamp(48px, 100dvh - 310px, 30dvh);
+    --art-height: clamp(48px, 100dvh - 310px, 30dvh);
+    height: var(--art-height);
     font-size: 19px;
     padding: 8px;
   }
@@ -1148,6 +1141,19 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   }
   #setup .hints {
     display: none;
+  }
+}
+/* On a short landscape phone, frame the whole rider beside the label. */
+@media (max-height: 480px) and (min-width: 601px) {
+  #ride-title, #mode-title {
+    background-repeat: no-repeat;
+    background-size: auto 112%;
+    background-position: right center;
+  }
+  #ride-title::before, #mode-title::before {
+    background:
+      linear-gradient(to left, transparent calc(var(--art-height) * .85), #142438 calc(var(--art-height) * 1.37)),
+      linear-gradient(transparent 75%, #142438);
   }
 }
 
@@ -1172,7 +1178,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
 .hints i {
   font-style: normal;
 }
-#rides {
+#weather {
   display: flex;
   align-items: center;
   margin-left: auto;
@@ -1182,7 +1188,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   border: 1px solid #ffffff20;
   border-radius: 48px;
 }
-#rides button {
+#weather button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1192,28 +1198,45 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   border-radius: 40px;
   background: transparent;
   color: #dae6fa;
+  transition-property: transform;
 }
-#rides svg {
-  width: 26px;
-  height: 20px;
+#weather svg {
+  width: 19px;
+  height: 19px;
 }
-#rides button[aria-pressed='true'] {
+#weather [data-weather][aria-pressed='true'] {
   color: #102034;
   background: white;
 }
-#close {
-  margin-left: 0;
+#weather #night {
+  padding-right: 12px;
+}
+#night::after {
+  content: '';
+  width: 29px;
+  height: 16px;
+  border-radius: 20px;
+  background: #536780 radial-gradient(circle at 8px, #fff 5px, transparent 6px);
+}
+#night[aria-pressed='true'] {
+  color: #ffe4a3;
+}
+#night[aria-pressed='true']::after {
+  background: var(--orange) radial-gradient(circle at 21px, #fff 5px, transparent 6px);
 }
 #grab {
   font-size: 13px;
 }
 @media (max-width: 950px) {
-  #rides button {
+  #weather button {
     padding: 9px 10px;
     gap: 5px;
   }
-  #rides svg {
-    width: 19px;
+  #weather svg {
+    width: 16px;
+  }
+  #weather #night {
+    padding-right: 7px;
   }
   #setup header {
     gap: 7px;
@@ -1226,15 +1249,18 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   #close {
     margin-left: auto;
   }
-  #rides {
+  #weather {
     width: 100%;
     order: 2;
     margin-top: 3px;
   }
-  #rides button {
+  #weather button {
     flex: auto;
     font-size: 12px;
-    padding: 8px 4px;
+    padding: 9px 5px;
+  }
+  #weather #night svg {
+    display: none;
   }
   #setup {
     gap: 10px;
@@ -1247,23 +1273,23 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   #setup {
     gap: 5px;
   }
-  #rides {
+  #weather {
     margin-top: 0;
     padding: 2px;
   }
-  #rides button {
+  #weather button {
     font-size: 11px;
     padding: 6px 3px;
   }
-  #rides svg {
+  #weather svg {
     display: none;
   }
 }
 @media (max-height: 620px) and (min-width: 601px) {
-  #rides button {
+  #weather button {
     padding: 6px 9px;
   }
-  #rides {
+  #weather {
     padding: 2px;
   }
 }
@@ -1715,7 +1741,7 @@ body:not([data-state='paused']) #back-menu,
   text-wrap: balance;
 }
 @media (max-width: 740px) and (orientation: portrait), (max-width: 600px) {
-  .choices section:first-child {position:relative;padding-bottom:43px}
+  #terrain {position:relative;padding-bottom:43px}
   #slopes #terrain-art {position:static}
   #terrain-art h3 {height:100%}
   #terrain-art div {inset:auto 5px 5px}
@@ -1744,7 +1770,7 @@ body:not([data-state='paused']) #back-menu,
   #setup > header {gap:4px}
   #routes.world {height:clamp(131px, 35dvh - 67px, 169px)}
   #terrain-art button {padding-block:6px}
-  .choices section:first-child {padding-bottom:38px}
+  #terrain {padding-bottom:38px}
 }
 @media (max-width:600px) and (max-height:610px) {
   #setup.park #terrain-title {min-height:99px}

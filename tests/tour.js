@@ -64,7 +64,7 @@ try {
     .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))
   assert.deepEqual(ids, Object.keys(tour))
   // Keyboard selection of the last mountain should scroll the route
-  // list while the ride controls and the start button stay on screen.
+  // list while the weather controls and the start button stay on screen.
   for (const [width, height] of [
     [844, 390],
     [390, 844],
@@ -77,7 +77,7 @@ try {
       const box = (selector) => document.querySelector(selector).getBoundingClientRect()
       const selected = box('#routes [aria-pressed=true]:not([hidden])')
       return {
-        fits: box('#rides').top >= 0 && box('#start').bottom <= innerHeight,
+        fits: box('#weather').top >= 0 && box('#start').bottom <= innerHeight,
         visible: selected.top >= box('#routes').top - 1 && selected.bottom <= box('#routes').bottom + 1,
       }
     })
