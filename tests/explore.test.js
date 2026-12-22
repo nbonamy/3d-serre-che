@@ -66,3 +66,20 @@ test('Aravet is a playable approach to the loading pen, with no automatic boardi
   assert.equal(graph.boarding(r.x, r.s)?.id, 'villeneuve/foret')
   assert.ok(r.speed < 0.1)
 })
+
+test('crossing the mouth of Génépi on Draye keeps the name until the skier commits', () => {
+  const full = network()
+  const guide = openCourse(full, terrain, 'hub/depart')
+  const r = start('explore', guide, 'skis')
+  r.line = r.label = 'hub/merge'
+  // Fast carve across the start of the blue line, aiming down the red.
+  for (const [x, s, heading] of [[178.83, 266.55, 1.12], [180.21, 267.27, 1.07], [181.18, 267.82, 1.04], [183.45, 269.21, 1.01]]) {
+    Object.assign(r, { x, s, heading })
+    guide.follow(r)
+    assert.equal(guide.piste(r)[1], 'Draye')
+  }
+  const blue = full.edges.get('villeneuve/genepi').at(14)
+  Object.assign(r, { x: blue.e, s: blue.n, heading: blue.bearing })
+  guide.follow(r)
+  assert.deepEqual(guide.piste(r), [0, 'Génépi', 'blue'])
+})

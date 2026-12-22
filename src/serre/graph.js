@@ -66,7 +66,7 @@ function spatialIndex(edges) {
       if (outside > 14) continue
       let score = metres + max(0, outside) * 4
       if (moving) {
-        score += (1 - (p.de * east + p.dn * north)) * 6
+        score += (1 - (p.de * east + p.dn * north)) * 14
         if (previous === p.edge.id) score -= 3
       }
       if (score >= best) continue
