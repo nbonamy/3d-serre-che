@@ -43,6 +43,8 @@ try {
   assert.ok((await view()).scale > 1)
   await map.getByRole('button', { name: 'Zoom out' }).click()
   assert.deepEqual(await view(), fit)
+  // Let the browser move focus off the newly disabled zoom button.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await page.keyboard.press('+')
   assert.ok((await view()).scale > 1)
   await page.keyboard.press('0')
@@ -101,6 +103,19 @@ try {
   await teleport.click()
   const yret = g.lifts.get('monetier/yret')
   const [a, b] = panorama(...yret.to.point, yret.to.height)
+  await page.click('#resort-in')
+  await page.click('#resort-in')
+  const inView = async (east, north) => {
+    const z = await view()
+    const x = east * chart.width * z.scale + z.x, y = north * chart.height * z.scale + z.y
+    return x > 0 && x < chart.width && y > 0 && y < chart.height
+  }
+  assert.ok(await inView(a, b), 'Keep the searched lift visible while zooming')
+  await page.fill('#lift-search', 'Prorel 2')
+  const prorel = g.lifts.get('briancon/prorel-2').to
+  assert.ok(await inView(...panorama(...prorel.point, prorel.height)), 'Find a station across the valley while zoomed')
+  await page.click('#resort-fit')
+  await page.fill('#lift-search', 'Yret')
   const top = [chart.x + a * chart.width, chart.y + b * chart.height]
   await page.mouse.click(chart.x + 14, chart.y + 38)
   assert.ok(await map.isVisible(), 'Empty snow is not a departure')
@@ -141,8 +156,28 @@ try {
   await arrive(g.edges.get('hub/foret-high'), 4)
   await page.keyboard.press('l')
   await teleport.click()
+  const col = g.nodes.get('hub/cucumelle')
+  const [colX, colY] = panorama(...col.point, col.height)
+  const shared = [chart.x + colX * chart.width, chart.y + colY * chart.height]
+  await page.mouse.click(...shared)
+  const group = map.locator('#map-choices')
+  assert.ok(await group.isVisible(), 'Choose a side at shared lift tops')
+  assert.match(await group.textContent(), /Vallons/)
+  assert.match(await group.textContent(), /Eychauda/)
+  assert.equal((await read()).leg, 4)
+  await shot('shared')
+  await page.keyboard.press('Escape')
+  await group.waitFor({ state: 'hidden' })
+  assert.ok(await map.isVisible())
+  await page.click('#show-pistes')
+  await page.mouse.click(...shared)
+  assert.ok(await group.isVisible())
+  await group.getByRole('button', { name: /Eychauda/ }).click()
+  await arrive(g.edges.get('monetier/eychauda-col'), 5)
+  await page.keyboard.press('l')
+  await teleport.click()
   await page.click('#restaurant-route')
-  await arrive(g.edges.get('villeneuve/restaurant-approach'), 5)
+  await arrive(g.edges.get('villeneuve/restaurant-approach'), 6)
   await page.keyboard.press('e')
   await page.waitForSelector('#lunch[open]')
   await page.click('#leave-table')

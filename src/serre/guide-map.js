@@ -95,7 +95,7 @@ export function miniMap(canvas, r, route, target, partner) {
 
 // The pause map uses exactly the same projection as the start screen.
 // Route pins indicate boarding areas. Teleport pins indicate departures.
-export function largeMap(canvas, atlas, r, route, target, items, partner, view) {
+export function largeMap(canvas, atlas, r, route, target, groups, partner, view) {
   const w = canvas.clientWidth, h = canvas.clientHeight
   const ctx = canvas.getContext('2d')
   const project = view.projection(w, h)
@@ -108,11 +108,18 @@ export function largeMap(canvas, atlas, r, route, target, items, partner, view) 
     line(ctx, edge.points, pixel, '#fa5918', 3)
     ctx.setLineDash([])
   }
-  const pins = items.map(item => {
-    const [x, y] = pixel(item.from.point)
-    marker(ctx, x, y, false, 4.3)
-    return { item, x, y }
-  })
+  const pins = []
+  for (const [node, group] of groups) {
+    const [x, y] = pixel(node.point)
+    const shared = group.length > 1
+    marker(ctx, x, y, false, shared ? 7 : 4.3)
+    if (shared) {
+      ctx.fillStyle = 'white'
+      ctx.fillRect(x - 4, y - 1, 8, 2)
+      ctx.fillRect(x - 1, y - 4, 2, 8)
+    }
+    pins.push({ item: group[0], x, y })
+  }
   const destination = target && pixel(target.from.point)
   // Two Prorel stages share one station. Keep transfer numbers legible
   // beside the player and draw a leader back to the exact boarding point.

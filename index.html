@@ -238,6 +238,11 @@
       <canvas width="1080" height="800" aria-label="Piste map"></canvas>
       <ol id="connections" aria-label="Connecting lifts"></ol>
       <div id="map-hint" hidden></div>
+      <div id="map-choices" popover role="group" aria-labelledby="map-choice-title">
+        <button id="map-choice-close" popovertarget="map-choices" popovertargetaction="hide" aria-label="Close choices">×</button>
+        <strong id="map-choice-title"></strong>
+        <div></div>
+      </div>
       <section>
         <div id="map-filter">
           <button id="show-lifts" aria-pressed="true"><span>Lifts</span> <small></small></button>

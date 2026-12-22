@@ -8,7 +8,7 @@ Click anywhere on the upper-left button or press **L**. Use **+**, **−**, the 
 
 The map opens in **Route**. Dots mark lift bases or piste starts. Choose one on the map or in the list. The upper-left button keeps your destination in gold. Follow its turns and the white line on the minimap. The lower display identifies the piste under your skis.
 
-Switch to **Teleport** to move immediately. Lift dots now mark the upper exits. A piste search result starts you at the head of the run. To join farther down, zoom in and select a point on the coloured line. The game places you on the nearest marked centre line, facing along the run. Use the list to choose between lifts sharing a summit. Select **L’Échaillon** to arrive within reach of the lunch prompt.
+Switch to **Teleport** to move immediately. Lift dots now mark the upper exits. A piste search result starts you at the head of the run. To join farther down, zoom in and select a point on the coloured line. The game places you on the nearest marked centre line, facing along the run. A **+** inside a dot opens a choice of departures at the same spot. Select **L’Échaillon** to arrive within reach of the lunch prompt.
 
 Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets a new **R** recovery point. Only your rider moves in multiplayer. Each client builds the same list of valid destinations in survey order, including points spaced eight metres apart along named runs. The input carries a single index. Boarding and recovery remain separate actions.
 

@@ -2,6 +2,7 @@ import './navigation.css'
 import { directions, hint, nextTurn, pisteGoals } from './routing.js'
 import { largeMap, miniMap } from './guide-map.js'
 import { mapView } from './map-view.js'
+import { panorama } from './projection.js'
 import { overview, grades } from './atlas.js'
 import { plain } from './search.js'
 import { logFor } from './ski-day.js'
@@ -39,9 +40,11 @@ export function navigation(canvas, rider, reset, teleport) {
   const unvisited = $('#unvisited')
   const routeButton = $('#map-route'), teleportButton = $('#map-teleport')
   const mapHint = $('#map-hint'), feedback = $('#map-feedback')
+  const choices = $('#map-choices')
+  const groups = new Map()
   const icon = board.querySelector('svg'), action = board.querySelector('span')
   let partner, last, leg, active, target, pinned, leaving, atlas, preview, refreshAt
-  let route = [], pins = [], items = [], pistes = false, jumping = false
+  let route = [], pins = [], items = [], pistes = false, teleporting = false
   let hovered, allowed, dismiss
   overview().then(value => { atlas = value; render() })
 
@@ -120,12 +123,12 @@ export function navigation(canvas, rider, reset, teleport) {
     miniMap(canvas, r, route, target, partner)
     if (partner && map.open && performance.now() >= refreshAt) render(preview)
   }
-  function render(item = plain(search.value) && items.length ? items[0] : jumping ? null : target) {
+  function render(item = plain(search.value) && items.length ? items[0] : teleporting ? null : target) {
     if (!map.open || !atlas) return
     preview = item
     refreshAt = performance.now() + 180
     const r = rider()
-    const plan = jumping ? [] : directions(active, item, atExit(r, active))
+    const plan = teleporting ? [] : directions(active, item, atExit(r, active))
     const transfers = plan.filter(s => !s.segments)
     mapHint.hidden = !!transfers.length || !!plain(search.value) || view.zoom > 1 || !items.length
     const key = transfers.map(s => s.id).join(' ')
@@ -137,56 +140,91 @@ export function navigation(canvas, rider, reset, teleport) {
         return stop
       }))
     }
-    pins = largeMap(overviewCanvas, atlas, r, plan, item, items, partner, view)
+    pins = largeMap(overviewCanvas, atlas, r, plan, item, groups, partner, view)
   }
   function select(item) {
-    pinned = !jumping
-    if (jumping) teleport(item.teleport)
+    if (choices.matches(':popover-open')) choices.hidePopover()
+    pinned = !teleporting
+    if (teleporting) teleport(item.teleport)
     else target = item
     active = null
     map.close()
-    feedback.querySelector('b').textContent = (jumping ? 'Arrived at ' : 'Route set for ') + item.name
-    feedback.querySelector('small').textContent = jumping ? '' : 'Follow the white line on the minimap'
+    feedback.querySelector('b').textContent = (teleporting ? 'Arrived at ' : 'Route set for ') + item.name
+    feedback.querySelector('small').textContent = teleporting ? '' : 'Follow the white line on the minimap'
     feedback.hidden = false
     clearTimeout(dismiss)
-    dismiss = setTimeout(() => { feedback.hidden = true }, jumping ? 1800 : 3600)
+    dismiss = setTimeout(() => { feedback.hidden = true }, teleporting ? 1800 : 3600)
+  }
+  function choosePin(event) {
+    const item = closest(event)
+    if (!item) return
+    // At a shared col the side you face depends on which lift or piste
+    // you choose. Never decide that by the ordering of the search results.
+    const group = groups.get(item.from)
+    if (!group || group.length === 1) return select(item)
+    const { sectors } = rider().course.network.catalog
+    $('#map-choice-title').textContent = teleporting ? 'Choose a departure' : 'Choose a destination'
+    choices.querySelector('div').replaceChildren(...group.map(option => {
+      const button = document.createElement('button')
+      const detail = document.createElement('small')
+      const [, name, colour] = option.exit?.sign ?? []
+      button.textContent = option.name
+      detail.textContent = sectors[option.id.split('/')[0]] + ' · ' + (name ?? option.colour)
+      button.style.borderLeftColor = grades[colour ?? option.colour]
+      button.append(detail)
+      button.onclick = () => select(option)
+      button.onfocus = button.onpointerenter = () => render(option)
+      return button
+    }))
+    choices.showPopover()
+    const { width, height } = choices.getBoundingClientRect()
+    const right = event.clientX + 14, left = event.clientX - width - 14
+    const position = right + width + 10 <= innerWidth ? right : left >= 10 ? left : (innerWidth - width) / 2
+    choices.style.left = position + 'px'
+    choices.style.top = Math.max(10, Math.min(event.clientY - height / 2, innerHeight - height - 10)) + 'px'
   }
   function mode(move) {
-    jumping = move
+    teleporting = move
     teleportButton.setAttribute('aria-pressed', String(move))
     routeButton.setAttribute('aria-pressed', String(!move))
     $('#show-lifts span').textContent = move ? 'Lift tops' : 'Lifts'
     overviewCanvas.ariaLabel = move ? 'Teleport to a lift top or piste' : 'Piste map'
   }
-  const restaurant = () => jumping ? rider().course.travel.restaurant : rider().course.network.restaurant
+  const restaurant = () => teleporting ? rider().course.travel.restaurant : rider().course.network.restaurant
   function results() {
     const r = rider()
     const { network } = r.course
     list.replaceChildren()
+    groups.clear()
     hovered = null
-    lunch.setAttribute('aria-pressed', String(!jumping && network.restaurant === target))
+    lunch.setAttribute('aria-pressed', String(!teleporting && network.restaurant === target))
     const day = logFor(r)
     const visits = pistes ? day.pistes : day.lifts
     $('#show-lifts small').textContent = day.lifts.size + '/' + network.lifts.size
     $('#show-pistes small').textContent = day.pistes.size + '/' + Object.keys(network.pistes).length
-    const choices = jumping ? (pistes ? r.course.travel.pistes : r.course.travel.lifts)
+    const destinations = teleporting ? (pistes ? r.course.travel.pistes : r.course.travel.lifts)
       : (pistes ? pisteGoals(network) : [...network.lifts.values()])
     const needle = plain(search.value)
-    items = choices.filter(item => {
+    items = destinations.filter(item => {
       if (unvisited.checked && visits.has(item.id)) return false
       const area = network.catalog.sectors[item.id.split('/')[0]]
       return plain([item.name, area, item.colour ?? liftTypes[item.type]].join(' ')).includes(needle)
     }).sort((a,b) => range(r,a)-range(r,b))
+    const match = needle && items[0]?.from
+    if (match) view.center(panorama(...match.point, match.height))
+    else view.center(view.zoom === 1 ? panorama(r.x, r.s, r.y) : null)
     // A search or the unvisited filter must not land on a hidden piste.
     allowed = pistes ? new Set(items.map(item => item.id)) : null
-    mapHint.textContent = jumping
+    mapHint.textContent = teleporting
       ? pistes ? 'Pick a point on a piste' : unvisited.checked ? 'Pick a lift top' : 'Pick a lift top or a point on a piste'
       : pistes ? 'Pick a piste start for directions' : 'Pick a lift base for directions'
     for (const item of items) {
+      if (!groups.has(item.from)) groups.set(item.from, [])
+      groups.get(item.from).push(item)
       const area = network.catalog.sectors[item.id.split('/')[0]]
       const button = document.createElement('button')
       button.dataset[pistes ? 'piste' : 'lift'] = item.id
-      button.setAttribute('aria-pressed', String(!jumping && pistes === !!target.colour && item.id === target.id))
+      button.setAttribute('aria-pressed', String(!teleporting && pistes === !!target.colour && item.id === target.id))
       button.textContent = item.name
       if (visits.has(item.id)) {
         const check = document.createElement('span')
@@ -195,7 +233,7 @@ export function navigation(canvas, rider, reset, teleport) {
         button.append(check)
       }
       const detail = document.createElement('small')
-      const location = jumping ? Math.round(item.from.height).toLocaleString('en-US') + ' m' : distance(range(r, item))
+      const location = teleporting ? Math.round(item.from.height).toLocaleString('en-US') + ' m' : distance(range(r, item))
       detail.textContent = area + ' · ' + (item.colour ?? liftTypes[item.type]) + ' · ' + location
       if (pistes) button.style.borderLeft = '6px solid ' + grades[item.colour]
       button.append(detail)
@@ -234,7 +272,7 @@ export function navigation(canvas, rider, reset, teleport) {
   }
   function closest(event) {
     const rect = overviewCanvas.getBoundingClientRect()
-    let nearest, limit = jumping && event.pointerType === 'mouse' ? 10 : 16
+    let nearest, limit = teleporting && event.pointerType === 'mouse' ? 10 : 16
     for (const { x, y, item } of pins) {
       if (x < 0 || y < 0 || x > rect.width || y > rect.height) continue
       const d = Math.hypot(event.clientX - rect.left - x, event.clientY - rect.top - y)
@@ -243,11 +281,12 @@ export function navigation(canvas, rider, reset, teleport) {
         limit = d
       }
     }
-    if (nearest || !jumping || !pistes && (plain(search.value) || unvisited.checked)) return nearest
+    if (nearest || !teleporting || !pistes && (plain(search.value) || unvisited.checked)) return nearest
     const at = view.location(event.clientX - rect.x, event.clientY - rect.y, rect.width, rect.height)
     return rider().course.travel.nearest(...at, allowed)
   }
   function hover(event) {
+    if (choices.matches(':popover-open')) return
     const item = closest(event)
     if (item !== hovered && (!item?.teleport || item.teleport !== hovered?.teleport)) {
       hovered = item
@@ -255,10 +294,7 @@ export function navigation(canvas, rider, reset, teleport) {
     }
     return item
   }
-  const view = mapView(overviewCanvas, () => render(preview), hover, event => {
-    const item = closest(event)
-    if (item) select(item)
-  })
+  const view = mapView(overviewCanvas, () => render(preview), hover, choosePin)
   new ResizeObserver(() => render(preview)).observe(overviewCanvas)
   overviewCanvas.onpointerleave = () => {
     if (!hovered) return
@@ -276,8 +312,9 @@ export function navigation(canvas, rider, reset, teleport) {
   $('#show-pistes').onclick = () => filter(true)
   routeButton.onclick = () => { mode(false); results() }
   teleportButton.onclick = () => { mode(true); results() }
-  map.onkeydown = e => {
-    // WebKit can leave the closing dialog focused until the next frame.
+  // Disabling a zoom button at the limit can send focus to the body.
+  // WebKit can also leave the closing dialog focused until the next frame.
+  document.addEventListener('keydown', e => {
     if (!map.open) return
     e.stopPropagation()
     if (e.target !== search) view.key(e)
@@ -287,6 +324,6 @@ export function navigation(canvas, rider, reset, teleport) {
       e.preventDefault()
       select(items[0])
     }
-  }
+  })
   return { draw, nearby, open, close: () => map.close(), isOpen: () => map.open }
 }

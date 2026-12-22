@@ -207,6 +207,41 @@ body:not([data-run='explore']) :is(#guide,#board),
 #lift-list button small {display:block;font-size:12px;opacity:.82;margin-top:3px}
 #lift-list button:hover {background:#294160}
 #lift-list button[aria-pressed=true] {background:#cc4312}
+#map-choices {
+  position:fixed;
+  inset:auto;
+  margin:0;
+  padding:7px;
+  width:min(248px,90vw);
+  max-height:72dvh;
+  overflow:auto;
+  touch-action:pan-y;
+  border:1px solid #ffffff50;
+  border-radius:14px;
+  background:#10233ef7;
+  color:white;
+  box-shadow:0 6px 26px #07162a66;
+}
+#map-choice-title {display:block;padding:8px 9px 10px;font:inherit;font-weight:700;color:#ffd26e}
+#map-choice-close {float:right;width:32px;height:32px;border-radius:50%;background:#ffffff14;font-size:23px}
+#map-choices div button {
+  display:block;
+  width:100%;
+  margin-top:3px;
+  padding:9px 11px;
+  border-radius:8px;
+  border-left:6px solid;
+  background:#294160;
+  text-align:left;
+  transform:none;
+  touch-action:pan-y;
+}
+#map-choices div button:is(:hover,:focus) {background:#3a5977}
+#map-choices small {display:block;color:#ccdef2;margin-top:3px}
+@media (max-height:460px) {
+  #map-choices {max-height:calc(100dvh - 20px)}
+  #map-choices div button {padding-block:6px}
+}
 @media (max-width:740px) {
   #guide {top:14px;left:12px;padding:8px 10px;gap:7px;max-width:calc(100vw - 175px);font-size:13px}
   #guide svg {flex-shrink:0;width:16px}
