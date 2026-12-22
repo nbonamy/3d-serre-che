@@ -29,6 +29,7 @@ import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
+import { panorama } from './serre/lookout.js'
 import { lunchTable } from './serre/lunch.js'
 import { navigation } from './serre/navigation.js'
 import { routeMap } from './route-map.js'
@@ -73,11 +74,13 @@ const scoreboard = $('#duel-scores')
 const callout = $('#callout')
 const scoreEffect = scoreSnow($('#score-snow'), callout)
 const drawRoute = routeMap($('#route-map'))
-const guide = navigation($('#route-map'), () => r, () => {
+function stopInput() {
   clearControls()
   if (!match) accumulator = 0
   last = performance.now()
-})
+}
+const guide = navigation($('#route-map'), () => r, stopInput)
+const lookout = panorama(() => r, stopInput)
 const lunch = lunchTable(() => { dine = true }, audio.serve)
 const showPiste = pisteDisplay($('#piste'))
 const runCaption = $('#run-caption')
@@ -91,6 +94,7 @@ function change(next) {
   if (!active()) {
     audio.silence()
     lunch(false)
+    lookout.close()
   }
   if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
   else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
@@ -274,6 +278,7 @@ function board() {
 $('#restart').onclick = restart
 $('#board').onclick = board
 $('#guide').onclick = () => guide.open()
+$('#peaks').onclick = () => lookout.open(current)
 $('#audio').onclick = mute
 // Track the originating key or finger. A button already held across a
 // natural takeoff must never turn its release into an accidental spin.
@@ -320,7 +325,7 @@ addEventListener('pointerdown', () => {
 })
 addEventListener('keydown', (e) => {
   if (!e.repeat) soloShift = null
-  if (r?.dining && active() || guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (r?.dining && active() || lookout.isOpen() || guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
@@ -338,6 +343,7 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return restart()
   if (c === 'KeyE') return board()
+  if (c === 'KeyV' && active() && r.course.network) return lookout.open(current)
   if (c === 'KeyL' && active() && r.course.network) return guide.open()
   if (c === 'Escape' || c === 'KeyP') {
     if (active() || state === 'countdown') pause()
@@ -688,7 +694,7 @@ async function loadRun(session) {
     document.title = 'Serre Chevalier · ' + slope.name
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
-      explore: 'Choose a line at the forks. Find lifts with L and board with E. R returns to your last start.',
+      explore: 'Choose a line at the forks. L opens the map. E takes a lift or stops for lunch. V looks around. R returns to your last start.',
       freeride: slope.hint,
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Drag and hold to spin or flip. Lift to land.'
@@ -720,7 +726,7 @@ function readControls() {
     turn: pointer?.turn ?? heldSpin,
     spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
     flip: heldFlip || pointer?.flip || 0,
-    brake: (back || !!pointer?.brake) && !r.air,
+    brake: (back || !!pointer?.brake || lookout.isOpen()) && !r.air,
     jump,
     lift,
     dine,
@@ -749,6 +755,11 @@ function run() {
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
     const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
+    if (lookout.isOpen() && !match) {
+      audio.silence()
+      draw(r, elapsed, 0, false, null, null, lookout)
+      return requestAnimationFrame(frame)
+    }
     const before = r.hits
     let other
     if (match) {
@@ -783,7 +794,7 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other)
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, lookout.isOpen() ? lookout : null)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }

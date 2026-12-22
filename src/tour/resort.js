@@ -27,8 +27,9 @@ export function resort(b, course, night, panel, tracks = 1, piste) {
     return (s, x, eyeE, eyeN, t, path = course) => {
       const { e, n } = path.world(x, s)
       ground(e, n)
-      update?.(e, n)
+      const tiles = update?.(e, n)
       move(model, e, n, t)
+      return tiles
     }
   }
 }

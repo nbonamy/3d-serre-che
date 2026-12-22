@@ -16,6 +16,9 @@
     </div>
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
     <nav>
+      <button id="peaks" title="Look around (V)" aria-label="Look around" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24"><path d="M1 19 10 4l5 8 3-5 5 12ZM6 11l3 1 2-2 2 1m2 1 2 3" /></svg>
+      </button>
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
       </button>
@@ -102,7 +105,8 @@
                 <span><kbd>↓</kbd> Brake</span>
                 <span><kbd>Space</kbd> <i>Jump / tuck</i></span>
                 <span class="explore-keys"><kbd>L</kbd> Map</span>
-                <span class="explore-keys"><kbd>E</kbd> Take lift</span>
+                <span class="explore-keys"><kbd>E</kbd> Lift / lunch</span>
+                <span class="explore-keys"><kbd>V</kbd> Look around</span>
                 <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
                 <span class="air-keys"><kbd>↑</kbd><kbd>↓</kbd> Flip</span>
                 <span class="air-keys">Hold in air · Release to land</span>
@@ -174,6 +178,21 @@
           </button>
         </footer>
       </section>
+    </dialog>
+    <dialog id="lookout" aria-label="Mountain panorama">
+      <div id="compass" tabindex="-1"></div>
+      <div id="skyline"></div>
+      <div id="peak-tools">
+        <div>
+          <button id="peak-left" aria-label="Previous summit">‹</button>
+          <button id="peak-right" aria-label="Next summit">›</button>
+        </div>
+        <div>
+          <button id="peak-minus" aria-label="Zoom out">−</button>
+          <button id="peak-plus" aria-label="Zoom in">+</button>
+        </div>
+        <button id="back-to-snow"><kbd>V</kbd> Back to skiing</button>
+      </div>
     </dialog>
     <dialog id="lunch" aria-labelledby="lunch-title">
       <header>

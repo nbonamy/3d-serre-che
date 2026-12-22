@@ -76,7 +76,7 @@ export function sceneryTiles(b, course, tracks) {
     for (const name of Object.keys(attributes)) target[name].setUsage(DynamicDrawUsage)
     return (e, n) => {
       const i = Math.floor(e / span), j = Math.floor(n / span)
-      if (col === i && row === j) return
+      if (col === i && row === j) return visible
       col = i
       row = j
       const next = new Map()
@@ -111,6 +111,7 @@ export function sceneryTiles(b, course, tracks) {
         indices.needsUpdate = true
       }
       lastCount = k
+      return visible
     }
   }
   return { builder, setup }

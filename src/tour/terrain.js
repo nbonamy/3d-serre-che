@@ -84,14 +84,17 @@ export function relief(b, course, tracks = 1, piste) {
             heights[k] -= 200 * clamp((960 - r) / 420)
           }
         }
+      const crests = terrain.crests?.(level, cells)
+      if (crests) for (const [k, pt] of crests) heights[k] = pt.height ?? heights[k]
       for (let i = 1; i < cells; i += 2) {
         for (const k of [i, vertices - 1 - i]) heights[k] = 0.5 * (heights[k - 1] + heights[k + 1])
         for (const k of [i * row, i * row + cells]) heights[k] = 0.5 * (heights[k - row] + heights[k + row])
       }
       for (let j = 0, k = 0; j < row; j++)
         for (let i = 0; i < row; i++, k++) {
-          const e = x + i * step,
-            n = y + j * step,
+          const crest = crests?.get(k)
+          const e = crest?.e ?? x + i * step,
+            n = crest?.n ?? y + j * step,
             h = heights[k]
           const dx =
             (heights[k + (i < cells ? 1 : 0)] - heights[k - (i ? 1 : 0)]) / (i && i < cells ? step * 2 : step)
@@ -105,7 +108,8 @@ export function relief(b, course, tracks = 1, piste) {
           normal.setXYZ(d, -dx * unit, unit, dn * unit)
           if (step >= 8) {
             uv.setXY(d, 0.5 + (e - cx) / size, 0.5 + (n - cy) / size)
-            pigment.setXYZW(d, 0.85, 0.89, 0.97, 28)
+            const crag = terrain.peaks ? clamp((grade - 0.49) * 2.4) : 0
+            pigment.setXYZW(d, 0.85 - crag * 0.39, 0.89 - crag * 0.36, 0.97 - crag * 0.29, 28)
             continue
           }
           const mask = sample(e, n, true)

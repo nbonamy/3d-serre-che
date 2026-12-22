@@ -1,4 +1,5 @@
 import { clamp, dt } from '../courses.js'
+import { skyline } from './peaks.js'
 
 // Open skiing uses world coordinates directly. The graph supplies surface,
 // navigation and names. It never writes the skier's velocity at a junction.
@@ -18,7 +19,7 @@ export function openCourse(network, grid, departure) {
   }
   const lines = [...lifts.values()]
   const terrain = {
-    ...grid, stations, village: network.villages,
+    ...grid, ...skyline(sample), stations, village: network.villages,
     sample(e, n, land) {
       if (!land) return sample(e, n)
       const at = locate(e, n)

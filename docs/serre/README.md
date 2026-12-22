@@ -1,14 +1,14 @@
 # Serre Chevalier sector guide
 
-The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the lift map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last exit. Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
+The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the lift map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last exit. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
 
 ## Shared loop
 
-From Serre Chevalier, follow Eftanis and Draye. Take the left fork to blue Forêt, then Marteau, bearing left again at Mélèzes. Turn right across the forecourt to the Forêt chair. From its exit, follow Eftanis back onto Draye. Stay right at the first fork and on red Draye at the Pylônes split. The short Vallons and Lièvre Blanc links lead to the Serre Chevalier cable car at Ratier. The cable returns to the first start. The two approaches, lift placements and junctions in [foundation.json](../../public/serre/foundation.json) belong to integration. Keep them intact.
+From Serre Chevalier, follow Eftanis and Draye. Take the left fork to blue Forêt, then Marteau, bearing left again at Mélèzes. Turn right across the forecourt to the Forêt chair. From its exit, follow Eftanis back onto Draye. Take the middle arm at the first fork and keep right on red Draye at the Pylônes split. The short Vallons and Lièvre Blanc links lead to the Serre Chevalier cable car at Ratier. The cable returns to the first start. The two approaches, lift placements and junctions in [foundation.json](../../public/serre/foundation.json) belong to integration. Keep them intact.
 
 ## Ownership
 
-Each sector has three private directories. For example, Briançon owns only `public/serre/sectors/briancon/`, `tests/serre/briancon/` and `docs/serre/briancon/`. Substitute one exact slug from the table. Use `network.json` for the ski graph, `scenery.json` for place content, `*.test.js` for local checks and a short README for decisions. Write complete JSON files atomically. All other paths, including the shared catalog, graph, terrain, tests, entry points and shared controls, belong to integration.
+Each sector has four private directories. For example, Briançon owns only `public/serre/sectors/briancon/`, `src/serre/sectors/briancon/`, `tests/serre/briancon/` and `docs/serre/briancon/`. Substitute one exact slug from the table. Use `network.json` for the ski graph, `scenery.json` for place content, [decor.js](scenery.md) for site models, `*.test.js` for local checks and a short README for decisions. Write complete JSON files atomically. All other paths, including the shared catalog, graph, terrain, tests, entry points and shared controls, belong to integration.
 
 | Slug | Pistes | Lifts in operator detail | Shared boundaries |
 | --- | ---: | ---: | --- |
@@ -23,7 +23,7 @@ Each sector has three private directories. For example, Briançon owns only `pub
 
 [Catalog](../../public/serre/catalog.json) IDs are stable and scoped by sector. Piste and lift IDs live in separate namespaces. A single named piste may have several sections. The [survey](../../public/serre/survey.json) contains ODbL line, area and lift records keyed by source prefix with the full source ID and OSM way numbers retained. Use mapped positions, polylines, the [operator map](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) and terrain together. The schematic map is for reference only.
 
-All coordinates are metres east and north from [6.55° E, 44.911° N], WGS84 azimuthal equidistant. World coordinates are [east, elevation, −north]. Use the exact same `terrain.sample(e, n)` from `tests/serre/data.js` as the game. The inner 4 m lattice covers [−5120, −2560] to [6656, 7168]. No sector offsets, private height grids or alternate rounding.
+All coordinates are metres east and north from [6.55° E, 44.911° N], WGS84 azimuthal equidistant. World coordinates are [east, elevation, −north]. Use the exact same `terrain.sample(e, n)` from `tests/serre/data.js` as the game. The inner 4 m lattice covers [−6144, −3072] to [8192, 8192]. No sector offsets, private height grids or alternate rounding.
 
 The following extract illustrates the actual foundation schema.
 
@@ -62,6 +62,8 @@ npm run build -- --base=./
 npm run preview
 npm run loop
 npm run loop -- --basic
+node tests/lookout.js
+node tests/lunch.js
 ```
 
 Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. The browser check needs Playwright Chromium. It uses a separate build, an ephemeral loopback port and read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
@@ -70,7 +72,7 @@ A sector test can import `{ network, survey, terrain, catalog }` from `../data.j
 
 ## Sources and sync
 
-The [operator](https://www.serre-chevalier.com/fr/domaine-skiable/domaine-skiable) lists 82 pistes and 58 lifts. Its [detailed sector report](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) names 57 ski lifts for winter 2026–27. Keep the discrepancy visible. The zipline shares a station with the cable car and is excluded. The 275 downhill lines, 152 polygons and 70 lift features from OpenSkiMap include overlapping and historic geometry. The catalog matches 15 green, 26 blue, 28 red and 13 black pistes. Mur Chevalier needs reconstruction from the map and terrain. See [credits](../../public/serre/credits.html).
+The [operator](https://www.serre-chevalier.com/fr/domaine-skiable/domaine-skiable) lists 82 pistes and 58 lifts. Its [detailed sector report](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) names 57 ski lifts for winter 2026–27. Keep the discrepancy visible. The zipline shares a station with the cable car and is excluded. The 275 downhill lines, 152 polygons and 70 lift features from OpenSkiMap include overlapping and historic geometry. The catalog matches 15 green, 26 blue, 28 red and 13 black pistes. The [Chantemerle guide](chantemerle/README.md) explains the reconstruction of Mur Chevalier from the map and terrain. See [credits](../../public/serre/credits.html).
 
 Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio and requests. With the two source GeoJSON gzip files in `.check/tour/`, run `python tools/serre/survey.py` and `python tools/serre/terrain.py` from the root to rebuild the normalized survey and IGN surface. Cache files and operator artwork stay out of Git. The resulting build contains all riding assets.
 

@@ -40,11 +40,17 @@ def bake():
     meta = dict(id="serre", origin=ORIGIN, tile=TILE, levels=[], **SPEC)
     centre = np.asarray([BOUNDS[:2], BOUNDS[2:]])
     meta["map"] = winter("serre", SPEC, coord, centre, ground, canopy, None)
+    peaks = json.loads(Path("src/serre/peaks.json").read_text())
     all_tiles = []
     for step, box, units in [(4, [-6144, -3072, 8192, 8192], 32),
-                             (32, [-11000, -8000, 12000, 13000], 8),
+                             (32, [-18432, -12288, 20480, 20480], 8),
                              (128, [-22600, -20200, 24000, 24400], 4)]:
         tiles = blocks(step, box)
+        # Save a small patch of RGE ALTI on outlying crests. A broad DSM
+        # grid alone can lose more than a hundred metres on a sharp arête.
+        if step == 4:
+            extra = sorted({(x // 256, y // 256) for x, y in (p["at"] for p in peaks)} - set(tiles))
+            tiles.extend(extra)
         meta["levels"].append(dict(step=step, count=len(tiles)))
         pad = 4 if step == 4 else 0
         iy, ix = np.mgrid[-pad:TILE + 1 + pad, -pad:TILE + 1 + pad]
@@ -56,6 +62,12 @@ def bake():
             if step == 4:
                 h = ground(x, y)
                 cover = gaussian_filter(canopy(x, y, h), (0, 1, 1))[:, pad:-pad, pad:-pad]
+                for k, (i, j) in enumerate(group):
+                    if (i, j) not in extra:
+                        continue
+                    bounds = (i * 256 - 64, j * 256 - 64, i * 256 + 320, j * 256 + 320)
+                    h[k] = ign(coord, bounds)(x[k], y[k])
+                    cover[k] = 0
                 h = gaussian_filter(h, (0, 0.78, 0.78))[:, pad:-pad, pad:-pad]
             else:
                 h = glo_grid(coord, x, y)

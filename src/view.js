@@ -126,7 +126,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     })
     world.rendering.haze = {
       color: [0.41, 0.56, 0.78],
-      density: 0.000104,
+      density: course.network ? 0.000078 : 0.000104,
       sunGlow: 0.27,
     }
     // Keep windows and signs distinct from their backing 13 km down the valley.
@@ -206,7 +206,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     return { ...r, x: e, s: n, course: projected, board: r.board + bearing, heading: r.heading + bearing }
   }
   let showingGhost = false
-  function draw(r, t, delta, brake, ghost, other) {
+  function draw(r, t, delta, brake, ghost, other, lookout) {
     const station = r.travelled ?? r.s
     const reset = !r.time || station < lastS || r.leg !== lastLeg || !!r.dining !== atTable
     atTable = !!r.dining
@@ -249,7 +249,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     lastLeg = r.leg
     const spread = player.animate(scene, pose, t)
     trace(scene, r, spread)
-    if (atTable) scene.setSprites([])
+    if (atTable || lookout) scene.setSprites([])
     else spray(scene, r, t, delta, brake, spread, extra)
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     // At cruising speed bring the foreground snow closer. Ease back to
@@ -295,7 +295,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
         lift * 0.64 -
         r.impact * 0.14,
     )
-    windowCourse(r.s, r.x, x, -z, t, r.course)
+    const tiles = windowCourse(r.s, r.x, x, -z, t, r.course)
     camera.position.set(x, y, z)
     camera.rotation.set(
       (frame ? 0.023 - grade * 0.91 : -0.199) -
@@ -315,6 +315,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     )
     camera.fov = 52 + speed * 6 + rush * 0.75 + portrait * 11
     if (atTable) tableView(course, camera)
+    lookout?.aim(camera, tiles)
     camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) {
       // Follow the rider's gaze and aim down the approaching pitch.
@@ -325,6 +326,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       scene.uniforms.fixtureDirection.value[0].set(dx, clamp(down, -0.92, -0.22), -dz).normalize()
     }
     scene.render(t)
+    lookout?.label(camera)
     return scene.mode
   }
   return { resize, draw }

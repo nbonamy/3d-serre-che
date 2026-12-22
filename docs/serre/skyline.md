@@ -1,0 +1,11 @@
+# Mountain panorama
+
+Select **Cucumelle** or **Vallons** in clear weather. Press **V** or the mountain button. Drag to turn, use the arrows to cycle between summits and zoom with +, − or the wheel. Select a label to centre that peak. Press **V** or **Esc** to continue. Solo riding pauses exactly where you opened the view. In a shared session the skier brakes while the other rider can continue.
+
+The [resort webcams](https://www.serre-chevalier.com/fr/webcam-serre-chevalier-briancon-direct) and [views along the ridge](https://www.activefrenchriviera.com/2023/11/monetier-les-bains-la-cucumelle-hike.html) distinguish La Cucumelle (2,698 m) from the pass. The shared lift exits are at [−3154, 2368], about 642 m south-southeast of the crest at [−3244, 3004]. Rocher de l’Yret, Sommet du Prorel and Serre Chevalier also have distinct summits and unloading points.
+
+The [25 summits](../../src/serre/peaks.json) use [IGN BD TOPO](https://geoservices.ign.fr/bdtopo) place names and [RGE ALTI](https://geoservices.ign.fr/rgealti) relief. Reconstruct the IGN identifier by prefixing the nine-digit suffix with `PAIOROGR0000000`. Query the `BDTOPO_V3:detail_orographique` layer on [Géoplateforme](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities). Each point snaps to the highest 4 m terrain sample within a 320 m square about the survey label. The bake includes small RGE patches at distant summit points and a coarser Copernicus horizon.
+
+Published heights label the summits. The relief, skier and HUD use sampled elevations. Even at 4 m spacing a narrow crest or glacier can differ from its published spot height by tens of metres. On La Cucumelle the highest smoothed cell reads 2,691 m. The outer rendering rings share crest samples at seams. None change the inner ski grid.
+
+Labels use the camera projection, terrain sightlines and nearby solid scenery. They hide behind ridges and station roofs. They do not model transparent trees, passing chairs or distant buildings as obstructions. At night, in fog or falling snow the panorama is available without labels. Run `node --test tests/serre/peaks.test.js` and `node tests/lookout.js` for the crest, occlusion, HDR, basic and phone checks.
