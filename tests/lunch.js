@@ -71,6 +71,11 @@ try {
   assert.ok(await page.locator('#lunch').isVisible())
   await page.waitForLoadState('networkidle')
   await shot('menu')
+  // Keyboard riders should be able to order immediately, without a click.
+  await page.keyboard.press('2')
+  assert.equal(await page.textContent('#dish-name'), 'Tartare de bœuf')
+  await page.keyboard.press('m')
+  assert.ok(await page.locator('#ardoise').isVisible())
   for (const [i, name] of [[1,'tartare'],[2,'steak'],[0,'tartiflette'],[3,'linguines'],[4,'salade'],[5,'tarte']]) {
     const button = page.locator('#ardoise button').nth(i)
     const dish = await button.getAttribute('aria-label')
@@ -89,7 +94,8 @@ try {
   await page.locator('#ardoise button').nth(1).click()
   await tick()
   await shot('mobile-tartare')
-  await page.click('#leave-table')
+  if (process.argv.includes('--basic')) await page.keyboard.press('e')
+  else await page.click('#leave-table')
   await tick()
   assert.ok(!await page.locator('#lunch').isVisible())
   const after = await read()

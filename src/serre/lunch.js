@@ -57,6 +57,5 @@ export function lunchTable(resume, served) {
     view.querySelector('#dish-name').textContent = ''
     show(true)
     view.showModal()
-    board.children[0].blur()
   }
 }
