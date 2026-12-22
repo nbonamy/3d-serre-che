@@ -207,6 +207,8 @@ export function lifts(b, course, panel, night) {
     if (!line.length || !group) continue
     const spec = installation(lift)
     for (const [i, p] of points.entries()) {
+      // Both Prorel stages share one custom mid-station at Pra Long.
+      if (p.stop && (lift.id === 'briancon/prorel-1' || lift.id === 'briancon/prorel-2')) continue
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
