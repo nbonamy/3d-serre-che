@@ -1,4 +1,16 @@
 {
-  "landmarks": [],
-  "villages": []
+  "landmarks": [
+    {"name":"Col de Méa","type":"summit","at":[-2621,633]},
+    {"name":"L’Aravet 2000","type":"hut","at":[786,1589]},
+    {"name":"Village de Fréjus","type":"village","at":[-966,2407]},
+    {"name":"Le Bez","type":"village","at":[268,3537]},
+    {"name":"Villeneuve","type":"village","at":[785,3970]}
+  ],
+  "villages": [
+    [-1020,2371,38],
+    [276,3640,78],
+    [786,4100,103],
+    [863,3678,58],
+    [1137,3675,66]
+  ]
 }
