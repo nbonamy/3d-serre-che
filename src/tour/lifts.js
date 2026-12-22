@@ -1,3 +1,4 @@
+import { installation, terminal } from '../serre/terminals.js'
 import { groundLift } from '../serre/ground-lifts.js'
 import { Matrix4 } from 'three'
 
@@ -17,43 +18,6 @@ const carrier = {
   't-bar': 'bars',
   platter: 'platters',
   drag_lift: 'platters',
-}
-
-function station(b, name, panel, h, chair, night) {
-  const size = chair ? 4.7 : 6.25
-  const fascia = blue
-  const windows = night ? [1.6, 0.84, 0.32, 29] : glass
-  // The return bullwheel sits in the open throat of the terminal.
-  for (const k of [-1, 1]) {
-    b.box(k * (size - 0.5), h / 2 - 1, 0, 0.95, h + 2, 9, steel)
-    b.box(k * (size - 0.5), 1.04, 3.98, 1.1, 2.4, 1.14, pad)
-  }
-  b.box(0, h, 0, 2 * size, 1.25, 10, fascia)
-  b.box(0, h + 1.05, 0, 2 * size + 0.3, 1.41, 10.38, windows)
-  for (const z of [-5.25, 5.25]) {
-    for (let i = -2; i <= 2; i++) b.box(i * size * 0.43, h + 1, z, 0.16, 1.5, 0.18, silver)
-    if (name) b.group(0, h + 0.84, z, z < 0 ? Math.PI : 0, () => panel(b, name, 0, 0, 0.15, 5.5, 1.32))
-  }
-  b.box(0, h + 2.03, 0, 2 * size + 0.86, 0.57, 11.1, snow)
-  b.cyl(0, h - 0.84, 0, 2.68, 0.46, dark, 2.68, null, 14)
-  b.box(0, h * 0.4, -3.3, 4.1, h * 0.85, 3.8, steel)
-  b.box(0, 1.24, -3.3, 5.6, 2.73, 5.5, windows)
-  b.box(0, 2.89, -3.3, 5.84, 0.5, 5.8, snow)
-  // Stations seen broadside from the piste.
-  if (name) {
-    for (const k of [-1, 1]) {
-      b.box(k * (size - 0.5), 1.14, 0, 1.2, 2.7, 9.23, fascia)
-      b.box(k * size, h - 0.53, 0, 0.47, 0.46, 10.37, red)
-      for (let i = -3; i <= 3; i++) {
-        b.box(k * (size + 0.15), h + 1.07, i * 1.5, 0.14, 1.51, 0.12, steel)
-        b.box(k * size, 1.49, i * 1.22, 0.22, 0.24, 0.92, silver)
-      }
-      b.group(k * (size + 0.26), h - 0.81, 0, (k * Math.PI) / 2, () => {
-        b.box(0, 0, 0, 7.77, 1.91, 0.27, dark)
-        panel(b, name, 0, 0, 0.151, 7.28, 1.78)
-      })
-    }
-  }
 }
 
 function pylon(b, h, gauge, large, close) {
@@ -91,24 +55,37 @@ function pylon(b, h, gauge, large, close) {
   }
 }
 
-function chair(b, near) {
+function chair(b, near, seats) {
+  const width = seats * 0.565
   b.box(0, -1.36, 0, 0.118, 2.7, 0.15, steel)
-  b.box(0, -2.61, 0, 3.35, 0.15, 0.15, dark)
-  b.box(0, -3.75, 0.28, 3.22, 0.63, 0.24, blue, 0, [-0.17, 0, 0])
-  b.box(0, -4, 0, 3.22, 0.16, 0.76, dark)
+  b.box(0, -2.61, 0, width + 0.13, 0.15, 0.15, dark)
+  b.box(0, -3.75, 0.28, width, 0.63, 0.24, blue, 0, [-0.17, 0, 0])
+  b.box(0, -4, 0, width, 0.16, 0.76, dark)
   for (const k of [-1, 1]) {
-    b.box(k * 1.61, -3.32, 0, 0.085, 1.46, 0.13, steel)
-    if (near) b.box(k * 1.61, -3.47, 0, 0.061, 0.071, 0.86, dark)
+    b.box(k * width / 2, -3.32, 0, 0.085, 1.46, 0.13, steel)
+    if (near) b.box(k * width / 2, -3.47, 0, 0.061, 0.071, 0.86, dark)
   }
   if (!near) return
-  b.box(0, -3.5, -0.51, 3.31, 0.072, 0.076, steel)
+  b.box(0, -3.5, -0.51, width + 0.07, 0.072, 0.076, steel)
   b.box(0, -0.1, 0, 0.32, 0.27, 0.63, dark)
-  for (let i = -2; i <= 2; i++) {
-    b.box(i * 0.57, -3.71, 0.13, 0.49, 0.5, 0.12, dark)
-    if (i % 2) {
-      b.box(i * 0.57, -4.06, -0.53, 0.049, 1.13, 0.052, steel)
-      b.box(i * 0.57, -4.62, -0.54, 0.94, 0.06, 0.105, steel)
+  for (let i = 0; i < seats; i++) {
+    const x = (i - (seats - 1) / 2) * 0.565
+    b.box(x, -3.71, 0.13, 0.49, 0.5, 0.12, dark)
+    if (i % 2 === 0) {
+      const centre = i < seats - 1 ? x + 0.282 : x
+      b.box(centre, -4.06, -0.53, 0.049, 1.13, 0.052, steel)
+      b.box(centre, -4.62, -0.54, i < seats - 1 ? 0.94 : 0.42, 0.06, 0.105, steel)
     }
+  }
+}
+
+function towSupport(b, h, gauge) {
+  b.cyl(0, h / 2 - 0.5, 0, 0.24, h + 1, steel, 0.18, null, 7)
+  b.cyl(0, 0.8, 0, 0.41, 2.22, pad, 0.41, null, 8)
+  b.box(0, h - 0.42, 0, 2 * gauge + 0.53, 0.24, 0.27, steel)
+  for (const k of [-1, 1]) {
+    b.rod([0, h - 1.6, 0], [k * gauge, h - 0.44, 0], 0.067, steel, 0.067, 4)
+    b.cyl(k * gauge, h - 0.31, 0, 0.32, 0.22, dark, 0.32, [0, 0, Math.PI / 2], 8)
   }
 }
 
@@ -157,7 +134,21 @@ export function spans(lift, ground) {
     surface = group === 'bars' || group === 'platters',
     chair = group === 'chair'
   const gauge = surface ? 1.65 : large ? 5.2 : chair ? 2.45 : 2.76
-  const points = lift.points.map((p) => {
+  // Some OpenSkiMap tows consist of just two endpoints. Interpolate
+  // supports on that exact alignment rather than raising both stations.
+  const path = []
+  for (const p of lift.points) {
+    const a = path.at(-1)
+    if (surface && a && lift.id) {
+      const count = ceil(hypot(p.e - a.e, p.n - a.n) / 85)
+      for (let i = 1; i < count; i++) {
+        const e = a.e + (p.e - a.e) * i / count, n = a.n + (p.n - a.n) * i / count
+        path.push({ e, n, z: ground(e, n), stop: false })
+      }
+    }
+    path.push(p)
+  }
+  const points = path.map((p) => {
     const height = surface ? 6.1 : p.stop ? 8 : large ? 23 : 12.3
     return { ...p, h: p.z + (p.stop ? height : max(height, lift.clearance ?? 0)) }
   })
@@ -201,7 +192,9 @@ export function spans(lift, ground) {
 }
 
 export function lifts(b, course, panel, night) {
-  const groups = () => ({ chair: [], cabins: [], tram: [], bars: [], platters: [] })
+  const groups = () => ({
+    chair3: [], chair4: [], chair6: [], blue: [], white: [], graphite: [], tram: [], bars: [], platters: [],
+  })
   const fleet = groups()
   const ropes = []
   for (const lift of course.lifts) {
@@ -215,14 +208,8 @@ export function lifts(b, course, panel, night) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
-        if (p.stop && surface) {
-          const h = p.h - p.z
-          b.cyl(0, h / 2 - 0.4, 0, 0.46, h + 1, steel, 0.34, null, 8)
-          b.cyl(0, h, 0, gauge, 0.39, red, gauge, null, 16)
-          b.box(0, h + 0.93, 0, 3.78, 1.15, 3.52, blue)
-          panel(b, lift.name, 0, h + 0.93, 1.78, 3.6, 0.92)
-          b.box(0, 0.89, 0, 1.44, 2.14, 1.4, pad)
-        } else if (p.stop) station(b, lift.name, panel, p.h - p.z, chair, night)
+        if (p.stop) terminal(b, lift, panel, p.h - p.z, gauge, i > 0, night)
+        else if (surface) towSupport(b, p.h - p.z, gauge)
         else pylon(b, p.h - p.z, gauge, large, near)
       })
     }
@@ -237,8 +224,11 @@ export function lifts(b, course, panel, night) {
     const count = large ? 1 : Math.max(1, Math.floor(length / (surface ? 24 : chair ? 39 : 73)))
     const east = points.map(p => p.e), north = points.map(p => p.n)
     const reach = large ? 2800 : 580
+    const spec = installation(lift)
+    const pool = chair ? 'chair' + spec.seats : spec.colour ?? group
     ropes.push({
-      length, count, line, group, large, speed: surface ? 3.1 : large ? 8.2 : chair ? 4.7 : 5.9,
+      length, count, line, group: pool, large,
+      speed: surface ? 3.1 : large ? 8.2 : spec.type === 'fixed' ? 2.35 : chair ? 4.7 : 5.9,
       left: min(...east) - reach, right: max(...east) + reach,
       low: min(...north) - reach, high: max(...north) + reach,
     })
@@ -247,7 +237,7 @@ export function lifts(b, course, panel, night) {
     const lines = ropes.filter((r) => r.group === group)
     const large = group === 'tram'
     const size = min(
-      large ? 8 : group === 'chair' ? 64 : 32,
+      large ? 8 : group.startsWith('chair') ? 42 : group === 'platters' ? 42 : 22,
       lines.reduce((sum, r) => sum + 2 * r.count, 0),
     )
     for (let i = 0; i < size; i++) {
@@ -255,8 +245,8 @@ export function lifts(b, course, panel, night) {
       items.push(item)
       b.movable(item, () => {
         if (group === 'bars' || group === 'platters') tow(b, group === 'platters')
-        else if (group === 'chair') chair(b, i < 13)
-        else cabin(b, large, i < 9, large ? red : blue)
+        else if (group.startsWith('chair')) chair(b, i < 9, Number(group.at(-1)))
+        else cabin(b, large, i < 6, large ? red : group === 'white' ? snow : group === 'graphite' ? dark : blue)
       })
     }
   }

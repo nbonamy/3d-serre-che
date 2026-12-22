@@ -74,8 +74,8 @@ export function openCourse(network, grid, departure) {
     centre: () => 0, yaw: () => 0, width: () => Infinity, finish: Infinity,
     icy: () => false, drag: 0.00335, limit: 36, launch: 9,
     hazards: [], jumps: [], gates: [],
-    lifts: lines.map(({ name, type, points }) => ({
-      name, type,
+    lifts: lines.map(({ id, name, type, points }) => ({
+      id, name, type,
       points: points.map(([e, n], i) => ({
         e, n, z: sample(e, n), s: 0, edge: locate(e, n)?.distance ?? 1000, stop: !i || i === points.length - 1,
       })),
