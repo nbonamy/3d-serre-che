@@ -1,5 +1,5 @@
 import { clamp, mix, zone } from './run.js'
-import { edgeMotion, fitLegs, pose, v, hinge, segment, upperArm, forearm, legSegment } from './rig.js'
+import { edgeMotion, fitLegs, forearm, pose, rigidJoints, segment, upperArm, v } from './rig.js'
 
 const { abs, sin, cos, sqrt } = Math
 const poleLength = 1.124
@@ -15,7 +15,7 @@ function poleSwing(normal, back, out, plant, tuck, fly, clearance) {
   return trail.multiplyScalar(sqrt(poleLength ** 2 - drop ** 2)).addScaledVector(normal, -drop)
 }
 
-export function skier() {
+export function skier(joints = rigidJoints) {
   const motion = edgeMotion()
   let lead = 0,
     plantAt = -10
@@ -64,29 +64,41 @@ export function skier() {
     if (abs(turn) < 0.09 && t - plantAt > 0.57) lead = 0
 
     const grab = r.grab * flight
-    // Fold the elbows and sweep the poles back before bringing the grips in.
+    // Keep the tuck in the skis' frame so steeper runs don't put the rider
+    // in the back seat or raise both hands above the chin.
+    const crouch = tuckIn * (1 - flight)
+    // The knees have less room to rise and stagger beneath tucked elbows.
+    const travel = 1 - 0.7 * crouch
+    // Sweep the baskets back before drawing the elbows down and in.
     const fold = 1 - (1 - tuckIn) ** 2
+    const sweep = 4 * tuckIn * (1 - tuckIn)
     const hipsYaw = yaw + counter * 0.32 - 0.28 * switchSide
     const angulation = shift * (0.39 + 0.195 * load) * (1 - 0.31 * tuckIn)
-    const spread = 0.17 + 0.105 * load * abs(shift) + 0.04 * braking + 0.052 * flight - 0.04 * tuckIn
+    const spread =
+      0.17 + 0.105 * load * abs(shift) * travel + 0.04 * braking + 0.052 * flight - 0.04 * tuckIn
     const flex =
-      compression +
+      (compression + 0.155 * shock) * travel +
       0.05 * drift +
       0.204 * tuckIn +
-      0.155 * shock +
       0.12 * airPull +
       0.225 * grab +
       0.075 * r.stumble
     const center = stance(
       angulation * (1 - grab) - clamp(cross, -0.5, 0.5) * 0.16,
-      0.94 - flex,
-      0.097 + flex * 0.29 + 0.04 * braking,
+      0.94 - flex + 0.2 * Math.min(abs(cross), 0.32) * crouch,
+      0.097 + flex * 0.29 + 0.04 * braking + 0.046 * crouch,
+      crouch,
     )
-    const hips = pose(v(), -0.21 - 0.28 * tuckIn, hipsYaw, -0.22 * shift - 0.31 * grab)
+    const hips = pose(
+      v(),
+      -0.21 - 0.28 * tuckIn + 0.55 * pitch * crouch,
+      hipsYaw,
+      -0.22 * shift - 0.31 * grab,
+    )
     const limbs = [-1, 1].map((side) => {
       // Stagger the skis and draw the inside boot up under the hip.
       const offset = side * spread
-      const lead = side * (shift * 0.148 * (1 - grab) + grab * 0.112)
+      const lead = side * (shift * 0.148 * travel * (1 - grab) + grab * 0.112)
       const foot = v(offset, 0, -lead).applyMatrix4(surface)
       // For a mute grab the left ski comes up as the right shoulder
       // reaches across the body. Clear the snow before crossing the tips.
@@ -103,8 +115,13 @@ export function skier() {
     const pelvis = hips.setPosition(center)
     const torso = pose(
       center,
-      -0.29 - 0.46 * compression - 0.065 * speed - 0.57 * tuckIn - 0.69 * grab - 0.18 * shock,
-      yaw + (counter + shift * 0.16) * (1 - grab) - 0.74 * switchSide * (1 - tuckIn) + 1.08 * grab,
+      -0.29 -
+        (0.46 * compression + 0.18 * shock) * travel -
+        0.065 * speed -
+        0.57 * tuckIn -
+        0.69 * grab +
+        0.91 * pitch * crouch,
+      yaw + (counter + shift * 0.16) * (1 - grab) - 0.74 * switchSide * (1 - fold) + 1.08 * grab,
       -0.14 * chest - 0.52 * grab - 0.07 * drift * shift,
     )
     const head = pose(
@@ -113,16 +130,11 @@ export function skier() {
       yaw + counter - 0.24 * turn - 1.95 * switchSide,
       -0.085 * chest - 0.3 * grab,
     )
+    joints.place?.(pelvis, torso, head)
     for (const l of limbs) {
       const k = l.side
       l.hip.add(center)
-      l.knee = hinge(
-        l.hip,
-        l.ankle,
-        v(k * 0.09 + edge * 0.15, 0, -1).transformDirection(surface),
-        legSegment,
-        legSegment,
-      )
+      l.knee = joints.leg(l, v(k * 0.09 + edge * 0.15, 0, -1).transformDirection(surface))
       const inside = k * shift
       const plant = k === lead ? zone(t - plantAt, 0, 0.46, 0.2) * (1 - tuck) * (1 - flight) * speed : 0
       const out = right.clone().multiplyScalar(k)
@@ -130,46 +142,42 @@ export function skier() {
       const hand = shoulder
         .clone()
         .addScaledVector(out, 0.117 + 0.125 * load + 0.135 * plant + 0.156 * flight)
-        .addScaledVector(
-          back,
-          -0.221 + 0.12 * inside - 0.142 * plant + 0.09 * flight + 0.25 * switchSide * (1 - k),
-        )
+        .addScaledVector(back, -0.221 + 0.12 * inside - 0.142 * plant + 0.09 * flight)
       hand.y += -0.408 - 0.088 * inside + 0.034 * plant + 0.266 * flight
-      // Follow the hips across the skis. On a bank the boot can stick out
-      // farther than the knee, so keep the tucked grip outside both.
+      // The open grip clears the knee, then arcs under the chin.
       const mid = center.dot(out)
       const knee = l.knee.dot(out) - mid
-      const ankle = l.ankle.dot(out) - mid
       const open = Math.max(0.29, knee + 0.15)
       hand.addScaledVector(out, Math.max(0, mid + open - hand.dot(out)))
-      const reach = Math.max(0.18, knee + 0.04, ankle + 0.04) + 0.035 * load
-      const tucked = center.clone().addScaledVector(out, reach).addScaledVector(back, -0.78)
-      tucked.y += 0.18
-      hand.lerp(tucked, tuckIn)
+      const tucked = v(k * 0.092, 0.655, -0.396).applyMatrix4(torso)
+      hand.lerp(tucked, tuckIn).addScaledVector(out, 0.125 * sweep)
+      // Leave some reach in reserve so the trailing elbow never locks in switch.
+      if (switchSide) hand.sub(shoulder).clampLength(0, upperArm + forearm - 0.05 * switchSide).add(shoulder)
       if (k === 1) hand.lerp(v(0.02, 0.11, -0.19).applyMatrix4(limbs[0].ski), grab)
-      const elbow = hinge(
+      // Bring the shoulder around first when riding switch. The elbow
+      // then folds outside the pole and settles low beside the ribs.
+      const bend = v(k * (0.52 + 0.1 * load + 1.55 * sweep), -0.1 - switchSide * (1 - tuckIn), -1)
+      const elbow = joints.arm(
+        k,
         shoulder,
         hand,
         back
           .clone()
-          .multiplyScalar(0.78)
-          .addScaledVector(out, mix(0.38 + 0.48 * load, -0.29, fold))
-          .setY(-1),
-        upperArm,
-        forearm,
+          .multiplyScalar(0.78 + 0.85 * switchSide)
+          .addScaledVector(out, 0.38 + 0.48 * load)
+          .setY(-1)
+          .normalize()
+          .lerp(bend.transformDirection(torso), fold),
       )
       const tail = r.air ? back.clone() : v(-sin(heading), 0, cos(heading))
       const clearance = hand.y - mix(height(hand.x, -hand.z), y, flight)
       const shaft = poleSwing(normal, tail, out, plant, tuckIn, flight, clearance)
-      // Once lifted, follow the skis' pitch without the bank pushing a basket into a leg.
-      if (tuckIn) {
-        const trail = back
-          .clone()
-          .addScaledVector(out, 0.32)
-          .setY(-0.37 - 0.45 * Math.min(0, sin(pitch)))
-        shaft.lerp(trail.setLength(poleLength), fold)
-      }
       shaft.addScaledVector(out, (1 - plant) * Math.max(0, 0.21 - shaft.dot(out)))
+      // Both straight shafts pass under the arms, just wide enough at
+      // the baskets to clear the hips when the inside knee comes up.
+      const angle = 0.65 + 0.013 * load
+      const trail = v(k * 0.18, -cos(angle), sin(angle)).transformDirection(torso)
+      shaft.lerp(trail.multiplyScalar(poleLength), fold).addScaledVector(out, -0.21 * sweep)
       Object.assign(l, { shoulder, elbow, hand, pole: segment(hand, shaft.add(hand), -1) })
     }
     return { pelvis, torso, head, limbs, ground, spread }

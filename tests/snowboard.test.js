@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Line3, Vector3 } from 'three'
 import { start, advance, canPop } from '../src/run.js'
 import { snowboarder } from '../src/snowboard.js'
 
@@ -95,6 +95,23 @@ test('tucks stay compact, knees catch landings, and a quiet board has no scripte
   assert.deepEqual(move(restart, 0), neutral)
 })
 
+test('a full tuck lowers the hips in either stance and leaves room to absorb touchdown', () => {
+  for (const backwards of [false, true]) {
+    const r = flat(backwards)
+    const move = snowboarder()
+    const glide = hold(move, r, 0.5, 0)
+    const tucked = hold(move, r, 0.5, 0, { tuck: 1 })
+    const drop = point(glide.pelvis).y - point(tucked.pelvis).y
+    assert.ok(drop > 0.29 && drop < 0.32, 'hip drop ' + drop)
+    for (const { hip, ankle } of tucked.limbs) {
+      assert.ok(hip.distanceTo(ankle) < 0.49, 'knees bent over the bindings')
+    }
+    const landing = hold(move, r, 0.12, 0, { impact: 1 })
+    assert.ok(point(tucked.pelvis).y - point(landing.pelvis).y > 0.085)
+    assert.ok(point(landing.pelvis).y > 0.5)
+  }
+})
+
 test('the board follows the commanded spin angle, and the back hand reaches the edge in a grab', () => {
   const draw = snowboarder(),
     r = flat()
@@ -104,6 +121,50 @@ test('the board follows the commanded spin angle, and the back hand reaches the 
   const spin = hold(draw, r, 0.48, 0, { spin: 0.25, grab: 1 })
   assert.ok(nose(spin).x > 0.999)
   assert.ok(spin.limbs[1].hand.distanceTo(point(spin.base, 0.13, 0.04, 0.16)) < 0.035)
+})
+
+test('a tucked snowboarder brings both gloves together behind the pack in either stance', () => {
+  for (const backwards of [false, true]) {
+    const r = flat(backwards)
+    const draw = snowboarder()
+    for (const turn of [0, -0.8, 0.8]) {
+      const { torso, limbs } = hold(draw, r, 0.55, turn, { tuck: 1 })
+      const local = torso.clone().invert()
+      assert.ok(limbs[0].hand.distanceTo(limbs[1].hand) < 0.135)
+      for (const limb of limbs) {
+        const hand = limb.hand.clone().applyMatrix4(local)
+        const elbow = limb.elbow.clone().applyMatrix4(local)
+        assert.ok(hand.z > 0.3 && hand.y < 0.14 && hand.y > 0)
+        assert.ok(limb.side * elbow.x > 0.26 && elbow.z > 0.16)
+        assert.ok(limb.knee.distanceTo(limb.elbow) > 0.19)
+      }
+    }
+    const grab = hold(draw, r, 0.3, 0, { y: 3, air: 0.5, grab: 1 })
+    assert.ok(grab.limbs[1].hand.distanceTo(point(grab.base, 0.13, 0.04, 0.16)) < 0.035)
+  }
+})
+
+test('the sleeves sweep clear of the thighs entering and releasing a tuck on a steep carve', () => {
+  for (const backwards of [false, true]) {
+    for (const turn of [-1, 1]) {
+      const r = flat(backwards)
+      const draw = snowboarder()
+      r.course.height = (x, s) => -0.48 * s
+      r.board = 0.3 * turn
+      hold(draw, r, 0.6, turn)
+      for (let frame = 0; frame <= 100; frame++) {
+        const tuck = 1 - Math.abs(50 - frame) / 50
+        const { limbs } = hold(draw, r, 1 / 60, turn, { tuck })
+        for (const { hip, knee, elbow, hand } of limbs) {
+          const thigh = new Line3(hip, knee)
+          for (const p of [elbow, elbow.clone().lerp(hand, 0.5), hand]) {
+            const gap = thigh.closestPointToPoint(p, true, new Vector3()).distanceTo(p)
+            assert.ok(gap > 0.16, 'arm through thigh at tuck ' + tuck)
+          }
+        }
+      }
+    }
+  }
 })
 
 test('boots stay on both bindings through jumps, landings, slides and backwards carves', () => {

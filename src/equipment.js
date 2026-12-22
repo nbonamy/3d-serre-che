@@ -10,24 +10,25 @@ const ivory = [0.93, 0.94, 1, 8]
 const reflector = [4, 0.032, 0.012, 29]
 const { sin, cos, PI } = Math
 
-function runner(b, width, length, curve, color) {
-  function surface(u, t, y) {
+function runner(b, width, length, curve, color, thickness = () => 0.031) {
+  function surface(u, t, layer, stripe = 0) {
     const x = 2 * u - 1,
       z = 2 * t - 1
     const round = 1 - (1 - Math.sqrt(1 - x * x)) * 0.075
+    const y = layer * thickness(z) + stripe
     return [width * x * (0.81 + 0.19 * z * z), y + curve * (z < 0 ? 1 : 0.38) * z ** 10, length * z * round]
   }
-  for (const [y, m] of [
+  for (const [layer, m] of [
     [0, charcoal],
-    [0.031, color],
+    [1, color],
   ])
-    b.patch(10, 36, (u, t) => surface(u, t, y), m)
+    b.patch(10, 36, (u, t) => surface(u, t, layer), m)
   for (const k of [0, 1]) {
-    b.patch(36, 1, (t, h) => surface(k, t, 0.031 * h), charcoal)
-    b.patch(10, 1, (u, h) => surface(u, k, 0.031 * h), charcoal)
+    b.patch(36, 1, (t, h) => surface(k, t, h), charcoal)
+    b.patch(10, 1, (u, h) => surface(u, k, h), charcoal)
   }
   for (const t of [0.09, 0.84, 0.9])
-    b.patch(10, 4, (u, v) => surface(u, t + 0.026 * v + 0.014 * u, 0.033), ivory)
+    b.patch(10, 4, (u, v) => surface(u, t + 0.026 * v + 0.014 * u, 1, 0.002), ivory)
 }
 
 function boot(b) {
@@ -37,7 +38,8 @@ function boot(b) {
 }
 
 export function ski(b) {
-  runner(b, 0.072, 0.91, 0.128, enamel)
+  runner(b, 0.072, 0.91, 0.09, enamel, (z) => 0.018 - 0.012 * z ** 2)
+  b.round(0, 0.026, -0.035, 0.108, 0.02, 0.432, 0.006, rubber)
   for (const z of [-0.21, 0.154]) {
     b.round(0, 0.068, z, 0.105, 0.083, 0.101, 0.02, rubber)
     b.box(0, 0.1, z, 0.088, 0.025, 0.073, flame)

@@ -32,6 +32,12 @@ export function hinge(a, b, bend, near, far) {
     .addScaledVector(bend, Math.sqrt(Math.max(0, near * near - along * along)))
 }
 
+// Rigid equipment and engines without skinning use the same reach targets.
+export const rigidJoints = {
+  leg: ({ hip, ankle }, bend) => hinge(hip, ankle, bend, legSegment, legSegment),
+  arm: (side, shoulder, hand, bend) => hinge(shoulder, hand, bend, upperArm, forearm),
+}
+
 // Independent of physics. The feet roll first, the hips move across the
 // equipment and the chest follows more slowly. Keep vertical momentum
 // through the edge change with a critically damped spring.
@@ -98,7 +104,8 @@ export function edgeMotion() {
     // On steeper traverses stand farther out from the bank, keeping the
     // folded leg clear while the torso stays upright under gravity.
     const incline = clamp((0.94 - normal.y) * 2.8) * (1 - flight)
-    const stance = (u, h, d) => local(u, h, d).lerp(v(u, h, d).applyMatrix4(surface), incline)
+    const stance = (u, h, d, follow = 0) =>
+      local(u, h, d).lerp(v(u, h, d).applyMatrix4(surface), mix(incline, 1, follow))
     const airPull = flight * clamp((y - snow) / 2.4)
     const tuckIn = tuck * (1 - 0.5 * flight)
     // Lead a flat switch with the shoulders and soften the knees as the
@@ -120,6 +127,7 @@ export function edgeMotion() {
     }
     return {
       reset,
+      delta,
       speed,
       turn,
       edge,

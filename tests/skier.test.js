@@ -81,11 +81,68 @@ test('hands come in and poles sweep back in a tuck, knees absorb a landing', () 
   assert.ok(point(impact.pelvis).y < point(neutral.pelvis).y - 0.1)
 })
 
+test('a tucked skier stays over the boots with poles trailing nearly parallel to the piste', () => {
+  for (const grade of [0, 0.28, 0.48, 0.7]) {
+    const body = hold(skier(), origin(grade), 0.5, 0, { tuck: 1 })
+    const local = body.ground.clone().invert()
+    const hips = point(body.pelvis).applyMatrix4(local)
+    const head = point(body.head).applyMatrix4(local)
+    assert.ok(hips.z > 0.12 && hips.z < 0.28)
+    assert.ok(head.y - hips.y > 0.27 && head.y - hips.y < 0.4)
+    for (const limb of body.limbs) {
+      const direction = tip(limb).sub(limb.hand).transformDirection(local)
+      assert.ok(direction.z > 0.96 && Math.abs(direction.y) < 0.14, 'pole pitch at grade ' + grade)
+      const hand = limb.hand.clone().applyMatrix4(local)
+      const elbow = limb.elbow.clone().applyMatrix4(local)
+      assert.ok(hand.y < head.y - 0.12 && hand.y > elbow.y + 0.06)
+      assert.ok(Math.abs(elbow.x) < 0.3 && elbow.y < hips.y + 0.05, 'elbow low and by the ribs')
+      assert.ok(Math.abs(hand.x) < 0.1, 'grips close together')
+      assert.ok(hand.z < head.z - 0.1)
+    }
+  }
+})
+
+test('straight poles stay tucked under the arms with the baskets beside the hips on either edge', () => {
+  for (const turn of [0, -1, 1]) {
+    const r = origin()
+    r.course.height = (x, s) => 0.13 * x - 0.38 * s
+    const { torso, limbs } = hold(skier(), r, 0.8, turn, {
+      tuck: 1,
+      lean: 0.68 * turn,
+      board: 0.14 * turn,
+    })
+    const local = torso.clone().invert()
+    for (const l of limbs) {
+      const underarm = point(l.pole, 0, -0.37).applyMatrix4(local)
+      const elbow = l.elbow.clone().applyMatrix4(local)
+      assert.ok(l.side * (elbow.x - underarm.x) > 0.09, 'shaft outside the elbow')
+      assert.ok(underarm.z < -0.1, 'shaft above the armpit')
+      const basket = point(l.pole, 0, -1).applyMatrix4(local)
+      assert.ok(l.side * basket.x > 0.21 && l.side * basket.x < 0.28, 'basket alongside the hip')
+    }
+  }
+})
+
+test('switch turns keep a bend in both elbows as the grips come together', () => {
+  for (const turn of [-1, 1]) {
+    const r = origin(0.24)
+    r.backwards = true
+    const draw = skier()
+    hold(draw, r, 0.5, turn)
+    for (let frame = 0; frame <= 60; frame++) {
+      const { limbs } = hold(draw, r, 1 / 60, turn, { tuck: frame / 60 })
+      for (const { shoulder, hand } of limbs) assert.ok(shoulder.distanceTo(hand) < 0.6)
+    }
+  }
+})
+
 test('poles clear sleeves, trousers and boots through a tuck and both edge changes', () => {
   for (const [grade, bank] of [
     [0, 0],
     [0.28, 0.12],
     [0.48, -0.18],
+    [0.75, 0.28],
+    [0.15, -0.31],
   ]) {
     const draw = skier()
     const r = origin()

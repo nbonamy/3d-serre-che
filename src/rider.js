@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three'
 import { ski, pole, snowmobile, sledSki, sledDrive } from './equipment.js'
 import { snowboarder } from './snowboard.js'
 import { skier } from './skier.js'
+import { riderSkeleton, bindSuit, replaySuit } from './skeleton.js'
 import { v, pose, hinge, segment, upperArm, forearm, legSegment } from './rig.js'
 import { clamp, ridingYaw, ridingPitch } from './run.js'
 
@@ -40,39 +41,25 @@ function garment(b, rings, m, fold = 0.004, length = 1) {
   )
 }
 
+// Both faces, the thin edge and the graphics follow the same rocker.
+// X and Z run from -1 to 1. Layer 0 is the base and 1 is the topsheet.
+function deckPoint(x, z, layer) {
+  const thickness = 0.011 - 0.005 * z ** 4
+  return [
+    x * (0.129 + 0.023 * z * z),
+    -0.005 + 0.072 * z ** 12 + layer * thickness,
+    z * (0.723 + 0.117 * Math.sqrt(1 - x * x)),
+  ]
+}
+
 function deck(b, { shell, accent }) {
-  // Rounded nose and tail, camber and a narrow waist between bindings.
-  for (const [dy, m] of [
-    [0.013, black],
-    [-0.006, accent],
-  ]) {
-    b.patch(
-      10,
-      36,
-      (u, t) => {
-        const x = u * 2 - 1,
-          z = t * 2 - 1
-        return [
-          x * (0.129 + 0.023 * z * z),
-          dy + 0.105 * Math.pow(z, 12),
-          z * (0.84 - 0.117 * (1 - Math.sqrt(1 - x * x))),
-        ]
-      },
-      m,
-    )
-  }
+  for (const layer of [0, 1])
+    b.patch(10, 36, (u, t) => deckPoint(2 * u - 1, 2 * t - 1, layer), layer ? black : accent)
   for (const side of [-1, 1]) {
-    b.patch(
-      36,
-      1,
-      (u, t) => {
-        const z = 2 * u - 1
-        return [side * (0.129 + 0.023 * z * z), -0.006 + 0.019 * t + 0.105 * z ** 12, 0.723 * z]
-      },
-      accent,
-    )
+    b.patch(36, 1, (u, t) => deckPoint(side, 2 * u - 1, t), trim)
+    b.patch(10, 1, (u, t) => deckPoint(2 * u - 1, side, t), trim)
     b.group(0, 0.02, side * 0.286, side * 0.29, () => {
-      b.round(0, 0.023, 0, 0.26, 0.048, 0.15, 0.016, trim)
+      b.round(0, 0.01, 0, 0.26, 0.048, 0.15, 0.016, trim)
       b.round(0.023, 0.08, 0, 0.311, 0.119, 0.135, 0.046, black)
       b.round(-0.058, 0.159, 0, 0.163, 0.208, 0.136, 0.04, rubber, [0, 0, -0.17])
       b.round(-0.127, 0.121, 0, 0.038, 0.193, 0.165, 0.018, black, [0, 0, -0.1])
@@ -93,13 +80,16 @@ function deck(b, { shell, accent }) {
       (u, t) => {
         const x = u * 2 - 1
         const d = z + len * t - 0.11 * (1 - abs(x))
-        return [x * (0.128 + 0.022 * (d / 0.84) ** 2), -0.008 + 0.105 * (d / 0.84) ** 12, d]
+        return deckPoint(x * 0.994, d / 0.84, -0.13)
       },
       m,
     )
   }
-  b.box(0, 0.029, 0.55, 0.175, 0.008, 0.036, accent)
-  b.box(0, 0.032, 0.61, 0.175, 0.008, 0.022, white)
+  for (const [z, length, m] of [
+    [0.635, 0.043, accent],
+    [0.713, 0.026, white],
+  ])
+    b.patch(8, 2, (u, t) => deckPoint((2 * u - 1) * 0.63, z + length * t, 1.12), m)
 }
 
 function bib(b) {
@@ -233,11 +223,11 @@ function helmet(b, { accent }) {
   }
 }
 
-function limb(b, leg, upper, { shell, dark, accent }) {
+function limb(b, leg, upper, palette) {
   const length = leg ? legSegment : upper ? upperArm : forearm
   const cloth = (rings, m, fold) => garment(b, rings, m, fold, length)
   const r = leg ? (upper ? 0.111 : 0.094) : 0.089
-  const m = leg ? pants : shell
+  const m = leg ? pants : palette.shell
   cloth(
     [
       [-0.04, 0],
@@ -259,6 +249,54 @@ function limb(b, leg, upper, { shell, dark, accent }) {
     m,
     0.006,
   )
+  fittings(b, leg, upper, palette)
+}
+
+function continuousLimb(b, leg, side, palette) {
+  const pivot = leg ? legSegment : upperArm
+  const end = pivot + (leg ? legSegment : forearm)
+  const r = leg ? 0.109 : 0.089
+  const cuff = leg ? 0.094 : 0.087
+  garment(
+    b,
+    [
+      [-0.064, 0],
+      [-0.048, 0.67 * r],
+      [-0.018, 0.96 * r],
+      [0.026, r],
+      [0.082, 1.03 * r],
+      [0.11, 0.97 * r],
+      [0.153, r],
+      [0.197, 0.94 * r],
+      [pivot - 0.118, 0.99 * r],
+      [pivot - 0.092, r],
+      [pivot - 0.061, 0.92 * r],
+      [pivot - 0.036, 0.99 * r],
+      [pivot - 0.014, 0.94 * r],
+      [pivot, 0.94 * r],
+      [pivot + 0.025, 1.04 * cuff],
+      [pivot + 0.064, 0.96 * cuff],
+      [pivot + 0.089, 1.06 * cuff],
+      [pivot + 0.112, 0.99 * cuff],
+      [pivot + 0.151, 1.04 * cuff],
+      [end - 0.115, 0.96 * cuff],
+      [end - 0.085, 1.04 * cuff],
+      [end - 0.06, (leg ? 0.95 : 0.85) * cuff],
+      [end - 0.034, (leg ? 1.04 : 0.63) * cuff],
+      [end, leg ? 0.87 * cuff : 0.04],
+      [end + 0.014, 0],
+    ],
+    leg ? pants : palette.shell,
+    leg ? 0.005 : 0.004,
+  )
+  fittings(b, leg, true, palette, side)
+  b.group(0, pivot, 0, 0, () => fittings(b, leg, false, palette, side))
+}
+
+function fittings(b, leg, upper, { dark, accent }, side = 0) {
+  const length = leg ? legSegment : upper ? upperArm : forearm
+  const cloth = (rings, m, fold) => garment(b, rings, m, fold, length)
+  const r = leg ? (upper ? 0.111 : 0.094) : 0.089
   const seam = leg ? rubber : dark
   for (const k of [-1, 1])
     b.tube(
@@ -267,7 +305,7 @@ function limb(b, leg, upper, { shell, dark, accent }) {
         [k * (r - 0.004), 0.34 * length, 0.013],
         [k * r, 0.5 * length, 0],
         [k * r, 0.8 * length, -0.024],
-        [k * r, 0.92 * length, 0],
+        [k * (side && !leg && !upper ? 0.063 : r), 0.92 * length, 0],
       ],
       0.0045,
       seam,
@@ -276,9 +314,11 @@ function limb(b, leg, upper, { shell, dark, accent }) {
     )
   if (leg) {
     if (upper) {
-      b.round(0, 0.51 * length, r * 0.85, 0.141, 0.36 * length, 0.039, 0.018, pants)
-      b.box(0, 0.43 * length, r * 1.05, 0.132, 0.011, 0.008, black)
-      b.box(0.044, 0.447 * length, r * 1.1, 0.008, 0.028, 0.009, trim)
+      b.group(0, 0, 0, (side * Math.PI) / 2, () => {
+        b.round(0, 0.51 * length, r * 0.85, 0.141, 0.36 * length, 0.039, 0.018, pants)
+        b.box(0, 0.43 * length, r * 1.05, 0.132, 0.011, 0.008, black)
+        b.box(0.044, 0.447 * length, r * 1.1, 0.008, 0.028, 0.009, trim)
+      })
     } else
       cloth(
         [
@@ -305,6 +345,39 @@ function limb(b, leg, upper, { shell, dark, accent }) {
       ],
       dark,
     )
+  } else if (side) {
+    // Close the mitt around the grip, with the thumb towards the other hand.
+    cloth(
+      [
+        [0.66, 0.092],
+        [0.74, 0.098],
+        [0.86, 0.083],
+        [0.95, 0.063],
+        [0.98, 0.055],
+      ],
+      black,
+      0.002,
+    )
+    cloth(
+      [
+        [0.72, 0.1],
+        [0.78, 0.097],
+      ],
+      dark,
+      0.001,
+    )
+    cloth(
+      [
+        [0.85, 0.086],
+        [0.91, 0.076],
+      ],
+      rubber,
+      0.001,
+    )
+    b.oval(0, length + 0.004, 0, 0.061, 0.073, 0.058, rubber)
+    b.oval(-side * 0.047, length + 0.012, 0.019, 0.027, 0.048, 0.032, black, [0.32, 0, -side * 0.23])
+    b.oval(side * 0.046, length + 0.012, 0, 0.018, 0.045, 0.047, black)
+    b.rod([side * 0.063, length + 0.012, -0.024], [side * 0.063, length + 0.012, 0.019], 0.004, trim)
   } else {
     cloth(
       [
@@ -382,11 +455,15 @@ function frost(b, key, patches) {
       mesh.setIndex(idx)
       b.emit(mesh, [0.64, 0.77, 0.89, 8])
     })
-    return { layer, threshold: 0.03 + i * 0.11 }
+    return { key: layer, threshold: 0.03 + i * 0.11, visible: true }
   })
   return (put, matrix, snow) => {
-    put(key, matrix)
-    for (const { layer, threshold } of layers) put(layer, snow > threshold ? matrix : buried)
+    if (key) put(key, matrix)
+    for (const layer of layers) {
+      const visible = snow > layer.threshold
+      if (visible || layer.visible) put(layer.key, visible ? matrix : buried)
+      layer.visible = visible
+    }
   }
 }
 
@@ -398,13 +475,25 @@ export function rider(b, ride = 'board', rival = false) {
   const skis = ride === 'skis',
     sled = ride === 'sled',
     forward = skis || sled
+  const stance = sled ? null : skis ? skier : snowboarder
+  const skinned = stance && !!b.skinned
+  const makePose = () => {
+    const skeleton = skinned ? riderSkeleton(ride) : undefined
+    return { draw: stance?.(skeleton), skeleton }
+  }
+  const live = makePose()
+  let replay
+  const skin = live.skeleton && bindSuit(live.skeleton.rig, palette, { bib, coat, helmet, continuousLimb })
+  if (skin) b.skinned(skin)
   const part = (fn, patches = []) => {
-    const key = {}
-    b.movable(key, () => fn(b, palette))
-    const move = patches.length ? frost(b, key, patches) : (put, matrix) => put(key, matrix)
-    parts.push(move)
+    const key = fn && {}
+    if (key) b.movable(key, () => fn(b, palette))
+    const move = patches.length ? frost(b, key, patches) : key && ((put, matrix) => put(key, matrix))
+    if (move) parts.push(move)
     return { key, move }
   }
+  // The skinned suit is one mesh. Its accumulating snow still uses local patches.
+  const wear = (fn, patches) => part(skin ? null : fn, patches)
   const board = skis
       ? null
       : sled
@@ -414,7 +503,7 @@ export function rider(b, ride = 'board', rival = false) {
             [68, 0.009, (rand) => [(rand() - 0.5) * 0.332, 0.464, 1.344 + 0.013 * rand()]],
           ])
         : part(deck, [
-            [190, 0.013, (rand) => [(rand() - 0.5) * 0.242, 0.014 + 0.01 * rand(), (rand() - 0.5) * 1.32]],
+            [190, 0.013, (rand) => deckPoint((rand() - 0.5) * 1.8, (rand() - 0.5) * 1.6, 1 + 0.32 * rand())],
             [
               140,
               0.014,
@@ -425,12 +514,12 @@ export function rider(b, ride = 'board', rival = false) {
               ],
             ],
           ]),
-    jacket = part(coat, [
+    jacket = wear(coat, [
       [75, 0.009, (rand) => [(rand() - 0.5) * 0.164, 0.202 + 0.213 * rand(), 0.284]],
       [95, 0.012, (rand) => [(rand() - 0.5) * 0.2, 0.11 + 0.083 * rand(), 0.283]],
       [55, 0.012, (rand) => [(rand() - 0.5) * 0.21, 0.477, 0.183 + 0.065 * rand()]],
     ]),
-    seat = part(bib, [
+    seat = wear(bib, [
       [
         84,
         0.011,
@@ -440,17 +529,14 @@ export function rider(b, ride = 'board', rival = false) {
         },
       ],
     ]),
-    head = part(helmet)
+    head = wear(helmet)
   const drive = sled && sledDrive(part)
-  const stance = sled ? null : skis ? skier : snowboarder
-  const live = stance?.()
-  let replay
   const limbs = [-1, 1].map((side) => ({
     side,
     runner: forward ? part(skis ? ski : sledSki) : null,
     pole: skis ? part(pole) : null,
     parts: [0, 1, 2, 3].map((i) =>
-      part(
+      wear(
         () => limb(b, i < 2, i % 2 === 0, palette),
         [
           [
@@ -472,7 +558,10 @@ export function rider(b, ride = 'board', rival = false) {
   }))
   function animate(scene, r, t) {
     if (!r) {
-      if (!hidden) for (const move of parts) move(scene.model.updateTransform, buried, 0)
+      if (!hidden) {
+        live.skeleton?.hide()
+        for (const move of parts) move(scene.model.updateTransform, buried, 0)
+      }
       hidden = true
       return
     }
@@ -481,21 +570,26 @@ export function rider(b, ride = 'board', rival = false) {
       r,
       t,
       live,
-      ({ move }, matrix) => move(scene.model.updateTransform, matrix, r.snow),
+      ({ move }, matrix) => move?.(scene.model.updateTransform, matrix, r.snow),
       rival ? null : scene.uniforms.groundTransform.value,
     )
   }
   function ghostParts(r) {
     // Share geometry, never spring state, pole timing or the player's shadow.
     // The snowmobile reuses a single matrix for its individual tread pieces.
-    replay ??= stance?.()
-    const copies = []
-    position(r, r.time, replay, ({ key }, matrix) => copies.push({ item: key, matrix: matrix.clone() }))
+    if (!replay) {
+      replay = makePose()
+      if (skin) replay.mesh = replaySuit(skin, replay.skeleton.rig)
+    }
+    const copies = replay.mesh ? [{ mesh: replay.mesh }] : []
+    position(r, r.time, replay, ({ key }, matrix) => {
+      if (key) copies.push({ item: key, matrix: matrix.clone() })
+    })
     return copies
   }
   return { animate, ghostParts }
 
-  function position(r, t, stance, write, shadow) {
+  function position(r, t, { draw, skeleton }, write, shadow) {
     const { height } = r.course
     const { x, s, y, turn, heading, air, impact } = r
     // Rotate the entire articulated pose around the rider's centre
@@ -510,8 +604,8 @@ export function rider(b, ride = 'board', rival = false) {
         .multiply(new Matrix4().makeRotationY(heading))
         .multiply(new Matrix4().makeTranslation(-x, -y - 0.69, s))
     const put = (part, matrix) => write(part, flip ? matrix.clone().premultiply(flip) : matrix)
-    if (stance) {
-      const body = stance(r, t)
+    if (draw) {
+      const body = draw(r, t)
       if (board) put(board, body.base)
       shadow?.copy(body.ground)
       put(seat, body.pelvis)
@@ -523,11 +617,17 @@ export function rider(b, ride = 'board', rival = false) {
           put(runner, l.ski)
           put(pole, l.pole)
         }
-        put(parts[0], segment(l.hip, l.knee))
-        put(parts[1], segment(l.knee, l.ankle))
-        put(parts[2], segment(l.shoulder, l.elbow))
-        put(parts[3], segment(l.elbow, l.hand))
+        if (skeleton) {
+          if (skeleton === live.skeleton)
+            skeleton.clothing(l.side, (index, matrix) => put(parts[index], matrix))
+        } else {
+          put(parts[0], segment(l.hip, l.knee))
+          put(parts[1], segment(l.knee, l.ankle))
+          put(parts[2], segment(l.shoulder, l.elbow))
+          put(parts[3], segment(l.elbow, l.hand))
+        }
       }
+      skeleton?.finish(body, flip, r.grab)
       return body.spread
     }
     const fly = clamp(air * 4) * clamp((y - height(x, s)) * 2)
