@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { boards, directionsFor, nets } from './wayfinding.js'
+import { stadiums } from './stadium.js'
 
 const timber = [0.19, 0.092, 0.052, 8]
 const dark = [0.035, 0.051, 0.07, 8]
@@ -11,6 +12,7 @@ const grades = {
 
 // Atlas keys are separate from the live label. Forêt is both a piste and a lift.
 export function labels(network, label) {
+  label('ARRIVÉE')
   for (const [id, { name, colour }] of Object.entries(network.pistes)) label(name, colour, 'round', id)
   for (const edge of network.edges.values()) {
     for (const b of directionsFor(edge, network)) label(b.name, b.colour, b.arrow, b.key)
@@ -67,6 +69,7 @@ export function markers(b, course, panel, night) {
     })
   }
   for (const line of nets(network,ground)) safetyNet(b,line)
+  stadiums(b, course, panel)
   if (network.restaurant) {
     for (const id of ['villeneuve/restaurant-fork','villeneuve/restaurant-approach']) {
       const edge = network.edges.get(id)

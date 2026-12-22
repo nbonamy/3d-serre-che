@@ -9,6 +9,28 @@ const dark = [0.035, 0.051, 0.07, 8],
   blue = [0.016, 0.12, 0.87, 8],
   white = [1.05, 1.08, 1.18, 8]
 const orange = [1.2, 0.17, 0.014, 8]
+
+// Two circular piste markers fit side by side in one rectangular sign cell.
+// The village facades keep their two reserved rows on the same 4096² texture.
+export function signLayout(columns, rows) {
+  let slots = 0, spare
+  return {
+    get slots() { return slots },
+    reserve(round) {
+      if (round && spare) {
+        const cell = spare
+        spare = undefined
+        return cell
+      }
+      if (slots >= columns * rows) throw Error('Sign atlas overflow')
+      const x = (slots % columns) * 512, y = Math.floor(slots / columns) * 128
+      slots++
+      if (round) spare = { x: x + 256, y }
+      return { x, y }
+    },
+  }
+}
+
 // A single original type atlas covers the piste, finish and lift names.
 export function signage(course, night) {
   const c = document.createElement('canvas')
@@ -20,15 +42,14 @@ export function signage(course, night) {
   const g = c.getContext('2d')
   g.scale(scale, scale)
   const labels = new Map()
+  const layout = signLayout(columns, rows)
   function label(name, colour, icon, key = name) {
     if (labels.has(key)) return
-    const slot = labels.size
-    if (slot >= columns * rows) throw Error('Sign atlas overflow at ' + key)
-    const x = (slot % columns) * 512,
-      y = Math.floor(slot / columns) * 128
+    const round = icon === 'round'
+    const { x, y } = layout.reserve(round)
     g.fillStyle = colours[colour] ?? '#102846'
-    g.fillRect(x, y, 512, 128)
-    if (icon === 'round') {
+    g.fillRect(x, y, round ? 256 : 512, 128)
+    if (round) {
       roundel(g, x, y, name)
       labels.set(key, [x + 4, y + 4, true])
       return
@@ -93,7 +114,7 @@ export function signage(course, night) {
       const disc = new CircleGeometry(width / 2, 18).translate(x,y,z)
       const { uv } = disc.attributes
       for (let i=0; i<uv.count; i++) {
-        uv.setXY(i, (u + 504*uv.getX(i))*s, 1 - (v + 120*(1-uv.getY(i)))*t)
+        uv.setXY(i, (u + 248*uv.getX(i))*s, 1 - (v + 120*(1-uv.getY(i)))*t)
       }
       b.emit(disc, [1.15, 1.15, 1.15, 30])
       return
@@ -123,7 +144,7 @@ export function signage(course, night) {
     geometry.setIndex([0, 1, 2, 2, 1, 3])
     b.emit(geometry, [1.15, 1.15, 1.15, 30])
   }
-  if (course.terrain.blocks) facades(g, labels.size, night)
+  if (course.terrain.blocks) facades(g, layout.slots, night)
   return { panel, texture: c.toDataURL() }
 }
 
@@ -284,8 +305,8 @@ function finishArch(b, c, panel, at) {
 // The atlas uses rectangular slots, so undo the horizontal squeeze here.
 function roundel(g, x, y, name) {
   g.save()
-  g.translate(x + 256, y + 64)
-  g.scale(4.2, 1)
+  g.translate(x + 128, y + 64)
+  g.scale(248 / 120, 1)
   g.fillStyle = g.strokeStyle = '#fff'
   g.lineWidth = 2.8
   g.beginPath()

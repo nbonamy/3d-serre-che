@@ -4,6 +4,7 @@ import { createModelBuilder } from '@nbonamy/3d'
 import rows from '../../public/serre/valley.json' with { type: 'json' }
 import { settlements, townscape } from '../../src/serre/valley.js'
 import { labels } from '../../src/serre/scenery.js'
+import { signLayout } from '../../src/tour/signs.js'
 import { network, terrain } from './data.js'
 
 const g = network()
@@ -36,9 +37,26 @@ test('the valley has measured roofs behind all four bases with no extra blocks a
 })
 
 test('the townscape uses bounded geometry and leaves room for all piste, direction, site and lift signs', () => {
-  const signs = new Set()
-  labels(g, (name, c, i, k = name) => signs.add(k))
-  assert.ok(signs.size + g.lifts.size + 2 <= 380)
+  const signs = new Set(),
+    occupied = new Set()
+  const atlas = signLayout(10, 40)
+  function add(name, c, icon, key = name) {
+    if (signs.has(key)) return
+    signs.add(key)
+    const round = icon === 'round'
+    const { x, y } = atlas.reserve(round)
+    for (let dx = 0; dx < (round ? 256 : 512); dx += 256) {
+      assert.ok(x + dx < 5120 && y < 38 * 128)
+      const cell = [x + dx, y].join()
+      assert.ok(!occupied.has(cell), name)
+      occupied.add(cell)
+    }
+  }
+  labels(g, add)
+  for (const l of g.lifts.values()) add(l.name)
+  add('Serre Chevalier')
+  add('SERRE CHEVALIER')
+  assert.ok(atlas.slots <= 380 && signs.size - atlas.slots >= 45)
   const b = createModelBuilder(64)
   townscape(b, blocks)
   const { attributes, index } = b.finish().geometry

@@ -30,3 +30,9 @@ The renderer reserves space for the sector buildings, pistes, boarding areas and
 [Landscape generation](../../tools/serre/landscape.py) uses the same WFS windows for surfaced roads, the Guisane, the Durance and the Grand Tabuc. Widths outside measured sections and the appearance of snow at bridge crossings are approximate. The [valley floor](../../public/serre/valley-floor.bin) is a gzip stream of occupied tiles with signed little-endian 16-bit east and north indices, then 64×64 unsigned bytes from south to north at 2 m spacing. Values below 128 encode road coverage, 128 and above encode water. Ground height and ski physics are independent of this field.
 
 The 4,096² winter texture covers the full horizon. Texels are 4 m across the centre. The outer spacing expands quadratically as recorded in the terrain header. `node --test tests/serre/landscape.test.js` verifies the inverse projection and sample positions along the river and the D1091.
+
+## Ski school stadiums
+
+The red training lanes are always skiable in Explore. The alternating poles and inflatable yellow finish on Michel Canac draw on the [Chantemerle ski school’s stadium photographs](https://www.ski-school-chantemerle.co.uk/competition-stadium/). [Monêtier’s competition photographs](https://www.esf-serrechevalier1500.com/competitions/) show paired fabric gates and padded finish posts. Stade Aravet uses the same giant slalom equipment as an approximation. Gate spacing and positions are illustrative and leave space at junctions. Passing the finish keeps the current session going.
+
+Run `node --test tests/serre/stadium.test.js` to check the runouts, clearances and mesh budget. The piste roundels share a sign cell in pairs to leave room for the stadium signs and village façades.

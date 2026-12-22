@@ -71,7 +71,7 @@ export function boards(network, ground) {
   return result
 }
 
-// Short safety fences only on exposed outer shoulders. Split the mesh
+// Short safety fences on exposed shoulders and slalom lanes. Split the mesh
 // wherever a route crosses, the snow curves sharply or a lift intervenes.
 export function nets(network, ground) {
   const result = []
@@ -90,7 +90,7 @@ export function nets(network, ground) {
         const e = p.e + de * offset, n = p.n + dn * offset
         const h = ground(e,n)
         const drop = h - ground(e + 9 * sign * de, n + 9 * sign * dn)
-        if (drop < 3.75 || margin(network,e,n) < 1 || !free(network,e,n)) {
+        if ((!edge.training && drop < 3.75) || margin(network,e,n) < 1 || !free(network,e,n)) {
           flush()
           continue
         }
