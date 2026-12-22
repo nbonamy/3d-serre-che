@@ -14,6 +14,7 @@ const cells = 128,
 const steps = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
 const faceCount = 6 * cells * cells
 const rimCount = faceCount * 0.75
+const street = [0.16, 0.19, 0.23], water = [0.023, 0.135, 0.17]
 
 export function terrainEnd(tracks) {
   return {
@@ -59,6 +60,7 @@ export function relief(b, course, tracks = 1, piste) {
     treeline,
     map: [cx, cy, size],
   } = terrain
+  const project = terrain.textureAxis ?? (distance => 0.5 + distance / size)
   const levels = steps.map((step) => ({ step }))
   const heights = new Float32Array(vertices)
   return (model) => {
@@ -107,7 +109,7 @@ export function relief(b, course, tracks = 1, piste) {
           position.setXYZ(d, e, h, -n)
           normal.setXYZ(d, -dx * unit, unit, dn * unit)
           if (step >= 8) {
-            uv.setXY(d, 0.5 + (e - cx) / size, 0.5 + (n - cy) / size)
+            uv.setXY(d, project(e - cx), project(n - cy))
             const crag = terrain.peaks ? clamp((grade - 0.49) * 2.4) : 0
             pigment.setXYZW(d, 0.85 - crag * 0.39, 0.89 - crag * 0.36, 0.97 - crag * 0.29, 28)
             continue
@@ -118,6 +120,16 @@ export function relief(b, course, tracks = 1, piste) {
             const c = 0.95 + 0.018 * sin(0.35 * e + 0.22 * n) + 0.01 * cos(0.8 * n - 0.41 * e)
             pigment.setXYZW(d, c * 1.02, c * 1.01, c, piste.surface.id)
             continue
+          }
+          if (terrain.floor && !trail && h < 1770) {
+            const way = terrain.floor(e, n)
+            if (way) {
+              const weight = Math.abs(way) * clamp((1770 - h) / 90)
+              const snow = 0.85 * (1 - weight)
+              const colour = way > 0 ? street : water
+              pigment.setXYZW(d, snow + colour[0]*weight, snow + colour[1]*weight, snow + colour[2]*weight, 23)
+              continue
+            }
           }
           const trees = clamp(mask) * clamp((treeline - h) / 60)
           const grain = sin(1.71 * e + n * 0.83) * cos(n * 0.67 - e * 0.78)

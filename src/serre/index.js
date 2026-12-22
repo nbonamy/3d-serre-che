@@ -1,5 +1,6 @@
 import { decode } from '../tour/course.js'
 import { buildNetwork } from './graph.js'
+import { valleyFloor } from './landscape.js'
 import { settlements } from './valley.js'
 import { openCourse } from './course.js'
 import entries from './starts.json' with { type: 'json' }
@@ -13,10 +14,10 @@ async function load() {
     return response
   }
   const json = async name => (await asset(name + '.json')).json()
-  async function grid() {
-    const { body } = await asset('terrain.bin')
+  async function grid(name) {
+    const { body } = await asset(name + '.bin')
     const raw = body.pipeThrough(new DecompressionStream('gzip'))
-    return decode(new Uint8Array(await new Response(raw).arrayBuffer()))
+    return new Uint8Array(await new Response(raw).arrayBuffer())
   }
   async function sectors() {
     const catalog = await json('catalog')
@@ -27,9 +28,11 @@ async function load() {
     }))
     return { catalog, packs: Object.fromEntries(entries) }
   }
-  const [terrain, survey, hub, footprints, { catalog, packs }] = await Promise.all([
-    grid(), json('survey'), json('foundation'), json('valley'), sectors(),
+  const [elevations, floor, survey, hub, footprints, { catalog, packs }] = await Promise.all([
+    grid('terrain'), grid('valley-floor'), json('survey'), json('foundation'), json('valley'), sectors(),
   ])
+  const terrain = decode(elevations)
+  terrain.floor = valleyFloor(floor)
   const network = buildNetwork(catalog, survey, terrain.sample, { hub, ...packs })
   terrain.blocks = settlements(network, terrain.sample, footprints)
   return { terrain, network }

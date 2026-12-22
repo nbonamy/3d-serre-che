@@ -11,7 +11,7 @@ from scipy.ndimage import gaussian_filter
 from survey import ORIGIN, TARGET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tour"))
-from relief import winter
+from landscape import landscape
 from sources import Coordinates, glo_grid, ign
 
 TILE = 64
@@ -38,8 +38,7 @@ def bake():
     # Sample a margin on both sides of each tile before smoothing, so duplicate
     # edge pixels have exactly the same neighbours on both tile axes.
     meta = dict(id="serre", origin=ORIGIN, tile=TILE, levels=[], **SPEC)
-    centre = np.asarray([BOUNDS[:2], BOUNDS[2:]])
-    meta["map"] = winter("serre", SPEC, coord, centre, ground, canopy, None)
+    meta["map"] = landscape(SPEC, coord, ground, canopy)
     peaks = json.loads(Path("src/serre/peaks.json").read_text())
     all_tiles = []
     for step, box, units in [(4, [-6144, -3072, 8192, 8192], 32),

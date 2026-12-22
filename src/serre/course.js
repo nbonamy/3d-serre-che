@@ -1,4 +1,5 @@
 import { clamp, dt } from '../courses.js'
+import { textureAxis } from './landscape.js'
 import { skyline } from './peaks.js'
 
 // Open skiing uses world coordinates directly. The graph supplies surface,
@@ -20,6 +21,7 @@ export function openCourse(network, grid, departure) {
   const lines = [...lifts.values()]
   const terrain = {
     ...grid, ...skyline(sample), stations, village: network.villages,
+    textureAxis: textureAxis(grid.map),
     sample(e, n, land) {
       if (!land) return sample(e, n)
       const at = locate(e, n)
