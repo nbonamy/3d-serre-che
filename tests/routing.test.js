@@ -41,3 +41,17 @@ test('route to a distant piste includes every required lift and reaches the actu
     if (goal.id.startsWith('monetier/')) assert.ok(route.filter(e => !e.segments).length >= 2)
   }
 })
+
+test('pinned directions include a choice at the exit itself on shared summits', () => {
+  for (const [lift, destination, next] of [
+    ['monetier/cucumelle', 'villeneuve/vallons', 'villeneuve/cucumelle-high'],
+    ['villeneuve/vallons', 'monetier/bachas', 'monetier/eychauda-col'],
+    ['briancon/rocher-blanc', 'chantemerle/prorel', 'chantemerle/'],
+    ['chantemerle/prorel', 'briancon/croix-la-nore', 'briancon/'],
+  ]) {
+    const exit = g.lifts.get(lift).exit
+    const route = directions(exit, g.lifts.get(destination), true)
+    assert.ok(route[0].id.startsWith(next), lift + ' via ' + route[0].id)
+    assert.equal(route[0].from.id, exit.from.id)
+  }
+})

@@ -28,8 +28,11 @@ export function itinerary(from, to) {
   return search(from, n => n === to)?.route ?? []
 }
 
-export function directions(edge, target) {
-  return edge && target ? [edge, ...itinerary(edge.to, target.from)] : []
+export function directions(edge, target, atExit = false) {
+  if (!edge || !target) return []
+  // Two chairlifts can unload on the same col, pointing in opposite directions.
+  if (atExit) return itinerary(edge.from, target.from)
+  return [edge, ...itinerary(edge.to, target.from)]
 }
 
 export function hint(graph, edge) {

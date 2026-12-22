@@ -1,181 +1,174 @@
 import './navigation.css'
-import { itinerary, nextTurn } from './routing.js'
+import { directions, hint, nextTurn, pisteGoals } from './routing.js'
+import { largeMap, miniMap } from './guide-map.js'
+import { overview, grades } from './atlas.js'
+import { plain } from './search.js'
 
 const $ = s => document.querySelector(s)
 const distance = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'
-const ink = { black: '#142139', blue: '#1d84ff', green: '#0dbb78', red: '#ed3048' }
-const range = (r, lift) => Math.hypot(lift.from.point[0] - r.x, lift.from.point[1] - r.s)
-
-function drawMap(canvas, r, route, target, large) {
-  const { network } = r.course
-  const ctx = canvas.getContext('2d')
-  const w = canvas.width, h = canvas.height
-  const angle = large ? 0 : r.heading
-  const cos = Math.cos(angle), sin = Math.sin(angle)
-  let x = r.x, y = r.s, scale = 0.62
-  if (large) {
-    const points = [...network.nodes.values()].filter(p => p.in.length || p.out.length).map(p => p.point)
-    const xs = points.map(p => p[0]), ys = points.map(p => p[1])
-    const left = Math.min(r.x, ...xs), right = Math.max(r.x, ...xs)
-    const low = Math.min(r.s, ...ys), high = Math.max(r.s, ...ys)
-    x = (left + right) / 2
-    y = (low + high) / 2
-    scale = Math.min((w - 180) / (right - left), (h - 110) / (high - low))
-  }
-  function pixel(e, n) {
-    return [w / 2 + scale * ((e - x) * cos - (n - y) * sin),
-      (large ? 0.5 : 0.7) * h - scale * ((e - x) * sin + (n - y) * cos)]
-  }
-  function path(points, color, size) {
-    ctx.beginPath()
-    for (const p of points) ctx.lineTo(...pixel(...p))
-    ctx.lineWidth = size
-    ctx.strokeStyle = color
-    ctx.stroke()
-  }
-  ctx.save()
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  ctx.clearRect(0, 0, w, h)
-  ctx.lineCap = ctx.lineJoin = 'round'
-  if (!large) {
-    ctx.beginPath()
-    ctx.arc(w / 2, h / 2, 175, 0, Math.PI * 2)
-    ctx.clip()
-    ctx.fillStyle = '#0a1c364b'
-    ctx.fillRect(0, 0, w, h)
-  }
-  ctx.setLineDash([5, 9])
-  for (const lift of network.lifts.values()) path(lift.points, large ? '#122944b3' : '#f7d67a', 3)
-  ctx.setLineDash([])
-  for (const edge of network.edges.values()) {
-    if (!large && Math.hypot(edge.from.point[0] - r.x, edge.from.point[1] - r.s) > edge.length + 580) continue
-    path(edge.points, large ? '#f5fbff' : '#101f39aa', large ? 7 : 12)
-    path(edge.points, ink[edge.sign?.[2]] ?? '#adbacc', large ? 4 : 8)
-  }
-  for (const edge of route) {
-    if (!edge.segments) break
-    path(edge.points, large ? '#ff601b' : '#fff', large ? 5 : 4)
-  }
-  for (const lift of network.lifts.values()) {
-    const [u, v] = pixel(...lift.from.point)
-    ctx.fillStyle = lift === target ? '#ff6024' : '#102644'
-    ctx.strokeStyle = '#fff'
-    ctx.lineWidth = 3
-    ctx.beginPath()
-    ctx.arc(u, v, lift === target ? 12 : 8, 0, 2 * Math.PI)
-    ctx.fill()
-    ctx.stroke()
-    if (large && (lift === target || network.lifts.size < 10)) {
-      ctx.font = 'bold 22px sans-serif'
-      ctx.textAlign = u < w / 2 ? 'left' : 'right'
-      const dx = u + (u < w / 2 ? 18 : -18)
-      ctx.strokeText(lift.name, dx, v + 6)
-      ctx.fillStyle = '#122644'
-      ctx.fillText(lift.name, dx, v + 6)
-    }
-  }
-  ctx.translate(...pixel(r.x, r.s))
-  ctx.rotate(r.heading - angle)
-  ctx.beginPath()
-  ctx.moveTo(0, -21)
-  ctx.lineTo(17, 18)
-  ctx.lineTo(0, 12)
-  ctx.lineTo(-17, 18)
-  ctx.closePath()
-  ctx.fillStyle = '#ff5924'
-  ctx.strokeStyle = 'white'
-  ctx.lineWidth = 3
-  ctx.fill()
-  ctx.stroke()
-  ctx.restore()
+const range = (r, item) => Math.hypot(item.from.point[0] - r.x, item.from.point[1] - r.s)
+const types = {
+  chair_lift: 'Chair', cable_car: 'Cable car', gondola: 'Gondola', platter: 'Platter',
+  drag_lift: 'Drag lift', magic_carpet: 'Carpet', rope_tow: 'Rope tow',
+}
+function arrow(angle) {
+  return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8]
 }
 
 export function navigation(canvas, rider, reset) {
-  const map = $('#resort-map')
-  const search = $('#lift-search')
-  const list = $('#lift-list')
-  const board = $('#board')
-  let last, leg, active, target, route, pinned
+  const map = $('#resort-map'), overviewCanvas = map.querySelector('canvas')
+  const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
+  const title = $('#guide b'), subtitle = $('#guide small')
+  let last, leg, active, target, pinned, leaving, atlas
+  let route = [], pins = [], items = [], pistes = false
+  overview().then(value => { atlas = value; render() })
+
   function nearby() {
     const r = rider()
     return !r.air && r.course.network.boarding(r.x, r.s, target?.id)
   }
   function update(r) {
     const { network } = r.course
+    const edge = network.edges.get(r.line)
     if (last !== r || leg !== r.leg) {
-      if (last !== r || target?.exit.id === r.exit) pinned = false
+      if (last !== r || target?.exit?.id === r.exit) pinned = false
       last = r
       leg = r.leg
       active = null
-      if (!pinned) {
-        const toForet = ['hub/depart', 'hub/queue'].includes(r.exit)
-        target = network.lifts.get(toForet ? 'villeneuve/foret' : 'chantemerle/serre-chevalier')
-      }
+      if (!pinned) target = hint(network, network.edges.get(r.exit))
     }
-    const edge = network.edges.get(r.line)
-    if (active !== edge) {
+    const atExit = !!(pinned && edge?.id === r.exit && range(r, edge) < 17)
+    if (active !== edge || leaving !== atExit) {
       active = edge
-      route = edge ? [edge, ...itinerary(edge.to, target.from)] : []
+      leaving = atExit
+      if (pinned && edge?.piste === target.id) {
+        pinned = false
+        target = hint(network, edge)
+      }
+      route = directions(edge, target, atExit)
+      if (!pinned && edge && route.some(s => !s.segments)) {
+        target = hint(network, edge)
+        route = directions(edge, target)
+      }
     }
   }
   function draw(r) {
     update(r)
     const here = r.course.network.locate(r.x, r.s, r.line, r.heading)
     const lift = nearby()
-    const turn = nextTurn(route, here?.s ?? 0)
-    const first = lift || route.find(edge => !edge.segments) || target
-    const d = range(r, first)
-    const direct = Math.atan2(first.from.point[0] - r.x, first.from.point[1] - r.s) - r.heading
-    const arrow = ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(direct * 4 / Math.PI) % 8 + 8) % 8]
-    const message = turn && turn.distance < 230 && !lift
-      ? turn.arrow + ' ' + turn.name + ' · ' + distance(turn.distance)
-      : arrow + ' ' + first.name + ' · ' + distance(d)
-    $('#guide b').textContent = message
-    $('#guide small').textContent = (turn && turn.distance < 230 && !lift ? target.name + ' · ' : '') + 'Lift map'
+    const first = lift || route.find(e => !e.segments) || target
+    const along = here?.edge === route[0] ? here.s : 0
+    const turn = nextTurn(route, along, target)
+    const branch = leaving && route[0]?.segments && route[0] !== active
+    const showTurn = turn && turn.distance < 230 && !lift
+    const line = route[0]
+    const ahead = line?.segments && line.at(along + 28)
+    const [e, n] = ahead && !lift ? [ahead.e, ahead.n] : first.from.point
+    const direction = arrow(Math.atan2(e - r.x, n - r.s) - r.heading)
+    let d = -along
+    for (const edge of route) {
+      if (!edge.segments) break
+      d += edge.length
+    }
+    if (lift || !line || d < 5) d = range(r, first)
+    title.textContent = branch ? direction + ' ' + (line.sign?.[1] ?? first.name)
+      : showTurn ? turn.arrow + ' ' + turn.name + ' · ' + distance(turn.distance)
+        : direction + ' ' + first.name + ' · ' + distance(d)
+    subtitle.textContent = (showTurn || branch || first !== target ? target.name + ' · ' : '') + 'Lift map'
     board.hidden = !lift
     if (lift) $('#board span').textContent = 'Take ' + lift.name
-    drawMap(canvas, r, route, target, false)
+    miniMap(canvas, r, route, target)
+  }
+  function render(item = target) {
+    if (!map.open || !atlas) return
+    const r = rider()
+    pins = largeMap(overviewCanvas, atlas, r, directions(active, item, active?.id === r.exit && range(r, active) < 17), item, items)
+  }
+  function pin(item) {
+    target = item
+    pinned = true
+    active = null
+    map.close()
   }
   function results() {
     const r = rider()
     const { network } = r.course
     list.replaceChildren()
-    const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-    const sorted = [...network.lifts.values()].sort((a,b) => range(r,a)-range(r,b))
-    for (const lift of sorted) {
-      const area = network.catalog.sectors[lift.id.split('/')[0]]
-      if (!plain(lift.name + ' ' + area).includes(plain(search.value.trim()))) continue
+    const choices = pistes ? pisteGoals(network) : [...network.lifts.values()]
+    const needle = plain(search.value)
+    items = choices.filter(item => {
+      const area = network.catalog.sectors[item.id.split('/')[0]]
+      return plain([item.name, area, item.colour ?? types[item.type]].join(' ')).includes(needle)
+    }).sort((a,b) => range(r,a)-range(r,b))
+    for (const item of items) {
+      const area = network.catalog.sectors[item.id.split('/')[0]]
       const button = document.createElement('button')
-      button.dataset.lift = lift.id
-      button.setAttribute('aria-pressed', String(lift === target))
-      button.textContent = lift.name
+      button.dataset[pistes ? 'piste' : 'lift'] = item.id
+      button.setAttribute('aria-pressed', String(item.id === target.id))
+      button.textContent = item.name
       const detail = document.createElement('small')
-      detail.textContent = area + ' · ' + distance(range(r, lift))
+      detail.textContent = area + ' · ' + (item.colour ?? types[item.type]) + ' · ' + distance(range(r, item))
+      if (pistes) button.style.borderLeft = '6px solid ' + grades[item.colour]
       button.append(detail)
-      button.onclick = () => {
-        target = lift
-        pinned = true
-        active = null
-        map.close()
-      }
+      button.onclick = () => pin(item)
+      button.onfocus = () => render(item)
+      button.onpointerenter = e => { if (e.pointerType === 'mouse') render(item) }
       list.append(button)
     }
-    if (!list.childElementCount) list.textContent = 'No lifts found'
+    if (!items.length) list.textContent = 'No matches'
+    list.scrollTop = 0
+    render(needle && items.length ? items[0] : target)
+  }
+  function filter(showPistes) {
+    pistes = showPistes
+    $('#show-lifts').setAttribute('aria-pressed', String(!pistes))
+    $('#show-pistes').setAttribute('aria-pressed', String(pistes))
+    search.placeholder = pistes ? 'Find a piste' : 'Find a lift'
+    search.ariaLabel = search.placeholder
+    search.value = ''
+    results()
   }
   function open() {
     const r = rider()
     update(r)
     reset()
-    search.value = ''
-    results()
     map.showModal()
-    drawMap(map.querySelector('canvas'), r, route, target, true)
+    filter(false)
   }
+  function closest(event) {
+    const rect = overviewCanvas.getBoundingClientRect()
+    let nearest, limit = 16
+    for (const { x, y, item } of pins) {
+      const d = Math.hypot(event.clientX - rect.left - x, event.clientY - rect.top - y)
+      if (d < limit) {
+        nearest = item
+        limit = d
+      }
+    }
+    return nearest
+  }
+  overviewCanvas.onclick = event => {
+    const item = closest(event)
+    if (item) pin(item)
+  }
+  let hovered
+  overviewCanvas.onpointermove = event => {
+    const item = closest(event)
+    if (item === hovered) return
+    hovered = item
+    overviewCanvas.style.cursor = item ? 'pointer' : ''
+    render(item)
+  }
+  new ResizeObserver(() => render()).observe(overviewCanvas)
+  list.onpointerleave = () => render()
   map.onclose = reset
   search.oninput = results
   $('#map-close').onclick = () => map.close()
+  $('#show-lifts').onclick = () => filter(false)
+  $('#show-pistes').onclick = () => filter(true)
   map.onkeydown = e => {
     if (e.code === 'KeyL' && e.target !== search) map.close()
+    if (e.key === 'Enter' && e.target === search && items.length) pin(items[0])
   }
   return { draw, nearby, open, isOpen: () => map.open }
 }
