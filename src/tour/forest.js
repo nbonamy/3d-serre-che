@@ -38,9 +38,9 @@ export function clearings(c) {
       }
     }
   }
-  for (const { at: [e, n] } of c.network?.landmarks ?? []) {
-    for (let x = -12; x <= 12; x += 6)
-      for (let y = -12; y <= 12; y += 6) grid.add(key(e + x, n + y))
+  for (const { at: [e, n], clearance: r = 12 } of c.network?.sites ?? []) {
+    for (let x = -r; x <= r; x += 6)
+      for (let y = -r; y <= r; y += 6) if (x * x + y * y <= r * r) grid.add(key(e + x, n + y))
   }
   return (e, n) => grid.has(key(e, n))
 }

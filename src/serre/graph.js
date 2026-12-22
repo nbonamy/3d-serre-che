@@ -82,7 +82,7 @@ function spatialIndex(edges) {
 
 export function buildNetwork(catalog, survey, sample, packs) {
   const nodes = new Map(), edges = new Map(), lifts = new Map()
-  const landmarks = [], villages = []
+  const landmarks = [], features = [], villages = []
   function coordinate(id, point) {
     let [e, n] = point
     if (typeof e === 'string') {
@@ -106,9 +106,20 @@ export function buildNetwork(catalog, survey, sample, packs) {
       const point = coordinate(id, at)
       nodes.set(id, { id, point, height: sample(...point), in: [], out: [], lifts: [], arrivals: [] })
     }
+    function scenery(site) {
+      check(site.model == null || typeof site.model === 'string' && site.model, owner, 'invalid scenery model')
+      check(site.front == null || Number.isFinite(site.front), owner, 'invalid scenery bearing')
+      check(site.distant == null || typeof site.distant === 'boolean', owner, 'invalid scenery distance')
+      check(site.clearance == null || site.clearance >= 0 && site.clearance <= 500, owner, 'invalid scenery clearance')
+      return { ...site, owner, at: coordinate(owner, site.at) }
+    }
+    for (const site of pack.features ?? []) {
+      check(site.model && (site.name == null || typeof site.name === 'string'), owner, 'invalid feature')
+      features.push(scenery(site))
+    }
     for (const site of pack.landmarks ?? []) {
       check(site.name && ['hut', 'summit', 'village', 'picnic'].includes(site.type), owner, 'invalid landmark')
-      landmarks.push({ ...site, at: coordinate(owner, site.at) })
+      landmarks.push(scenery(site))
     }
     for (const [e, n, radius] of pack.villages ?? []) {
       coordinate(owner, [e, n])
@@ -183,5 +194,8 @@ export function buildNetwork(catalog, survey, sample, packs) {
     }
     return nearest
   }
-  return { catalog, nodes, edges, lifts, landmarks, villages, locate: spatialIndex(edges), boarding }
+  return {
+    catalog, nodes, edges, lifts, landmarks, features, villages, sites: [...landmarks, ...features],
+    locate: spatialIndex(edges), boarding,
+  }
 }

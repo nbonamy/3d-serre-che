@@ -11,15 +11,18 @@ const orange = [1.2, 0.17, 0.014, 8]
 // A single original type atlas covers the piste, finish and lift names.
 export function signage(course) {
   const c = document.createElement('canvas')
-  const columns = course.network ? 8 : 4
-  const rows = course.network ? 32 : 16
-  c.width = columns * 512
-  c.height = rows * 128
+  const columns = course.network ? 10 : 4
+  const rows = course.network ? 40 : 16
+  const scale = course.network ? 0.8 : 1
+  c.width = columns * 512 * scale
+  c.height = rows * 128 * scale
   const g = c.getContext('2d')
+  g.scale(scale, scale)
   const labels = new Map()
   function label(name, colour, icon, key = name) {
     if (labels.has(key)) return
     const slot = labels.size
+    if (slot >= columns * rows) throw Error('Sign atlas overflow at ' + key)
     const x = (slot % columns) * 512,
       y = Math.floor(slot / columns) * 128
     g.fillStyle = colours[colour] ?? '#102846'
@@ -78,8 +81,8 @@ export function signage(course) {
   for (const l of course.lifts) if (l.name) label(l.name)
   function panel(b, name, x, y, z, width, height) {
     const [u, v] = labels.get(name)
-    const s = 1 / c.width,
-      t = 1 / c.height
+    const s = scale / c.width,
+      t = scale / c.height
     const a = x - width / 2,
       d = x + width / 2,
       h = y - height / 2,

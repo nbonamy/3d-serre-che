@@ -8,7 +8,7 @@ const grades = {
 // Atlas keys are separate from the live label. Forêt is both a piste and a lift.
 export function labels(network, label) {
   for (const [id, { name, colour }] of Object.entries(network.catalog.pistes)) label(name, colour, '↓', id)
-  for (const { name } of network.landmarks) label(name)
+  for (const { name } of network.sites) if (name) label(name, null, null, 'site/' + name)
 }
 export function markers(b, course, panel, night) {
   const { network, ground } = course

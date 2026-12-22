@@ -32,6 +32,7 @@ export function village(b, c, night) {
         if (Math.hypot(i, j) > r || rand() < 0.23) continue
         if (c.network) {
           if (c.network.locate(e, n)) continue
+          if (c.network.sites.some(s => Math.hypot(s.at[0] - e, s.at[1] - n) < (s.clearance ?? 12) + 10)) continue
         } else {
           const p = c.locate(e, n)
           const offset = p.x - c.centre(p.s)

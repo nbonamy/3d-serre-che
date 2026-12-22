@@ -1,3 +1,4 @@
+import { scenery } from '../serre/decor.js'
 import { sceneryTiles } from '../serre/tiles.js'
 import { relief } from './terrain.js'
 import { outcrops } from './rocks.js'
@@ -15,8 +16,10 @@ export function resort(b, course, night, panel, tracks = 1, piste) {
   const props = tiles ? tiles.builder : b
   if (!tiles) forest(b, course)
   village(props, course, night)
-  if (course.network) networkMarkers(props, course, panel, night)
-  else markers(b, course, panel, night)
+  if (course.network) {
+    scenery(props, b, course, panel, night)
+    networkMarkers(props, course, panel, night)
+  } else markers(b, course, panel, night)
   const move = lifts(props, course, panel, night)
   return (model) => {
     const ground = shape(model)
