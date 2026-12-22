@@ -1,3 +1,4 @@
+import { crowd, crowdTracks } from './serre/crowd.js'
 import { tableView } from './serre/echaillon.js'
 import { wayfinding } from './directions.js'
 import { track, plume, powder } from './spray.js'
@@ -39,13 +40,17 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   const spray = powder(Math.random, weather, night, 1, piste)
   const tracks = multiplayer ? 2 : 1
   const rivalSpray = powder(Math.random, weather, night, multiplayer ? 1 : 0.24, piste)
-  let player, windowCourse, trace, opponent, rivalTrace
+  let player, windowCourse, trace, opponent, rivalTrace, visitors
   const world = {
     build() {
       const b = createModelBuilder(64, { seed: 67 })
       trace = track(b, 0, piste)
       if (multiplayer) rivalTrace = track(b, 1, piste)
-      const setup = resort(b, course, night, signs.panel, tracks, piste)
+      if (course.network) {
+        const seed = multiplayer ? 21 : Math.floor(Math.random() * 0x7fffffff)
+        visitors = crowd(b, course, weather, night, piste, tracks, seed)
+      }
+      const setup = resort(b, course, night, signs.panel, tracks + (visitors ? crowdTracks : 0), piste)
       if (!course.network) wayfinding(b, course, night, weather === 'fog')
       player = rider(b, ride)
       if (multiplayer) opponent = rider(b, ride, true)
@@ -182,6 +187,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     }`
   }
   if (multiplayer) world.rendering.sprites.capacity += 560
+  if (course.network) world.rendering.sprites.capacity += 340
   const scene = await engine.load(world, { onProgress })
   const { camera } = scene
   let lastS = 0,
@@ -206,7 +212,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     return { ...r, x: e, s: n, course: projected, board: r.board + bearing, heading: r.heading + bearing }
   }
   let showingGhost = false
-  function draw(r, t, delta, brake, ghost, other, lookout) {
+  function draw(r, t, delta, brake, ghost, other, lookout, skiTime) {
     const station = r.travelled ?? r.s
     const reset = !r.time || station < lastS || r.leg !== lastLeg || !!r.dining !== atTable
     atTable = !!r.dining
@@ -245,6 +251,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       } else if (showingGhost) scene.setTranslucentCopies([])
       showingGhost = opacity > 0
     }
+    if (visitors) extra = visitors(scene, r, other, delta, extra, lookout, skiTime)
     lastS = station
     lastLeg = r.leg
     const spread = player.animate(scene, pose, t)

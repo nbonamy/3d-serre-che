@@ -814,7 +814,8 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, lookout.isOpen() ? lookout : null)
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other,
+      lookout.isOpen() ? lookout : null, match?.heat ? match.heat.tick * dt : r.time)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }
