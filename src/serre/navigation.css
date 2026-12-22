@@ -1,9 +1,5 @@
-#slopes.explore .records-tools, body:not([data-run='explore']) :is(#guide,#board),
+body:not([data-run='explore']) :is(#guide,#board),
 [data-run='explore'] #progress, #board[hidden] {display:none}
-#slopes.explore #start {margin-left:auto}
-@media (max-width:740px) {
-  #slopes.explore #start {width:100%;justify-content:center}
-}
 #guide, #board {
   pointer-events:auto;
   position:fixed;

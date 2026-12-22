@@ -8,7 +8,7 @@
     <link rel="icon" href="/peak.svg" />
   </head>
   <body data-state="welcome">
-    <canvas aria-label="Descent on Luc Alphand"></canvas>
+    <canvas aria-label="Serre Chevalier ski area"></canvas>
     <div id="loading">
       <label for="load-progress"><img src="/peak.svg" alt="" /><span>Luc Alphand</span></label>
       <progress id="load-progress" value="0" max="1"></progress>
@@ -31,14 +31,6 @@
       </button>
     </nav>
     <dialog id="slopes" aria-labelledby="slopes-title">
-      <button id="multiplayer" aria-haspopup="dialog">
-        <svg viewBox="0 0 28 20" aria-hidden="true">
-          <path fill="#52baff" d="M18 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8m-7 8v-2C12 9 25 9 26 16v2Z"/>
-          <path fill="#ff783e" d="M10 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8m-8 8v-2C3 9 17 9 18 16v2Z"/>
-        </svg>
-        Multiplayer
-      </button>
-      <button id="leave-lobby">Leave room</button>
       <section id="setup">
         <header>
           <img src="/peak.svg" alt="" />
@@ -59,61 +51,14 @@
               >Snowmobile
             </button>
           </div>
-          <button id="close" aria-label="Back">
-            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          <button id="multiplayer" aria-haspopup="dialog">
+            <svg viewBox="0 0 28 20" aria-hidden="true">
+              <path fill="#52baff" d="M18 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8m-7 8v-2C12 9 25 9 26 16v2Z"/>
+              <path fill="#ff783e" d="M10 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8m-8 8v-2C3 9 17 9 18 16v2Z"/>
+            </svg>
+            Multiplayer
           </button>
-        </header>
-        <div class="choices">
-          <section role="group" aria-labelledby="terrain-title">
-            <header id="terrain-art">
-              <h3 id="terrain-title"><span>01</span> Starting point</h3>
-              <a id="credits" href="serre/credits.html" target="_blank" rel="noopener">Map credits</a>
-            </header>
-            <div id="routes" class="world"></div>
-          </section>
-          <section role="group" aria-labelledby="mode-title">
-            <h3 id="mode-title"><span>02</span> Mode</h3>
-            <div id="modes">
-              <button data-run="explore">Explore<small>Pistes &amp; lifts</small></button>
-              <button data-run="freeride">Freeride<small>Speed &amp; flow</small></button>
-              <button data-run="freestyle">Freestyle<small>Tricks &amp; jumps</small></button>
-              <button data-run="race">Race<small>Timed gates</small></button>
-            </div>
-          </section>
-          <section role="group" aria-labelledby="weather-title">
-            <h3 id="weather-title"><span>03</span> Weather</h3>
-            <div id="weather">
-              <button data-weather="sunny">
-                <svg viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="4.5" />
-                  <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" /></svg
-                ><span>Sunny</span>
-              </button>
-              <button data-weather="fog">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M4 11a4 4 0 0 1 3-6 6 6 0 0 1 11 2 4 4 0 0 1 3 4M2 14h13m3 0h4M5 18h16M2 22h13"
-                  /></svg
-                >Fog
-              </button>
-              <button data-weather="snow">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2 6l20 12M3 10l4-1-1-4m12 14-1-4 4-1M2 18 22 6M3 14l4 1-1 4M18 5l-1 4 4 1"
-                  /></svg
-                >Snow
-              </button>
-              <button id="night" aria-pressed="false">
-                <svg viewBox="0 0 24 24">
-                  <path d="M20 15A9 9 0 0 1 9 3a9.5 9.5 0 1 0 11 12Z" />
-                  <path d="M17 3v6m-3-3h6" />
-                </svg>
-                Night
-              </button>
-            </div>
-          </section>
-        </div>
-        <footer>
+          <button id="leave-lobby">Leave room</button>
           <div id="room-strip">
             <button id="copy-code" title="Copy room code">
               <span><small id="copy-label">Room code</small><b id="room-code"></b></span>
@@ -122,6 +67,55 @@
               </svg>
             </button>
             <span id="seats" role="status"></span>
+          </div>
+          <button id="close" aria-label="Back">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          </button>
+        </header>
+        <section id="domain" aria-label="Choose a starting point">
+          <img id="panorama" src="/serre/panorama.webp" alt="" draggable="false" fetchpriority="high" />
+          <canvas id="pistes" aria-hidden="true"></canvas>
+          <div id="villages"></div>
+          <div id="routes"></div>
+          <div id="summit-search">
+            <label>
+              <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 6 6"/></svg>
+              <input id="start-search" aria-label="Find a starting point or sector" placeholder="Find a start" type="search" autocomplete="off" />
+            </label>
+            <div id="start-results" hidden></div>
+          </div>
+          <div id="start-group" hidden></div>
+          <div id="map-tools">
+            <button id="map-in" aria-label="Zoom in">+</button>
+            <button id="map-out" aria-label="Zoom out">−</button>
+            <button id="map-fit" aria-label="Show entire resort">
+              <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+            </button>
+          </div>
+          <div id="map-links">
+            <a id="credits" href="serre/credits.html" target="_blank" rel="noopener">Map credits</a>
+            <details id="key-guide">
+              <summary>Controls</summary>
+              <div class="hints keys">
+                <span><kbd>←</kbd><kbd>→</kbd> <em class="steer">Carve</em></span>
+                <span><kbd>Shift</kbd> Switch / drift</span>
+                <span><kbd>↓</kbd> Brake</span>
+                <span><kbd>Space</kbd> <i>Jump / tuck</i></span>
+                <span class="explore-keys"><kbd>L</kbd> Map</span>
+                <span class="explore-keys"><kbd>E</kbd> Take lift</span>
+                <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
+                <span class="air-keys"><kbd>↑</kbd><kbd>↓</kbd> Flip</span>
+                <span class="air-keys">Hold in air · Release to land</span>
+              </div>
+              <div class="hints touch">Drag to carve · Hold Jump to tuck</div>
+            </details>
+          </div>
+        </section>
+        <footer>
+          <div id="selected-start" aria-live="polite">
+            <small>Starting point</small>
+            <b></b>
+            <span></span>
           </div>
           <div class="records-tools">
             <div class="best">Personal best<span id="best-name"></span><b id="record"></b></div>
@@ -132,16 +126,49 @@
               <span>Records</span>
             </button>
           </div>
-          <div class="hints keys">
-            <span><kbd>←</kbd><kbd>→</kbd> <em class="steer">Carve</em></span>
-            <span><kbd>Shift</kbd> Switch / drift</span>
-            <span><kbd>↓</kbd> Brake</span>
-            <span><kbd>Space</kbd> <i>Jump / tuck</i></span>
-            <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
-            <span class="air-keys"><kbd>↑</kbd><kbd>↓</kbd> Flip</span>
-            <span class="air-keys">Hold in air · Release to land</span>
+          <div class="choices">
+            <section role="group" aria-labelledby="mode-title">
+              <h3 id="mode-title">Mode</h3>
+              <div id="modes">
+                <button data-run="explore">Explore<small>Pistes &amp; lifts</small></button>
+                <button data-run="freeride">Freeride<small>Speed &amp; flow</small></button>
+                <button data-run="freestyle">Freestyle<small>Tricks &amp; jumps</small></button>
+                <button data-run="race">Race<small>Timed gates</small></button>
+              </div>
+            </section>
+            <section role="group" aria-labelledby="weather-title">
+              <h3 id="weather-title">Weather</h3>
+              <div id="weather">
+                <button data-weather="sunny" title="Sunny">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4.5" />
+                    <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" /></svg
+                  ><span>Sunny</span>
+                </button>
+                <button data-weather="fog" title="Fog">
+                  <svg viewBox="0 0 24 24">
+                    <path
+                      d="M4 11a4 4 0 0 1 3-6 6 6 0 0 1 11 2 4 4 0 0 1 3 4M2 14h13m3 0h4M5 18h16M2 22h13"
+                    /></svg
+                  >Fog
+                </button>
+                <button data-weather="snow" title="Snow">
+                  <svg viewBox="0 0 24 24">
+                    <path
+                      d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2 6l20 12M3 10l4-1-1-4m12 14-1-4 4-1M2 18 22 6M3 14l4 1-1 4M18 5l-1 4 4 1"
+                    /></svg
+                  >Snow
+                </button>
+                <button id="night" title="Night" aria-pressed="false">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M20 15A9 9 0 0 1 9 3a9.5 9.5 0 1 0 11 12Z" />
+                    <path d="M17 3v6m-3-3h6" />
+                  </svg>
+                  Night
+                </button>
+              </div>
+            </section>
           </div>
-          <div class="hints touch">Drag to carve · Hold Jump to tuck</div>
           <button id="start" autofocus>
             <span>Drop in</span> <svg viewBox="0 0 28 20"><path d="M1 10h25M18 2l8 8-8 8" /></svg>
           </button>

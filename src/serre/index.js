@@ -1,14 +1,9 @@
 import { decode } from '../tour/course.js'
 import { buildNetwork } from './graph.js'
 import { openCourse } from './course.js'
+import entries from './starts.json' with { type: 'json' }
 
-export const starts = {
-  serre: { name: 'Serre Chevalier', resort: 'Chantemerle', altitude: 2479, departure: 'hub/depart' },
-  foret: { name: 'Forêt', resort: 'Villeneuve', altitude: 2392, departure: 'hub/return' },
-  oree: { name: 'Orée du Bois', resort: 'Chantemerle', altitude: 2293, departure: 'hub/draye-east' },
-  aravet: { name: 'Plan de l’Aravet', resort: 'Villeneuve', altitude: 1985, departure: 'hub/queue' },
-}
-for (const [id, info] of Object.entries(starts)) info.id = id
+export const starts = Object.fromEntries(entries.map(s => [s.id, s]))
 
 async function load() {
   const asset = async name => {

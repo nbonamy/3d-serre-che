@@ -22,7 +22,8 @@ import {
 } from './run.js'
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample, trailCourse } from './arcade.js'
 import { openRecords } from './records.js'
-import { destinations, tour, courseFor } from './tour/index.js'
+import { destinations, courseFor } from './tour/index.js'
+import { startMap } from './serre/landing.js'
 import { Heat, latePointsPerSecond, winner } from './duel.js'
 import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
@@ -421,49 +422,31 @@ function setup() {
   revealRoute()
   $('#start').focus({ preventScroll: true })
 }
+const mountain = startMap(destinations, id => {
+  if (match && !match.host) return
+  pending.slope = id
+  pending.ghost = null
+  match?.choose(pending)
+  refresh()
+})
 function revealRoute() {
-  if (picker.open) {
-    $('#routes [aria-pressed=true]').scrollIntoView({ block: 'nearest' })
-  }
+  mountain.reveal()
 }
-window.addEventListener('resize', revealRoute)
 $('#slope').onclick = () => (match ? match.lobby() : setup())
 $('#change-run').onclick = () => match?.lobby()
 $('#close').onclick = () => picker.close()
 picker.oncancel = (e) => {
   if (match || !draw) e.preventDefault()
 }
-for (const slope of Object.values(destinations)) {
-  const button = document.createElement('button')
-  button.dataset.slope = slope.id
-  button.textContent = slope.name
-  if (slope.resort) {
-    button.title = slope.resort + ' · ' + slope.name
-    const location = document.createElement('span')
-    location.textContent = slope.departure ? slope.resort : 'Chantemerle · Timed descent'
-    const label = document.createElement('b')
-    label.textContent = slope.name
-    label.append(location)
-    button.replaceChildren(label)
-  }
-  const length = document.createElement('small')
-  length.textContent = distance(slope.altitude ?? slope.finish)
-  button.append(length)
-  $('#routes').append(button)
-}
 function refresh() {
   const { slope, run, weather, night, ride } = pending
   const explore = run === 'explore'
   if (explore) lastStart = slope
-  for (const button of $('#routes').children) button.hidden = !!tour[button.dataset.slope] === explore
+  mountain.update(slope)
   $('#slopes').classList.toggle('explore', explore)
-  $('#terrain-title').style.backgroundImage = 'url(setup/alphand.webp)'
-  $('#mode-title').style.backgroundImage =
-    'url(setup/' + (ride === 'board' ? '' : ride + '-') + (explore ? 'freeride' : run) + '.webp)'
   $('#modes [data-run=freestyle] small').textContent = match
     ? 'Last down −' + latePointsPerSecond + ' pts/s'
     : 'Tricks & jumps'
-  $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
   $('#weather span').textContent = night ? 'Clear' : 'Sunny'
   $('#night').setAttribute('aria-pressed', String(night))
   for (const button of picker.querySelectorAll(
