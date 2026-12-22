@@ -2,7 +2,8 @@
 // The test has no position setter, route-selection input or steering assist.
 export const outbound = ['depart', 'eftanis', 'draye-high', 'merge', 'approach', 'foret-high',
   'foret-middle', 'foret-low', 'marteau-high', 'marteau-middle', 'marteau-low', 'queue']
-export const inbound = ['return', 'merge', 'approach', 'draye-middle', 'draye-east', 'draye-low', 'vallons', 'ratier', 'cable']
+export const inbound = ['return', 'merge', 'approach', 'draye-middle', 'draye-east', 'draye-low',
+  'draye-traverse', 'draye-finish', 'vallons', 'ratier', 'cable']
 export function driver(graph, route) {
   const points = []
   for (const id of route) {
