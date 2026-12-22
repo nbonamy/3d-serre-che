@@ -1,0 +1,98 @@
+#slopes.explore .records-tools, body:not([data-run='explore']) :is(#guide,#board),
+[data-run='explore'] #progress, #board[hidden] {display:none}
+#slopes.explore #start {margin-left:auto}
+@media (max-width:740px) {
+  #slopes.explore #start {width:100%;justify-content:center}
+}
+#guide, #board {
+  pointer-events:auto;
+  position:fixed;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  border-radius:14px;
+  background:#10223cd9;
+  box-shadow:0 6px 26px #07162a28;
+  backdrop-filter:blur(8px);
+}
+#guide {
+  left:max(20px,env(safe-area-inset-left));
+  top:calc(16px + env(safe-area-inset-top));
+  text-align:left;
+  font-size:15px;
+}
+#guide:hover {background:#0d1d32}
+#guide svg {color:#ff8355}
+#guide small {display:block;font-weight:550;margin-top:3px;color:#c0d3eb}
+#board {
+  left:50%;
+  bottom:calc(108px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  background:#f5531c;
+  box-shadow:0 4px 14px #431e1740;
+  white-space:nowrap;
+  font-size:17px;
+  font-weight:800;
+}
+#resort-map {
+  margin:auto;
+  width:min(94vw,1080px);
+  height:min(90dvh,700px);
+  max-height:96dvh;
+  background:linear-gradient(148deg,#203854,#0d1b2d);
+  border:1px solid #ffffff36;
+  border-radius:22px;
+  color:white;
+  padding:20px;
+}
+#resort-map[open] {
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(240px,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+  gap:16px;
+}
+#resort-map::backdrop {background:#05121ea1;backdrop-filter:blur(8px)}
+#resort-map header {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+#map-title {font:var(--display);font-size:38px;text-transform:uppercase}
+#map-close {width:38px;height:38px;font-size:30px;border-radius:50%;background:#ffffff1a}
+#resort-map canvas {background:#dce9f2;border-radius:12px;width:100%;height:100%;object-fit:contain}
+#resort-map section {display:flex;flex-direction:column;min-height:0;gap:12px}
+#lift-search {
+  border-radius:10px;
+  border:1px solid #ffffff40;
+  color:white;
+  background:#0a1a2e;
+  padding:12px;
+  font:inherit;
+  font-size:16px;
+  user-select:text;
+}
+#lift-list {overflow:auto;touch-action:pan-y;scrollbar-width:thin}
+#lift-list button {
+  background:transparent;
+  text-align:left;
+  width:100%;
+  border-radius:9px;
+  padding:12px;
+  display:block;
+  font:inherit;
+  font-size:16px;
+}
+#lift-list button small {display:block;font-size:12px;opacity:.82;margin-top:3px}
+#lift-list button:hover {background:#294160}
+#lift-list button[aria-pressed=true] {background:#cc4312}
+@media (max-width:740px) {
+  #guide {top:14px;left:12px;padding:8px 10px;gap:7px;max-width:calc(100vw - 175px);font-size:13px}
+  #guide svg {flex-shrink:0;width:16px}
+  #board {font-size:15px;bottom:calc(95px + env(safe-area-inset-bottom))}
+  #resort-map {padding:14px}
+  #resort-map[open] {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);gap:10px}
+}
+@media (max-height:480px) {
+  #resort-map[open] {grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);grid-template-rows:auto minmax(0,1fr)}
+  #board {bottom:72px}
+}
+@media (pointer:coarse) {
+  #board kbd {display:none}
+}

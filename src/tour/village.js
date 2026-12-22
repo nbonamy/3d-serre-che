@@ -10,8 +10,8 @@ export function village(b, c, night) {
   const rand = b.random
   for (const [x, y, r] of c.terrain.village) {
     // A town across a valley only needs roof and window silhouettes.
-    const distant = c.locate(x, y)
-    if (Math.abs(distant.x) > r + 500 || distant.s > c.finish + r + 500) {
+    const distant = !c.network && c.locate(x, y)
+    if (distant && (Math.abs(distant.x) > r + 500 || distant.s > c.finish + r + 500)) {
       for (let i = -r; i <= r; i += 53)
         for (let j = -r; j <= r; j += 46) {
           if (Math.hypot(i, j) > r || rand() < 0.16) continue
@@ -30,10 +30,14 @@ export function village(b, c, night) {
         const e = x + i + rand() * 5,
           n = y + j + rand() * 5
         if (Math.hypot(i, j) > r || rand() < 0.23) continue
-        const p = c.locate(e, n)
-        const offset = p.x - c.centre(p.s)
-        if (p.s > -18 && p.s < c.finish + 72 && Math.abs(offset) < c.width(p.s, Math.sign(offset)) + 16)
-          continue
+        if (c.network) {
+          if (c.network.locate(e, n)) continue
+        } else {
+          const p = c.locate(e, n)
+          const offset = p.x - c.centre(p.s)
+          if (p.s > -18 && p.s < c.finish + 72 && Math.abs(offset) < c.width(p.s, Math.sign(offset)) + 16)
+            continue
+        }
         if (c.lifts.some((l) => l.points.some((v) => Math.hypot(v.e - e, v.n - n) < 16))) continue
         const level = c.ground(e, n)
         const steep = Math.hypot(

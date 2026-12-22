@@ -28,6 +28,7 @@ import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
+import { navigation } from './serre/navigation.js'
 import { routeMap } from './route-map.js'
 import { pisteDisplay } from './tour/piste.js'
 
@@ -49,6 +50,8 @@ let r,
   spinFinger,
   soloShift,
   switchStance = false,
+  lift = 0,
+  recover = false,
   jump = false,
   accumulator = 0,
   elapsed = 0,
@@ -67,6 +70,11 @@ const scoreboard = $('#duel-scores')
 const callout = $('#callout')
 const scoreEffect = scoreSnow($('#score-snow'), callout)
 const drawRoute = routeMap($('#route-map'))
+const guide = navigation($('#route-map'), () => r, () => {
+  clearControls()
+  if (!match) accumulator = 0
+  last = performance.now()
+})
 const showPiste = pisteDisplay($('#piste'))
 const runCaption = $('#run-caption')
 const runStat = $('#run-stat')
@@ -75,7 +83,7 @@ $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 function change(next) {
   state = body.dataset.state = next
   clearControls()
-  if (r) $('#distance').textContent = distance(r.course.finish)
+  if (r) $('#distance').textContent = distance(r.course.network ? Math.round(r.travelled) : r.course.finish)
   if (!active()) audio.silence()
   if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
   else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
@@ -114,6 +122,8 @@ function clearControls() {
   soloShift = null
   switchStance = false
   jump = false
+  lift = 0
+  recover = false
   grab = false
 }
 function pause() {
@@ -140,7 +150,8 @@ function mute() {
   $('#audio').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
 }
 function updateStats() {
-  drawRoute(r)
+  if (r.course.network) guide.draw(r)
+  else drawRoute(r)
   showPiste(r)
   const clear = canTrick(r)
   $('#grab').disabled = !clear && !r.grabbing
@@ -198,14 +209,18 @@ function updateStats() {
   callout.style.opacity = airtime ? 1 : clamp((duration - age) * 4)
   callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
   $('strong').textContent = Math.round(r.speed * 3.6)
-  $('time').textContent = park ? points(r.points) : clock(score(r))
+  $('time').textContent = r.course.network ? distance(Math.round(r.y)) : park ? points(r.points) : clock(score(r))
   const status = $('#gates')
   const penalty = $('#penalty')
   let cost = ''
   status.style.color = ''
   let caption = ''
   let stat = ''
-  if (r.mode === 'race') {
+  if (r.course.network) {
+    const { network } = r.course
+    const here = network.edges.get(r.line)
+    caption = network.catalog.sectors[here?.sector] ?? (here ? 'Liaison' : 'Off piste')
+  } else if (r.mode === 'race') {
     const split = r.next > 0 && r.time - r.split < 1.25
     stat = r.hits + ' / ' + r.course.gates.length + ' gates'
     if (split) status.style.color = r.passed ? '#aaffcb' : '#ffb18e'
@@ -235,7 +250,16 @@ function updateStats() {
 }
 $('#go').onclick = () => ride()
 $('#pause').onclick = pause
-$('#restart').onclick = () => ride(true)
+function restart() {
+  if (active() && r.course.network) recover = true
+  else ride(true)
+}
+function board() {
+  if (active() && r.course.network) lift = guide.nearby()?.number ?? 0
+}
+$('#restart').onclick = restart
+$('#board').onclick = board
+$('#guide').onclick = () => guide.open()
 $('#audio').onclick = mute
 // Track the originating key or finger. A button already held across a
 // natural takeoff must never turn its release into an accidental spin.
@@ -282,7 +306,7 @@ addEventListener('pointerdown', () => {
 })
 addEventListener('keydown', (e) => {
   if (!e.repeat) soloShift = null
-  if (picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
@@ -298,7 +322,9 @@ addEventListener('keydown', (e) => {
   }
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
-  if (c === 'KeyR') return ride(true)
+  if (c === 'KeyR') return restart()
+  if (c === 'KeyE') return board()
+  if (c === 'KeyL' && active() && r.course.network) return guide.open()
   if (c === 'Escape' || c === 'KeyP') {
     if (active() || state === 'countdown') pause()
     else if (state === 'paused') ride()
@@ -370,7 +396,8 @@ let load
 const loading = $('#load-progress')
 const picker = $('#slopes')
 const distance = (m) => m.toLocaleString('en-US') + ' m'
-let current = { ride: 'skis', slope: 'alphand', run: 'freeride', weather: 'sunny', night: false }
+let lastStart = 'serre'
+let current = { ride: 'skis', slope: lastStart, run: 'explore', weather: 'sunny', night: false }
 let pending
 $('#records').onclick = () => openRecords(pending, null, refresh)
 $('#finish-records').onclick = () => openRecords(current, finish, refreshFinish)
@@ -395,7 +422,7 @@ function setup() {
   $('#start').focus({ preventScroll: true })
 }
 function revealRoute() {
-  if (picker.open && tour[pending.slope]) {
+  if (picker.open) {
     $('#routes [aria-pressed=true]').scrollIntoView({ block: 'nearest' })
   }
 }
@@ -411,24 +438,28 @@ for (const slope of Object.values(destinations)) {
   button.dataset.slope = slope.id
   button.textContent = slope.name
   if (slope.resort) {
-    button.title = slope.resort + ' · ' + slope.country
+    button.title = slope.resort + ' · ' + slope.name
     const location = document.createElement('span')
-    location.textContent = slope.resort + '\u00a0· ' + slope.country
+    location.textContent = slope.departure ? slope.resort : 'Chantemerle · Timed descent'
     const label = document.createElement('b')
     label.textContent = slope.name
     label.append(location)
     button.replaceChildren(label)
   }
   const length = document.createElement('small')
-  length.textContent = distance(slope.finish)
+  length.textContent = distance(slope.altitude ?? slope.finish)
   button.append(length)
   $('#routes').append(button)
 }
 function refresh() {
   const { slope, run, weather, night, ride } = pending
+  const explore = run === 'explore'
+  if (explore) lastStart = slope
+  for (const button of $('#routes').children) button.hidden = !!tour[button.dataset.slope] === explore
+  $('#slopes').classList.toggle('explore', explore)
   $('#terrain-title').style.backgroundImage = 'url(setup/alphand.webp)'
   $('#mode-title').style.backgroundImage =
-    'url(setup/' + (ride === 'board' ? '' : ride + '-') + run + '.webp)'
+    'url(setup/' + (ride === 'board' ? '' : ride + '-') + (explore ? 'freeride' : run) + '.webp)'
   $('#modes [data-run=freestyle] small').textContent = match
     ? 'Last down −' + latePointsPerSecond + ' pts/s'
     : 'Tricks & jumps'
@@ -463,10 +494,11 @@ $('#rides').onclick = $('.choices').onclick = (e) => {
     const field = Object.keys(button.dataset)[0]
     if (field !== 'weather' && pending[field] !== button.dataset[field]) pending.ghost = null
     Object.assign(pending, button.dataset)
+    if (field === 'run') pending.slope = pending.run === 'explore' ? lastStart : 'alphand'
   }
   match?.choose(pending)
   refresh()
-  if (button.dataset.slope) revealRoute()
+  if (button.dataset.slope || button.dataset.run) revealRoute()
 }
 function deduction(rider, net) {
   if (rider.mode === 'freestyle') return net < rider.points ? '−' + points(rider.points - net) + ' late' : ''
@@ -602,7 +634,7 @@ async function loadRun(session) {
   const slope = destinations[id]
   $('#loading span').textContent = slope.name
   try {
-    const terrain = tour[id] ? 2 : 0
+    const terrain = 2
     loading.max = 12
     const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
     if (canceled()) return
@@ -640,7 +672,7 @@ async function loadRun(session) {
     body.dataset.run = mode
     body.dataset.slope = id
     $('#slope b').textContent = slope.name
-    $('#distance').textContent = distance(slope.finish)
+    $('#distance').textContent = distance(slope.altitude ?? slope.finish)
     current = pending
     body.dataset.ride = equipment
     const sled = equipment === 'sled'
@@ -660,6 +692,7 @@ async function loadRun(session) {
     document.title = 'Serre Chevalier · ' + slope.name
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
+      explore: 'Choose a line at the forks. Find lifts with L and board with E. R returns to your last start.',
       freeride: slope.hint,
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Drag and hold to spin or flip. Lift to land.'
@@ -693,6 +726,8 @@ function readControls() {
     flip: heldFlip || pointer?.flip || 0,
     brake: (back || !!pointer?.brake) && !r.air,
     jump,
+    lift,
+    recover,
     switchStance,
     tuck: preload != null,
     drift: held('ShiftLeft', 'ShiftRight'),
@@ -707,10 +742,12 @@ function afterTick() {
   if (!r.air && grabShifts.size) grabShifts.clear()
   switchStance = false
   jump = false
+  lift = 0
+  recover = false
 }
 function run() {
   function frame(now) {
-    if (picker.open || state === 'loading' || !draw) return requestAnimationFrame(frame)
+    if (picker.open || (guide.isOpen() && !match) || state === 'loading' || !draw) return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
     const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
@@ -730,7 +767,7 @@ function run() {
       accumulator += delta
       while (accumulator >= dt) {
         advance(r, readControls())
-        capture(r)
+        if (!r.course.network) capture(r)
         afterTick()
         accumulator -= dt
       }

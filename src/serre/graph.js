@@ -163,7 +163,7 @@ export function buildNetwork(catalog, survey, sample, packs) {
       check(distance(from.point, points[0]) <= 26, id, 'boarding area too far from lower station')
       check(distance(to.point, points.at(-1)) <= 48, id, 'exit too far from upper station')
       check(exit && exit.from === to, id, 'exit must start at the upper node')
-      const lift = { id, name: entry.name, type, points, from, to, exit, rise: to.height - from.height }
+      const lift = { id, number: lifts.size + 1, name: entry.name, type, points, from, to, exit, rise: to.height - from.height }
       lifts.set(id, lift)
       from.lifts.push(lift)
       to.arrivals.push(lift)

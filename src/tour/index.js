@@ -1,3 +1,4 @@
+import { starts, explore } from '../serre/index.js'
 import { buildTour, decode } from './course.js'
 
 // Freestyle kickers are specified in metres down the run, fraction of
@@ -53,7 +54,7 @@ export const tour = {
     ],
   },
 }
-export const destinations = tour
+export const destinations = { ...starts, ...tour }
 
 let cached
 async function read(id) {
@@ -65,6 +66,7 @@ async function read(id) {
   return data
 }
 export async function courseFor(id, mode) {
+  if (starts[id]) return explore(id)
   if (cached?.id !== id) cached = await read(id)
   return buildTour(cached, mode, tour[id])
 }

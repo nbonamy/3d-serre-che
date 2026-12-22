@@ -40,7 +40,7 @@
     {"id":"hub/marteau-high","from":"hub/marteau","to":"hub/stade","piste":"villeneuve/marteau","width":30,"path":[["a92df8d",25,31]]},
     {"id":"hub/marteau-middle","from":"hub/stade","to":"hub/melezes","piste":"villeneuve/marteau","width":36,"path":[["a92df8d",31,41]]},
     {"id":"hub/marteau-low","from":"hub/melezes","to":"hub/aravet","piste":"villeneuve/marteau","width":41,"path":[["a92df8d",41,45],[831,1366],[833,1420]]},
-    {"id":"hub/queue","from":"hub/aravet","to":"hub/foret-base","piste":null,"width":33,"path":[[859,1461],[887,1466]]},
+    {"id":"hub/queue","from":"hub/aravet","to":"hub/foret-base","piste":null,"width":33,"path":[[862,1451],[887,1459]]},
     {"id":"hub/forecourt","from":"hub/foret-base","to":"hub/lievre","piste":null,"width":23},
     {"id":"hub/melezes","from":"hub/melezes","to":"hub/champcella","piste":"chantemerle/melezes","width":35,"path":[["bba05ff",0,13]]},
     {"id":"hub/lievre-high","from":"hub/lievre","to":"hub/champcella","piste":"chantemerle/lievre-blanc","width":22,"path":[["7213076",0,21]]},

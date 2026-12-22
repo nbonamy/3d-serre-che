@@ -1,3 +1,5 @@
+import { networkGrooming } from '../serre/scenery.js'
+
 const { abs, sin, cos, floor, min, max } = Math
 const bin = (x) => floor(x / 16)
 const key = (x, y) => x * 65536 + y
@@ -6,6 +8,8 @@ const key = (x, y) => x * 65536 + y
 // those stretches once so the moving ground grids only search nearby bends.
 export function grooming(course, weather) {
   if (!course.terrain || weather === 'snow') return null
+  const surface = { id: 21, texture: 'corduroy', roughness: 0.74, relief: weather === 'fog' ? 0.009 : 0.016 }
+  if (course.network) return networkGrooming(course.network, surface)
   const { terrain, fork } = course
   const gap = course.settings.unmarked
   const bins = new Map()
@@ -80,6 +84,5 @@ export function grooming(course, weather) {
     const { e, n } = route.world(x, s)
     return map(e, n, terrain.sample(e, n, true))
   }
-  const surface = { id: 21, texture: 'corduroy', roughness: 0.74, relief: weather === 'fog' ? 0.009 : 0.016 }
   return { map, surface, contains }
 }

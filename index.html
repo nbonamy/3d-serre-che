@@ -66,7 +66,7 @@
         <div class="choices">
           <section role="group" aria-labelledby="terrain-title">
             <header id="terrain-art">
-              <h3 id="terrain-title"><span>01</span> Terrain</h3>
+              <h3 id="terrain-title"><span>01</span> Starting point</h3>
               <a id="credits" href="serre/credits.html" target="_blank" rel="noopener">Map credits</a>
             </header>
             <div id="routes" class="world"></div>
@@ -74,6 +74,7 @@
           <section role="group" aria-labelledby="mode-title">
             <h3 id="mode-title"><span>02</span> Mode</h3>
             <div id="modes">
+              <button data-run="explore">Explore<small>Pistes &amp; lifts</small></button>
               <button data-run="freeride">Freeride<small>Speed &amp; flow</small></button>
               <button data-run="freestyle">Freestyle<small>Tricks &amp; jumps</small></button>
               <button data-run="race">Race<small>Timed gates</small></button>
@@ -145,6 +146,14 @@
             <span>Drop in</span> <svg viewBox="0 0 28 20"><path d="M1 10h25M18 2l8 8-8 8" /></svg>
           </button>
         </footer>
+      </section>
+    </dialog>
+    <dialog id="resort-map" aria-labelledby="map-title">
+      <header><h2 id="map-title">Lifts</h2><button id="map-close" aria-label="Close map">×</button></header>
+      <canvas width="1080" height="800" aria-label="Piste map"></canvas>
+      <section>
+        <input type="search" id="lift-search" placeholder="Find a lift" aria-label="Find a lift" />
+        <div id="lift-list"></div>
       </section>
     </dialog>
     <dialog id="invite" aria-labelledby="invite-title">
@@ -262,6 +271,11 @@
         <div id="piste" hidden><span role="img"></span><span></span></div>
       </div>
       <canvas id="route-map" width="400" height="360" aria-hidden="true"></canvas>
+      <button id="guide" title="Find a lift (L)" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15m8-12v15"/></svg>
+        <span><b></b><small></small></span>
+      </button>
+      <button id="board" hidden><kbd>E</kbd><span></span></button>
       <div id="progress"></div>
     </aside>
     <button id="spin" class="touch" aria-label="Hold to spin" hidden>Spin</button>

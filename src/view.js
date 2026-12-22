@@ -10,7 +10,8 @@ import { rider } from './rider.js'
 import { ghostOpacity, ghostPose } from './ghost.js'
 
 export function createView(canvas) {
-  const engine = createEngine(canvas)
+  const basic = new URLSearchParams(location.search).has('basic')
+  const engine = createEngine(canvas, { mode: basic ? 'basic' : 'auto' })
   let current
   addEventListener('resize', () => current?.resize())
   return async (
@@ -44,12 +45,13 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       trace = track(b, 0, piste)
       if (multiplayer) rivalTrace = track(b, 1, piste)
       const setup = resort(b, course, night, signs.panel, tracks, piste)
-      wayfinding(b, course, night, weather === 'fog')
+      if (!course.network) wayfinding(b, course, night, weather === 'fog')
       player = rider(b, ride)
       if (multiplayer) opponent = rider(b, ride, true)
       const model = b.finish()
       windowCourse = setup(model)
-      windowCourse(0, 0, 0, -4, 0)
+      const [e, n] = course.network?.edges.get(course.departure).from.point ?? [0, 0]
+      windowCourse(n, e, e, n - 4, 0)
       return model
     },
     sky: alpineSky(terrain.sun),
@@ -79,7 +81,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
         types: { led: 29, cutout: 22, snow: 23, ice: 24, cliff: 31 },
         surfaces: [
           { id: 26, texture: 'nylon', roughness: 0.72, relief: 0.0035 },
-          { id: 25, texture: 'snow', projection: 'xz', tileSize: 1.55, roughness: 0.79, relief: 0.019 },
+          // The track mesh carries its own relief. Keep HDR within 16 samplers.
+          { id: 25, roughness: 0.79 },
         ],
       },
       snow: { tileSize: 6.8, relief: 2.65 },
@@ -181,6 +184,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   const scene = await engine.load(world, { onProgress })
   const { camera } = scene
   let lastS = 0,
+    lastLeg = 0,
     pan = 0,
     tilt = 0,
     lift = 0,
@@ -201,14 +205,16 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   }
   let showingGhost = false
   function draw(r, t, delta, brake, ghost, other) {
-    if (!r.time || r.s < lastS) {
+    const station = r.travelled ?? r.s
+    const reset = !r.time || station < lastS || r.leg !== lastLeg
+    if (reset) {
       pan = tilt = lift = rush = 0
       if (lastS > 0) scene.reset()
     }
     const pose = project(r)
     const { x: east, s: north } = pose
     const frame = course.world
-    const bearing = pose.heading - r.heading
+    const bearing = course.network ? pose.heading : pose.heading - r.heading
     const facing = pose.heading
     let extra
     if (multiplayer) {
@@ -236,8 +242,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       } else if (showingGhost) scene.setTranslucentCopies([])
       showingGhost = opacity > 0
     }
-    const reset = !r.time || r.s < lastS
-    lastS = r.s
+    lastS = station
+    lastLeg = r.leg
     const spread = player.animate(scene, pose, t)
     trace(scene, r, spread)
     spray(scene, r, t, delta, brake, spread, extra)

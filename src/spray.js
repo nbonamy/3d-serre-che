@@ -20,14 +20,17 @@ export function track(b, index = 0, piste) {
   b.patch(cross.length - 1, rows - 1, () => [0, -400, 0], [1, 1, 1, 25])
   const samples = []
   let last = 0,
+    leg,
     gap = true
   return (scene, r, spread = 0.202) => {
-    if (r.s < last || !r.time) {
+    const station = r.travelled ?? r.s
+    if (station < last || !r.time || leg !== r.leg) {
+      leg = r.leg
       if (!samples.length) return
       samples.length = 0
       last = 0
       gap = true
-    } else if (r.s - last < 0.15) return
+    } else if (station - last < 0.15) return
     const { height } = r.course
     const buried = !!(r.air || r.ice)
     // Keep the takeoff intact while airborne, and never bridge across ice.
@@ -98,7 +101,7 @@ export function track(b, index = 0, piste) {
       gap = buried
       if (samples.length > rows) samples.splice(0, samples.length - rows)
     }
-    last = r.s
+    last = station
     const { position, normal, pigment } = scene.model.geometry.attributes
     for (let i = 0; i < rows; i++) {
       const section = samples[Math.max(0, samples.length - rows + i)]

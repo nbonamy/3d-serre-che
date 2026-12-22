@@ -1569,51 +1569,16 @@ body:not([data-state='paused']) #back-menu,
   .celebrating footer { grid-area: 4 / 2 }
 }
 
-/* A route collection shares the same controls on desktop and on touch. */
+/* The start picker shares the same controls on desktop and on touch. */
 #slopes #terrain-art {
   position: relative;
   display: block;
-}
-#terrain-art div {
-  position: absolute;
-  inset: auto 5% 10px;
-  padding: 3px;
-  background: #0a192eed;
-  display: flex;
-  border: 1px solid #fff3;
-  border-radius: 9px;
-}
-#terrain-art button {
-  justify-content: center;
-  font: 650 clamp(11px, 1.05vw, 15px) 'Inter Variable', sans-serif;
-  flex: 1;
-  white-space: nowrap;
-  gap: 5px;
-  padding: 9px 3px;
-  border-radius: 6px;
-}
-#terrain-art button[aria-pressed=true] {
-  background: #344967;
-  box-shadow: none;
-  color: white;
-}
-#terrain-art button:after {
-  content: attr(data-count);
-  font-size: .82em;
-  margin: 0;
-  border: none;
-  height: auto;
-  width: auto;
-  padding: 1px 4px;
-  border-radius: 6px;
-  box-shadow: none;
-  background: #d3e2f526;
 }
 #routes [hidden] {display:none}
 #routes small {white-space: nowrap}
 #credits {
   position: absolute;
-  bottom: 60px;
+  bottom: 14px;
   right: 6%;
   color: white;
   text-underline-offset: 3px;
@@ -1634,8 +1599,8 @@ body:not([data-state='paused']) #back-menu,
 }
 #routes.world button {
   flex: 0 0 auto;
-  padding-block: 6px;
-  min-height: 47px;
+  padding-block: 3px;
+  min-height: 43px;
   gap: 6px;
 }
 #routes b {
@@ -1651,19 +1616,14 @@ body:not([data-state='paused']) #back-menu,
 }
 @media (max-width: 740px) and (orientation: portrait), (max-width: 600px) {
   #terrain-art h3 {height:100%}
-  #terrain-art div {flex-direction:column;bottom:6px}
-  #terrain-art button {padding:8px 0;white-space:nowrap}
-  #credits {bottom:82px;right:auto;left:10%}
+  #credits {bottom:12px;right:auto;left:10%}
   #routes.world {height:clamp(174px,24.5dvh,250px)}
 }
 @media (max-height:620px) and (min-width:601px){
   #slopes #terrain-title {min-height:70px}
-  #terrain-art div {bottom:4px}
-  #terrain-art button {padding:6px 0}
   #credits {top:14px;bottom:auto}
 }
 @media (max-width:600px) and (max-height:610px) {
   #routes.world {height:155px}
-  #terrain-art button {padding-block:6px}
-  #credits {bottom:73px}
+  #credits {bottom:8px}
 }

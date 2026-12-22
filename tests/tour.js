@@ -25,6 +25,7 @@ const chosen = process.argv.slice(2)
 try {
   await mkdir('.check', { recursive: true })
   await page.goto(url)
+  await page.click('[data-run=freeride]')
   const ids = await page
     .locator('#routes button:visible')
     .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))

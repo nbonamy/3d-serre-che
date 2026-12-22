@@ -23,8 +23,9 @@ export function pisteLabel(settings, sign) {
 export function pisteDisplay(element) {
   const [marker, title] = element.children
   let current
-  return ({ course, s }) => {
-    const sign = pisteAt(course, s)
+  return (r) => {
+    const { course, s } = r
+    const sign = course.piste ? course.piste(r) : pisteAt(course, s)
     if (sign === current) return
     current = sign
     element.hidden = !sign

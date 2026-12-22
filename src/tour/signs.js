@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { labels as resortLabels } from '../serre/scenery.js'
 import { gateRadius } from '../courses.js'
 
 const colours = { blue: '#005bab', black: '#121924', red: '#ce1831', green: '#0b8453' }
@@ -10,16 +11,17 @@ const orange = [1.2, 0.17, 0.014, 8]
 // A single original type atlas covers the piste, finish and lift names.
 export function signage(course) {
   const c = document.createElement('canvas')
-  const rows = 16
-  c.width = 2048
+  const columns = course.network ? 8 : 4
+  const rows = course.network ? 32 : 16
+  c.width = columns * 512
   c.height = rows * 128
   const g = c.getContext('2d')
   const labels = new Map()
-  function label(name, colour, icon) {
-    if (labels.has(name)) return
+  function label(name, colour, icon, key = name) {
+    if (labels.has(key)) return
     const slot = labels.size
-    const x = (slot % 4) * 512,
-      y = Math.floor(slot / 4) * 128
+    const x = (slot % columns) * 512,
+      y = Math.floor(slot / columns) * 128
     g.fillStyle = colours[colour] ?? '#102846'
     g.fillRect(x, y, 512, 128)
     g.lineWidth = 4
@@ -65,11 +67,12 @@ export function signage(course) {
     g.font = 'bold 56px Arial, sans-serif'
     g.textAlign = 'center'
     g.fillText(name, x + (icon ? 308 : 256), y + 68, icon ? 350 : 452)
-    labels.set(name, [x + 4, y + 4])
+    labels.set(key, [x + 4, y + 4])
   }
-  for (const [, name, colour] of course.settings.signs) label(name, colour, '↓')
+  if (course.network) resortLabels(course.network, label)
+  else for (const [, name, colour] of course.settings.signs) label(name, colour, '↓')
   for (const [, name] of course.settings.welcomes ?? []) label(name)
-  label(course.settings.finishName, 'red')
+  if (course.settings.finishName) label(course.settings.finishName, 'red')
   label(course.settings.resort, 'blue')
   label('SERRE CHEVALIER', 'blue')
   for (const l of course.lifts) if (l.name) label(l.name)

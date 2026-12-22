@@ -6,7 +6,7 @@ const { sin, cos, abs } = Math
 export function start(mode, slope, ride = 'board') {
   const course = slope.direct ?? slope
   const { launch, height } = course
-  return {
+  const rider = {
     x: 0,
     s: 0,
     y: height(0, 0),
@@ -73,6 +73,11 @@ export function start(mode, slope, ride = 'board') {
     finished: false,
     ice: false,
   }
+  if (course.network) {
+    Object.assign(rider, { leg: 0, travelled: 0 })
+    course.place(rider)
+  }
+  return rider
 }
 
 // Compare riders at the same place before and after a fork. Both lines
@@ -389,7 +394,7 @@ function carve(r, bank, brake, frame, tucking) {
   // when stopped against a bank. Limit input, never a change of map bearing.
   const pivotRate = (skis ? 2.45 : sled ? 1.9 : 2.2) * r.turn
   const rate = mix(pivotRate, side / Math.max(4, r.speed), clamp((r.speed - 4) / 5))
-  r.heading += clamp(rate * dt, Math.min(0, -1.38 - r.heading), Math.max(0, 1.38 - r.heading))
+  r.heading += r.course.network ? rate * dt : clamp(rate * dt, Math.min(0, -1.38 - r.heading), Math.max(0, 1.38 - r.heading))
   r.yawRate = (r.heading + angle - r.board) / dt
   r.board = r.heading + angle
   const load = clamp(abs(side) / 22 + 0.34 * abs(steer) + 0.48 * r.braking)
@@ -444,7 +449,7 @@ function carve(r, bank, brake, frame, tucking) {
   const push = Math.min(r.pendingBoost, 10 * r.boost * dt)
   r.pendingBoost -= push
   const next = pace + dt * (along + motor - drag - plough - stop)
-  r.speed = clamp(next * factor + push, r.finished ? 0 : 4, ceiling * factor)
+  r.speed = clamp(next * factor + push, r.finished || (r.course.network && brake) ? 0 : 4, ceiling * factor)
   // The unweighted tail still throws snow as it swings across the fall line.
   if (r.pivot) r.slip += (r.backwards ? -1 : 1) * r.speed * 0.4 * sin(stanceYaw(r))
 }
@@ -466,7 +471,7 @@ function move(r, input) {
   if (r.air) r.boost *= Math.exp(-5 * dt)
   r.stumble *= Math.exp(-4.2 * dt)
   r.braking = approach(r.braking, brake ? 1 : 0, 9, dt)
-  const edge = (r.x - centre(r.s)) / width(r.s)
+  const edge = r.course.network ? r.course.depth(r.x, r.s) : (r.x - centre(r.s)) / width(r.s)
   r.ice = icy(r.x, r.s) && !r.air
   // Crossing the groomed edge adds powder drag.
   const bank = Math.sign(edge) * clamp((abs(edge) - 0.66) / 0.34)
@@ -489,6 +494,7 @@ function move(r, input) {
   const onSnow = !r.air
   if (onSnow) {
     carve(r, bank, brake, frame, load)
+    r.course.approachStation?.(r, input)
     if (jump && before > 0) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
@@ -502,7 +508,7 @@ function move(r, input) {
     prevX = r.x
   // Cross a survey bend along the compass heading the player chose.
   const direction = r.heading + (frame?.axis == null ? 0 : frame.bearing - frame.axis)
-  const forward = r.speed * dt * Math.max(0, cos(direction))
+  const forward = r.speed * dt * (r.course.network ? cos(direction) : Math.max(0, cos(direction)))
   const side = r.speed * dt * sin(direction)
   const next = r.course.project?.(
     frame.e + forward * sin(frame.axis) + side * cos(frame.axis),
@@ -624,7 +630,20 @@ function crossGates(r, s, x) {
 export function advance(r, input) {
   if (r.finished) return
   const { s, x, course } = r
+  if (course.network && (input.lift || input.recover)) {
+    const exit = input.recover ? course.network.edges.get(r.exit) : course.boarding(r, input.lift)
+    if (exit) {
+      const { time, peak, leg, travelled } = r
+      Object.assign(r, start(r.mode, course, r.ride), { time: time + dt, peak, leg: leg + 1, travelled })
+      course.place(r, exit)
+      return
+    }
+  }
   move(r, input)
+  if (course.network) {
+    r.travelled += Math.hypot(r.x - x, r.s - s)
+    course.follow(r)
+  }
   const fork = course.fork
   if (fork && s < fork.split && r.s >= fork.split) {
     const crossing = mix(x, r.x, (fork.split - s) / (r.s - s))

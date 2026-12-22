@@ -3,6 +3,7 @@ import { outcrops } from './rocks.js'
 import { forest } from './forest.js'
 import { village } from './village.js'
 import { lifts } from './lifts.js'
+import { markers as networkMarkers } from '../serre/scenery.js'
 import { markers } from './signs.js'
 
 export function resort(b, course, night, panel, tracks = 1, piste) {
@@ -11,7 +12,8 @@ export function resort(b, course, night, panel, tracks = 1, piste) {
   if (course.fork) outcrops(b, course.fork.loop)
   forest(b, course)
   village(b, course, night)
-  markers(b, course, panel, night)
+  if (course.network) networkMarkers(b, course, panel, night)
+  else markers(b, course, panel, night)
   const move = lifts(b, course, panel, night)
   return (model) => {
     const ground = shape(model)
