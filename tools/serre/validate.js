@@ -7,7 +7,7 @@ const ids = sectors.length ? sectors : Object.keys(catalog.sectors)
 const graph = network(ids)
 const issues = []
 const covered = new Set([...graph.edges.values()].map(e => e.piste).filter(Boolean))
-const shared = ['hub/summit', 'hub/cucumelle', 'hub/prorel', 'hub/chene-aravet']
+const shared = ['hub/summit', 'hub/cucumelle', 'hub/prorel', 'hub/chene-aravet', 'hub/fangeas']
 function visit(start, reverse) {
   const seen = new Set(start.map(id => graph.nodes.get(id)))
   for (const n of seen) {
