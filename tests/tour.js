@@ -53,6 +53,7 @@ try {
   const credits = await page.request.get(new URL('terrain.html', url).href)
   assert.ok(credits.ok())
   const map = page.locator('#route-map')
+  const piste = page.locator('#piste')
   for (const id of chosen.length ? chosen : ids) {
     assert.ok((await credits.text()).includes('tour/' + id + '.json'))
     const route = page.locator('button[data-slope=' + id + ']')
@@ -79,6 +80,12 @@ try {
     const before = await metres()
     const speed = Number(await page.textContent('#pace strong'))
     assert.ok(speed > 5 && before > 3, id + ' did not advance')
+    const [, panel, colour, name = panel] = tour[id].signs[0]
+    assert.equal(await piste.locator('span:last-child').textContent(), name.replace(/^\d+ /, ''))
+    assert.equal(await piste.getByRole('img').getAttribute('data-colour'), colour)
+    const box = await piste.boundingBox()
+    const viewport = page.viewportSize()
+    assert.ok(Math.abs(box.x + box.width / 2 - viewport.width / 2) < 1 && box.y > viewport.height * 0.8)
     assert.ok(await map.isVisible(), id + ' missing route map')
     const drawn = await map.evaluate((canvas) => {
       const { width, height } = canvas
@@ -95,10 +102,22 @@ try {
     assert.ok(drawn, id + ' route map missing rider or piste')
     await page.keyboard.up('Space')
     await page.screenshot({ path: '.check/' + (target ? 'live-' : 'local-') + id + '.jpg', quality: 90 })
+    if (id === 'zermatt') {
+      await page.setViewportSize({ width: 320, height: 568 })
+      const label = await piste.boundingBox()
+      assert.ok(label.x > 0 && Math.abs(label.x + label.width / 2 - 160) < 1)
+      const pace = await page.locator('#pace').boundingBox()
+      const clock = await page.locator('time').boundingBox()
+      assert.ok(pace.x + pace.width < label.x && label.x + label.width < clock.x)
+      assert.ok(await page.locator('#gates').isHidden())
+      assert.equal(await piste.getByRole('img').textContent(), '85')
+      await page.setViewportSize(viewport)
+    }
     await page.click('#restart')
     assert.ok((await metres()) < before)
     await page.click('#pause')
     assert.ok(await map.isHidden())
+    assert.ok(await piste.isHidden())
     await page.click('#slope')
     await page.waitForSelector('#slopes[open]')
     assert.equal(await route.getAttribute('aria-pressed'), 'true')

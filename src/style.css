@@ -239,6 +239,67 @@ time {
 #stats {
   text-align: right;
 }
+#route-status {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#piste:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.36em 0.88em 0.36em 0.48em;
+  border: 1px solid #ffffff3d;
+  border-radius: 2em;
+  background: #0a1a31c9;
+  box-shadow: 0 2px 6px #05162a24;
+  font-size: clamp(14px, 1.28vw, 21px);
+  font-weight: 720;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+#piste [role='img'] {
+  --grade: #0b1018;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  border: 1.5px solid white;
+  background: var(--grade);
+  font-size: 0.68em;
+  font-weight: 850;
+  line-height: 1;
+}
+#piste [data-colour='green'] { --grade: #0eac61 }
+#piste [data-colour='blue'] { --grade: #107dec }
+#piste [data-colour='red'] { --grade: #e72c40 }
+#piste [data-symbol='square'] {
+  border-radius: 0.28em;
+  margin: 0.1em;
+  width: 1.8em;
+  height: 1.8em;
+}
+#piste :is([data-symbol='diamond'], [data-symbol='double']) {
+  width: auto;
+  gap: 0.36em;
+  padding: 0 0.4em;
+  background: none;
+  border: 0;
+}
+#piste :is([data-symbol='diamond'], [data-symbol='double'])::before,
+#piste [data-symbol='double']::after {
+  content: '';
+  width: 1.2em;
+  height: 1.2em;
+  border: 1.5px solid white;
+  background: var(--grade);
+  transform: rotate(45deg);
+}
 #route-map {
   position: fixed;
   width: clamp(136px, min(18vw, 26dvh), 236px);
@@ -668,6 +729,91 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
 }
 [data-run='freestyle'] :is(#jump, #grab, #spin):active {
   color: #ffe4a3;
+}
+
+/* Leave the hill clear on phones. The clock, speed and piste share one row. */
+@media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+  [data-state='riding'] #audio,
+  #run-caption,
+  #gates:has(#run-stat:empty),
+  #callout.gate,
+  [data-room] time {
+    display: none;
+  }
+  [data-state='riding'] nav {
+    top: calc(10px + env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+  [data-state='riding'] nav button {
+    width: 44px;
+    height: 44px;
+  }
+  aside {
+    --side: clamp(80px, 22vw, 106px);
+    padding: 8vh max(10px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+  #route-status {
+    inset-inline: calc(var(--side) + 16px);
+  }
+  #piste:not([hidden]) {
+    max-width: 100%;
+    min-width: 0;
+    font-size: clamp(11px, 3.2vw, 14px);
+    white-space: normal;
+    text-wrap: balance;
+    padding: 0.3em 0.65em 0.3em 0.38em;
+    gap: 0.4em;
+  }
+  #piste [role='img'] {
+    flex-shrink: 0;
+    font-size: max(9px, 0.68em);
+  }
+  #route-status #ghost-gap {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+  }
+  #pace, #gates {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  [data-run='race'] #gates {
+    letter-spacing: -0.02em;
+    word-spacing: -0.1em;
+  }
+  #pace, #stats {
+    text-shadow: 0 1px 4px #071526b0;
+  }
+  #pace strong {
+    font-size: 30px;
+  }
+  #stats {
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+    max-width: var(--side);
+  }
+  #stats time {
+    order: 1;
+    font-size: clamp(19px, 5.4vw, 24px);
+    white-space: nowrap;
+  }
+  #gates, #penalty:not(:empty), #stance:not(:empty) {
+    margin: 0 0 3px;
+    font-size: 10px;
+    text-wrap: balance;
+  }
+  #route-map {
+    width: clamp(100px, min(32vw, 28dvh), 128px);
+    top: calc(54px + env(safe-area-inset-top));
+  }
+  :is(#jump, #grab, #spin) {
+    width: 60px;
+    height: 60px;
+    font-size: 13px;
+  }
 }
 
 #slope,
@@ -1166,9 +1312,6 @@ body:not([data-state='paused']) #back-menu,
   display: none;
 }
 #ghost-gap {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   color: #afffff;
   border-radius: 20px;
   background: #071d3bd9;

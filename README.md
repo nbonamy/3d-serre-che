@@ -73,6 +73,8 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 
 Release the steering keys to keep your line. Turn the other way to straighten out. Read the yellow arrows ahead of each sharp turn. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
 
+On World Tour descents, the bottom center of the screen shows your current piste and its difficulty marker. At Zermatt the marker also shows the piste number.
+
 The corner map shows the next 120 metres. The orange arrow stays on the line and points in your direction of travel, even in switch. At a fork, the brighter line shows which route you're lined up for. In multiplayer, Cime is closed and both riders take Raccourci.
 
 Tap **Shift** alone on the snow to pivot into switch. Tap it again to face forward. Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.

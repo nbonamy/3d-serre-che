@@ -29,6 +29,7 @@ import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
 import { routeMap } from './route-map.js'
+import { pisteDisplay } from './tour/piste.js'
 
 const $ = (selector) => document.querySelector(selector)
 const body = document.body,
@@ -66,6 +67,9 @@ const scoreboard = $('#duel-scores')
 const callout = $('#callout')
 const scoreEffect = scoreSnow($('#score-snow'), callout)
 const drawRoute = routeMap($('#route-map'))
+const showPiste = pisteDisplay($('#piste'))
+const runCaption = $('#run-caption')
+const runStat = $('#run-stat')
 $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 
 function change(next) {
@@ -137,6 +141,7 @@ function mute() {
 }
 function updateStats() {
   drawRoute(r)
+  showPiste(r)
   const clear = canTrick(r)
   $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
@@ -183,6 +188,7 @@ function updateStats() {
   }
   const award = $('#award')
   if (award.textContent !== value) award.textContent = value
+  callout.classList.toggle('gate', !airtime && r.move === 'Gate')
   callout.classList.toggle('banked', banked)
   callout.classList.toggle('combo', combo)
   callout.classList.toggle('perfect', perfect)
@@ -197,17 +203,23 @@ function updateStats() {
   const penalty = $('#penalty')
   let cost = ''
   status.style.color = ''
+  let caption = ''
+  let stat = ''
   if (r.mode === 'race') {
     const split = r.next > 0 && r.time - r.split < 1.25
-    status.textContent = r.hits + ' / ' + r.course.gates.length + ' gates'
+    stat = r.hits + ' / ' + r.course.gates.length + ' gates'
     if (split) status.style.color = r.passed ? '#aaffcb' : '#ffb18e'
     if (split && r.splitPenalty) cost = '+' + r.splitPenalty + 's penalty'
     else if (r.pendingGates) cost = '+' + r.pendingGates * gateSeconds + 's pending'
     else if (gatePenalty(r)) cost = '+' + gatePenalty(r) + 's total'
   } else if (park) {
-    status.textContent = r.chain ? 'Combo ' + r.chain + ' · Next ×' + multiplier(r) : 'Run score'
+    caption = r.chain ? 'Combo ' + r.chain + ' · ' : 'Run score'
+    if (r.chain) stat = 'Next ×' + multiplier(r)
     if (match?.heat?.other.finished) cost = 'Rival finished · −' + latePointsPerSecond + ' pts/s'
-  } else status.textContent = r.chain > 1 ? 'Combo ×' + r.chain : r.mode
+  } else if (r.chain > 1) stat = 'Combo ×' + r.chain
+  else caption = r.mode
+  if (runCaption.textContent !== caption) runCaption.textContent = caption
+  if (runStat.textContent !== stat) runStat.textContent = stat
   if (penalty.textContent !== cost) penalty.textContent = cost
   const gap = $('#ghost-gap')
   gap.hidden = !current.ghost

@@ -69,6 +69,7 @@ try {
   releaseTexture()
   await page.waitForSelector('body[data-mode]')
   assert.equal(await state(), 'riding')
+  assert.ok(await page.locator('#piste').isHidden())
   assert.equal(await page.locator('#loading progress').evaluate((bar) => bar.position), 1)
   assert.equal(await page.locator('#loading').isVisible(), false)
   console.log('Renderer', await page.getAttribute('body', 'data-mode'))
@@ -323,6 +324,8 @@ try {
   await phone.tap('button[data-run=freestyle]')
   await phone.tap('#start')
   await phone.waitForSelector('body[data-state=riding][data-run=freestyle]')
+  assert.ok(await phone.isHidden('#audio'))
+  assert.ok(await phone.isHidden('#gates'))
   const touch = await phone.context().newCDPSession(phone)
   const { x, y } = await phone.locator('#jump').boundingBox()
   await phone.waitForFunction(
@@ -451,6 +454,8 @@ try {
   assert.equal(await phone.textContent('#move'), '180')
   assert.ok(await phone.isHidden('#callout.combo'))
   assert.equal(await phone.textContent('#gates'), 'Combo 1 · Next ×1.25')
+  assert.ok(await phone.isVisible('#run-stat'))
+  assert.ok(await phone.isHidden('#run-caption'))
   await phone.screenshot({ path: '.check/switch.jpg' })
   await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
   await phone.keyboard.down('x')
@@ -474,6 +479,7 @@ try {
   await phone.screenshot({ path: '.check/combo.jpg' })
   await checkTrickPosition(phone, true)
   await phone.keyboard.press('Escape')
+  assert.ok(await phone.isVisible('#audio'))
   // Switch courses while paused and keep the selected mode through
   // loading, takeoff and restart. The current route opens preselected.
   for (const [id, label, distance, weather, night, ride] of [

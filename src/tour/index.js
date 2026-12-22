@@ -4,6 +4,8 @@ import { slopes, zone } from '../courses.js'
 // Freestyle kickers are specified in metres down the run, fraction of
 // the piste half-width and height above the winter surface.
 // Inside lines give the entry, apex, exit and signed extra metres of powder (+ right).
+// Signs give the distance, panel text and colour. The optional fourth value
+// names the piste underfoot. A null value marks a direction sign only.
 export const tour = {
   alphand: {
     id: 'alphand',
@@ -13,7 +15,7 @@ export const tour = {
     finish: 4298,
     hint: 'Follow Pylônes down to the wide walls above Chantemerle.',
     signs: [
-      [0, 'Grand Serre', 'blue'],
+      [0, 'Grand Serre', 'blue', 'Eftanis'],
       [288, 'La Draye', 'red'],
       [1050, 'Pylônes', 'black'],
       [2420, 'Luc Alphand', 'black'],
@@ -60,12 +62,12 @@ export const tour = {
     hint: 'Take the shortcut on the left or follow Cime on the right.',
     signs: [
       [0, 'Col de l’Audzin', 'red'],
-      [152, 'Cime', 'red'],
+      [152, 'Cime', 'red', null],
       [280, 'Raccourci', 'black'],
       [940, 'Combe de Caron', 'black'],
       [1975, 'Col de l’Audzin', 'red'],
       [2715, 'Gentiane', 'blue'],
-      [2815, 'La Moutière', 'blue'],
+      [2815, 'La Moutière', 'blue', 'Traversée de la Moutière'],
       [5175, 'Musaraigne', 'green'],
       [5435, 'Combe de Thorens', 'green'],
       [5785, 'Cairn', 'blue'],
@@ -474,13 +476,13 @@ export const tour = {
     signs: [
       [0, 'Peak to Creek', 'blue'],
       [452, 'Upper Peak to Creek', 'blue'],
-      [914, 'Peak to Creek', 'blue'],
-      [1204, 'Peak to Creek', 'blue'],
+      [914, 'Peak to Creek', 'blue', null],
+      [1204, 'Peak to Creek', 'blue', null],
       [1714, 'Lower Peak to Creek', 'blue'],
       [2504, 'Lower Peak to Creek', 'blue'],
       [3704, 'Lower Peak to Creek', 'blue'],
-      [4494, 'Creekside', 'blue'],
-      [5404, 'Creekside Gondola', 'blue'],
+      [4494, 'Creekside', 'blue', null],
+      [5404, 'Creekside Gondola', 'blue', null],
     ],
     finishName: 'Creekside',
     drag: 0.00293,
@@ -557,11 +559,11 @@ export const tour = {
     finish: 4509,
     hint: 'Set up early for the left turn into the couloir.',
     signs: [
-      [0, 'East Ridge', 'black'],
+      [0, 'East Ridge', 'black', 'East Ridge Traverse'],
       [151, 'Corbet’s Couloir', 'black'],
       [455, 'Tensleep Bowl', 'black'],
       [727, 'Expert Chutes', 'black'],
-      [1110, 'Horn’s Hole', 'blue'],
+      [1110, 'Horn’s Hole', 'blue', 'Horn’s Hole Traverse'],
       [1225, 'Cirque Gully', 'blue'],
       [1595, 'Amphitheater', 'blue'],
       [2005, 'Teton Traverse', 'blue'],
@@ -569,6 +571,7 @@ export const tour = {
       [4020, 'Lower Sundance', 'blue'],
     ],
     finishName: 'Teton Village',
+    doubleBlack: ['East Ridge Traverse', 'Corbet’s Couloir', 'Expert Chutes'],
     drag: 0.00308,
     unmarked: [224, 420],
     limit: 37,
@@ -650,7 +653,7 @@ export const tour = {
     signs: [
       [0, 'ラージ  Large', 'black'],
       [719, 'センター  Center', 'red'],
-      [1340, 'Ace Hill', 'red'],
+      [1340, 'Ace Hill', 'red', null],
       [1521, 'スーパー  Super', 'black'],
       [2050, 'スーパー  Super', 'black'],
       [2598, 'スーパー  Super', 'black'],
@@ -722,8 +725,8 @@ export const tour = {
       [311, 'The Highway', 'black'],
       [826, 'Homeward Bound', 'black'],
       [997, 'Homeward Bound', 'black'],
-      [1274, 'Homeward Bowl', 'black'],
-      [1850, 'P4 Shuttle', 'black'],
+      [1274, 'Homeward Bowl', 'black', null],
+      [1850, 'P4 Shuttle', 'black', null],
     ],
     finishName: 'P4 Shuttle',
     sectionRadius: 160,
