@@ -60,6 +60,8 @@ npm run validate -- --full
 npm test
 npm run build -- --base=./
 npm run preview
+npm run smoke
+node tests/tour.js alphand
 npm run loop
 npm run loop -- --basic
 npm run loop -- --repeat=3
@@ -71,7 +73,9 @@ npm run multiplayer:test
 npm run arcade:test
 ```
 
-Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. The browser check needs Playwright Chromium. It uses a separate build, an ephemeral loopback port and read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
+Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium. Run `npx playwright install chromium` once if needed. The smoke check covers every starting point on the map, responsive layouts, off-piste recovery, keyboard and touch controls, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
+
+The loop runs in a separate build on an ephemeral loopback port with read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
 
 The repeated loop checks Chromium’s retained JavaScript heap and backing storage at the same summit after each lap. It does not measure video memory. `--snow` switches weather and `--basic` forces the fallback renderer.
 

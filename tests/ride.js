@@ -1,519 +1,316 @@
 import { driverBuild, steerToFinish } from './driving.js'
+import { starts } from '../src/serre/index.js'
+import { catalog } from './serre/data.js'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
-import { strict as assert } from 'node:assert'
-import { mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
 
-// Test one stable bundle even while the linked engine is being edited.
-await build(driverBuild)
-const server = await preview({ build: driverBuild.build, preview: { host: '127.0.0.1', port: 0 } })
+const folder = '.check/smoke'
+const outDir = folder + '/build'
+await build({ ...driverBuild, base: './', build: { outDir } })
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
+const url = server.resolvedUrls.local[0]
 const browser = await chromium.launch({
   args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 })
-const errors = []
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-const url = server.resolvedUrls.local[0]
-const state = () => page.getAttribute('body', 'data-state')
-const capture = async (name) => page.screenshot({ path: '.check/' + name + '.jpg', quality: 94 })
-async function checkTrickPosition(p, landed) {
-  const boxes = await p.evaluate(() => {
-    return ['#move', '#award'].map((selector) => {
-      const range = document.createRange()
-      range.selectNodeContents(document.querySelector(selector))
-      const box = range.getBoundingClientRect()
-      return {
-        x: box.x + box.width / 2 - innerWidth / 2,
-        left: box.left / innerWidth,
-        top: box.top / innerHeight,
-        bottom: box.bottom / innerHeight,
-      }
-    })
+const errors = new Set()
+function watch(page) {
+  page.setDefaultTimeout(16000)
+  page.on('pageerror', (e) => {
+    errors.add(e.message)
+    console.error(e.stack)
   })
-  for (const box of boxes) {
-    if (landed) {
-      assert.ok(Math.abs(box.x) <= 1, JSON.stringify(box))
-      assert.ok(box.top > 0.1 && box.bottom < 0.4, JSON.stringify(box))
-    } else {
-      assert.ok(box.left < 0.08 && box.top > 0.65, JSON.stringify(box))
-    }
-  }
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.add(r.status() + ' ' + r.url())
+  })
+  page.on('request', (req) => {
+    if (req.url().includes('/api/') || (/^https?:/.test(req.url()) && !req.url().startsWith(url)))
+      errors.add(req.url())
+  })
 }
-const key = page.keyboard
-page.on('pageerror', (e) => errors.push(e.message))
-page.on('console', (m) => {
-  if (['warning', 'error'].includes(m.type())) errors.push(m.text())
-})
-try {
-  await mkdir('.check', { recursive: true })
-  // The standalone smoke test doesn't require the local arcade server.
-  await page.route('**/api/client.js*', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: 'export const arcade = () => ({ name: "" })' }),
+const shot = (page, name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 90 })
+const settle = (page) =>
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+async function choose(page, start) {
+  await page.fill('#start-search', start.name)
+  await page.click('#start-results [data-start="' + start.id + '"]')
+  assert.equal(await page.textContent('#selected-start b'), start.name)
+  assert.equal(await page.getAttribute('#routes [aria-pressed=true]', 'data-slope'), start.id)
+}
+
+async function landing(page) {
+  await page.waitForSelector('#slopes[open]')
+  await page.waitForFunction(() => document.querySelector('#panorama').naturalWidth > 1000)
+  for (const [width, height] of [
+    [1440, 900],
+    [1175, 658],
+    [992, 720],
+    [810, 570],
+    [780, 440],
+    [665, 375],
+    [570, 344],
+    [740, 950],
+    [521, 911],
+    [390, 844],
+    [375, 724],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await settle(page)
+    const issue = await page.evaluate(() => {
+      const ui = [
+        '#start',
+        '#selected-start',
+        '#modes',
+        '#weather',
+        '#rides',
+        '#multiplayer',
+        '#slopes-title',
+        '#start-search',
+        '#credits',
+        '#map-tools',
+      ]
+      const boxes = ui
+        .map((id) => ({ ...document.querySelector(id).getBoundingClientRect().toJSON(), id }))
+        .filter((a) => a.width > 0)
+      const problems = []
+      for (const [i, a] of boxes.entries()) {
+        if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight)
+          problems.push(a.id + ' clipped')
+        for (const b of boxes.slice(i + 1)) {
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
+            problems.push([a.id, b.id])
+        }
+      }
+      const selected = document.querySelector('#routes [aria-pressed=true]')
+      const rect = selected.getBoundingClientRect()
+      if (!selected.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)))
+        problems.push('selected pin covered')
+      if (document.querySelector('#domain').clientHeight < innerHeight * 0.63) problems.push('map too short')
+      return problems
+    })
+    assert.deepEqual(issue, [], width + '×' + height + ' ' + issue)
+    if ([1440, 665, 390].includes(width)) await shot(page, 'start-' + width)
+  }
+  await page.setViewportSize({ width: 1180, height: 742 })
+  await settle(page)
+  const width = await page.locator('#panorama').evaluate((el) => el.clientWidth)
+  await page.click('#map-in')
+  await settle(page)
+  assert.ok((await page.locator('#panorama').evaluate((el) => el.clientWidth)) > width)
+  await page.click('#map-fit')
+  await page.click('.pin[data-count="+"]:visible >> nth=0')
+  await page.waitForSelector('#start-group button')
+  assert.ok((await page.locator('#start-group button').count()) > 1)
+  await page.locator('#start-group button').last().click()
+  for (const start of Object.values(starts)) await choose(page, start)
+  await page.fill('#start-search', 'Echaillon')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.textContent('#selected-start b'), starts.echaillon.name)
+  await choose(page, starts.serre)
+  console.log(
+    Object.keys(starts).length,
+    'starts, group, zoom, accent-insensitive search and 12 layouts passed',
   )
-  // Hold one real texture back to observe partial asset progress.
-  const { promise: textureReady, resolve: releaseTexture } = Promise.withResolvers()
-  await page.route('**/ice.webp', async (route) => {
-    await textureReady
+}
+
+async function explore(page) {
+  // Delay one actual gameplay asset to exercise progress and loading.
+  const gate = Promise.withResolvers()
+  await page.route('**/serre/terrain.bin', async (route) => {
+    await gate.promise
     await route.continue()
   })
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await page.waitForSelector('#slopes[open]')
-  assert.equal(await state(), 'welcome')
-  await capture('welcome')
   await page.click('#start')
-  const loading = page.getByRole('progressbar', { name: /Col d’Ambre/i })
-  await loading.waitFor({ timeout: 5000 })
-  await page.waitForFunction(() => document.querySelector('#loading progress').value > 0)
-  assert.ok(await loading.evaluate((bar) => bar.value < bar.max))
-  assert.equal(await state(), 'loading')
-  await capture('loading')
-  releaseTexture()
-  await page.waitForSelector('body[data-mode]')
-  assert.equal(await state(), 'riding')
-  assert.ok(await page.locator('#piste').isHidden())
-  assert.equal(await page.locator('#loading progress').evaluate((bar) => bar.position), 1)
-  assert.equal(await page.locator('#loading').isVisible(), false)
-  console.log('Renderer', await page.getAttribute('body', 'data-mode'))
-  await capture('ready')
-  assert.equal(await page.getAttribute('body', 'data-run'), 'freeride')
-  // Play the park and slalom in separate browser contexts alongside the real-time freeride.
-  const otherModes = Promise.all(
-    ['race', 'freestyle'].map(async (mode) => {
-      const p = await browser.newPage({ viewport: { width: 960, height: 540 } })
-      p.on('pageerror', (e) => errors.push(e.message))
-      await p.goto(url)
-      await p.click('button[data-run=' + mode + ']')
-      await p.click('#start')
-      await p.waitForSelector('body[data-state=riding][data-run=' + mode + ']')
-      if (mode === 'freestyle') {
-        await p.waitForFunction(
-          () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.031,
-        )
-        await p.keyboard.down('ShiftLeft')
-        await p.keyboard.down('Space')
-        await p.waitForFunction(
-          () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.051,
-        )
-        await p.keyboard.up('Space')
-        await p.waitForFunction(() => !document.querySelector('#spin').hidden)
-        await p.keyboard.down('ArrowLeft')
-        await p.keyboard.down('ArrowDown')
-        // Shift from the run-in must not add an unsolicited grab.
-        await p.waitForTimeout(180)
-        assert.doesNotMatch(await p.textContent('#move'), /Grab/)
-        await p.keyboard.up('ShiftLeft')
-        await p.keyboard.down('ShiftRight')
-        await p.waitForFunction(() => document.querySelector('#move').textContent.includes('Grab'))
-        assert.equal(await p.textContent('time'), '0 pts')
-        await p.screenshot({ path: '.check/grab.jpg' })
-        await p.keyboard.up('ShiftRight')
-        await p.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 337)
-        await p.keyboard.up('ArrowLeft')
-        await p.waitForFunction(
-          () => Number(document.querySelector('#move').textContent.match(/Backflip (\d+)/)?.[1]) >= 338,
-        )
-        await p.keyboard.up('ArrowDown')
-        await p.waitForFunction(() => document.querySelector('#award').textContent.includes('×1'))
-        await checkTrickPosition(p, false)
-        for (const id of ['#spin', '#grab', '#jump']) assert.ok(await p.isHidden(id))
-        await p.screenshot({ path: '.check/pending-trick.jpg' })
-        await p.waitForFunction(
-          () =>
-            document.querySelector('#move').textContent.includes('360 + Backflip + Grab') &&
-            document.querySelector('time').textContent !== '0 pts',
-          null,
-          { timeout: 4000 },
-        )
-        assert.match(await p.textContent('#award'), /\+/)
-        assert.equal(await p.textContent('#stance'), '')
-        await checkTrickPosition(p, true)
-        await p.screenshot({ path: '.check/trick.jpg' })
-        // Ride over the next kicker without popping. Let go just after
-        // contact and verify that the board stays down.
-        await p.keyboard.down('Space')
-        await p.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
-        await p.waitForFunction(() => document.querySelector('#move').textContent.startsWith('Air'))
-        await p.waitForTimeout(300)
-        await p.screenshot({ path: '.check/absorb.jpg' })
-        await p.waitForFunction(() => !document.querySelector('#move').textContent.startsWith('Air'))
-        await p.waitForTimeout(110)
-        assert.equal(await p.textContent('#jump'), 'Tuck')
-        await p.keyboard.up('Space')
-        await p.waitForTimeout(250)
-        assert.equal(await p.textContent('#jump'), 'Jump')
-        assert.equal(await p.isDisabled('#jump'), false)
-      }
-      await steerToFinish(p)
-      await p.waitForSelector('body[data-state=finished]', { timeout: 100000 })
-      console.log(mode, await p.textContent('h1'), await p.textContent('#result'))
-      if (mode === 'freestyle') {
-        assert.match(await p.textContent('#result'), /360 \+ Backflip/)
-        await p.screenshot({ path: '.check/park-finish.jpg' })
-      }
-      assert.ok(await p.isVisible('#arcade.celebrating'))
-      assert.ok(await p.isDisabled('#post-run button'))
-      await p.close()
-    }),
-  )
-  otherModes.catch((e) => errors.push(e.message))
-
-  await key.press('r')
-  await key.press('ShiftLeft')
-  await page.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
-  await page.waitForTimeout(210)
-  await capture('pivot')
-  await page.waitForTimeout(320)
-  await capture('flat-switch')
-  assert.equal(await page.textContent('#stance'), 'Switch')
-  await key.press('ShiftRight')
-  await page.waitForFunction(() => document.querySelector('#stance').textContent === '')
-  await key.down('ArrowLeft')
-  await key.press('ShiftLeft')
-  await key.up('ArrowLeft')
-  await page.waitForTimeout(100)
-  assert.equal(await page.textContent('#stance'), '')
-  await key.press('r')
-  await key.down('ShiftRight')
-  await key.down('ArrowRight')
-  await page.waitForTimeout(550)
-  const driftSpeed = Number(await page.textContent('strong'))
-  await capture('drift')
-  await key.up('ArrowRight')
-  await key.up('ShiftRight')
-  await page.waitForTimeout(100)
-  assert.equal(await page.textContent('#stance'), '')
-  await key.press('r')
-  await key.down('ArrowRight')
-  await page.waitForTimeout(550)
-  assert.ok(Number(await page.textContent('strong')) > driftSpeed + 3)
-  await page.waitForTimeout(180)
-  await capture('right')
-  await key.up('ArrowRight')
-  await key.down('Space')
-  await key.press('ShiftRight')
-  await page.waitForTimeout(540)
-  assert.equal(await page.textContent('#jump'), 'Tuck')
-  assert.equal(await page.textContent('#stance'), '')
-  await capture('tuck')
-  await key.up('Space')
-  await page.waitForTimeout(200)
-  assert.equal(await page.textContent('#jump'), 'Jump')
-  assert.equal(await page.isDisabled('#jump'), false)
-  await key.press('r')
-  await key.down('Space')
-  await page.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.06,
-  )
-  await capture('trail')
-  // Pop off the first roller so there's time to finish a full rotation
-  // after clearing the minimum height. A low direction tap must not flip.
-  await page.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.102,
-  )
-  assert.equal(await page.textContent('#jump'), 'Release')
-  await key.down('ArrowLeft')
-  await key.up('Space')
-  await page.waitForFunction(
-    () => {
-      if (document.querySelector('#jump').textContent !== 'Tuck') return false
-      for (const type of ['keydown', 'keyup'])
-        window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowDown' }))
-      return true
-    },
-    null,
-    { timeout: 1500 },
-  )
-  await page.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 35)
-  await capture('lip')
-  assert.doesNotMatch(await page.textContent('#move'), /flip/)
-  await page.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 337)
-  await key.up('ArrowLeft')
-  await capture('jump')
-  await key.press('Escape')
-  assert.equal(await state(), 'paused')
-  const paused = await page.textContent('time')
-  await page.click('#slope')
-  await page.click('button[data-weather=snow]')
-  await page.click('#night')
-  await key.press('Escape')
-  await page.waitForSelector('#slopes[open]', { state: 'hidden' })
-  assert.equal(await state(), 'paused')
-  assert.equal(await page.getAttribute('body', 'data-weather'), 'sunny')
-  assert.equal(await page.getAttribute('body', 'data-night'), 'false')
-  await page.waitForTimeout(150)
-  assert.equal(await page.textContent('time'), paused)
-  await page.click('#go')
-  await page.waitForFunction(
-    () => /^360(?: ×\d+)?$/.test(document.querySelector('#move').textContent),
-    null,
-    {
-      timeout: 2300,
-    },
-  )
-  await capture('spin-landing')
-  await key.press('h')
-  assert.equal(await page.isVisible('aside'), false)
-  await key.press('h')
-  assert.equal(await page.isVisible('aside'), true)
-  await key.press('m')
+  try {
+    await page.waitForSelector('body[data-state=loading]')
+    assert.ok(await page.getByRole('progressbar', { name: /Serre Chevalier/ }).isVisible())
+    await shot(page, 'loading')
+  } finally {
+    gate.resolve()
+  }
+  await page.waitForSelector('body[data-state=riding][data-run=explore]')
+  assert.equal(await page.locator('#load-progress').evaluate((bar) => bar.position), 1)
+  assert.ok(await page.isHidden('#loading'))
+  await page.waitForSelector('#piste')
+  const label = await page.textContent('#piste')
+  assert.match(label, /Eftanis/)
+  assert.equal(await page.getAttribute('#piste [role=img]', 'data-colour'), 'blue')
+  await page.click('#guide')
+  const map = page.locator('#resort-map')
+  assert.ok(await map.isVisible())
+  assert.equal(await page.locator('#lift-list button').count(), Object.keys(catalog.lifts).length)
+  const before = await page.evaluate(() => window.readLine())
+  await page.click('#show-pistes')
+  assert.equal(await page.locator('#lift-list button').count(), Object.keys(catalog.pistes).length)
+  await page.fill('#lift-search', 'Cucumelle')
+  await page.locator('#lift-list [data-piste="villeneuve/cucumelle"]').hover()
+  await shot(page, 'route')
+  assert.deepEqual(await page.evaluate(() => window.readLine()), before)
+  await page.locator('#lift-list [data-piste="villeneuve/cucumelle"]').click()
+  await page.waitForFunction(() => document.querySelector('#guide').textContent.includes('Cucumelle'))
+  assert.equal(await page.textContent('#piste'), label)
+  await page.keyboard.press('l')
+  await page.keyboard.press('l')
+  assert.ok(await map.isHidden())
+  await page.keyboard.press('l')
+  await page.fill('#lift-search', 'Foret')
+  await page.keyboard.press('Enter')
+  assert.ok(await map.isHidden())
+  assert.equal(await page.textContent('#piste'), label)
+  await page.keyboard.press('m')
   assert.equal(await page.getAttribute('#audio', 'aria-label'), 'Unmute')
-  await key.press('m')
-  await page.evaluate(() => {
-    let count = 0,
-      start = performance.now()
-    function tick() {
-      window.fps = (++count * 1000) / (performance.now() - start)
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  })
-  await steerToFinish(page)
-  for (const [pct, name] of [
-    [17, 'gully'],
-    [25, 'left'],
-    [37, 'forest'],
-    [58, 'ice'],
-    [78, 'pines'],
-    [94, 'last'],
-    [98, 'line'],
-  ]) {
-    await page.waitForFunction(
-      (p) => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= p / 100,
-      pct,
-      { timeout: 90000 },
-    )
-    await capture(name)
-    console.log(
-      name,
-      await page.textContent('time'),
-      await page.textContent('strong'),
-      Math.round(await page.evaluate(() => window.fps)),
-      'fps',
-    )
-  }
-  await page.waitForSelector('body[data-state=finished]', { timeout: 30000 })
-  const score = await page.textContent('h1')
-  await page.waitForTimeout(3300)
-  assert.equal(await page.textContent('h1'), score)
-  await page.waitForSelector('#arcade.celebrating[open]')
-  await page.click('#done')
-  await capture('finish')
-  console.log(await page.textContent('#result'))
-  assert.equal(await page.evaluate(() => localStorage.getItem('alpenglow.best.ambre-freeride-board')), null)
-  await page.click('#slope')
-  const boardBest = await page.textContent('#record')
-  assert.equal(boardBest, '–:––.––')
-  for (const ride of ['skis', 'sled']) {
-    await page.click('button[data-ride=' + ride + ']')
-    assert.equal(await page.textContent('#record'), '–:––.––')
-  }
-  await page.click('#close')
+  await page.keyboard.press('m')
+  // The summit piste bends east. Leaving it should drop the name while
+  // preserving the navigation target, map and normal physics.
+  await page.waitForFunction(() => !window.readLine().line)
+  const outside = await page.evaluate(() => window.readLine())
+  await page.waitForSelector('#piste', { state: 'hidden' })
+  await page.keyboard.press('l')
+  assert.ok(await map.isVisible())
+  await page.keyboard.press('l')
+  await page.waitForFunction((t) => window.readLine().time > t + 0.5, outside.time)
+  assert.ok(await page.evaluate((x) => window.readLine().travelled > x, outside.travelled))
+  await page.keyboard.down('ArrowLeft')
+  await page.waitForFunction(() => window.readLine().turn < -0.5)
+  await page.keyboard.up('ArrowLeft')
+  await page.keyboard.press('Shift')
+  await page.waitForFunction(() => document.querySelector('#stance').textContent.includes('Switch'))
+  await shot(page, 'switch')
+  await page.keyboard.press('r')
+  await page.waitForFunction(() => window.readLine().leg === 1)
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => window.readLine().air > 0)
+  await page.waitForFunction(() => window.readLine().air === 0)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('body[data-state=paused]')
+  const paused = await page.evaluate(() => window.readLine())
+  await page.waitForTimeout(125)
+  assert.deepEqual(await page.evaluate(() => window.readLine()), paused)
   await page.click('#go')
-  assert.equal(await state(), 'riding')
-  await key.press('r')
-  assert.match(await page.textContent('time'), /^0:00/)
-  await page.close()
-  const phone = await browser.newPage({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  })
-  phone.on('pageerror', (e) => errors.push(e.message))
-  await phone.goto(url)
-  await phone.waitForSelector('#slopes[open]')
-  await phone.screenshot({ path: '.check/phone.jpg' })
-  await phone.tap('button[data-run=freestyle]')
-  await phone.tap('#start')
-  await phone.waitForSelector('body[data-state=riding][data-run=freestyle]')
-  assert.ok(await phone.isHidden('#audio'))
-  assert.ok(await phone.isHidden('#gates'))
-  const touch = await phone.context().newCDPSession(phone)
-  const { x, y } = await phone.locator('#jump').boundingBox()
-  await phone.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.031,
-  )
-  await touch.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: x + 30, y: y + 30 }],
-  })
-  await phone.waitForFunction(
-    () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) >= 0.051,
-  )
-  assert.equal(await phone.textContent('#jump'), 'Release')
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
-  const controls = await phone.locator('#jump, #grab, #spin').evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const style = getComputedStyle(button)
-      return (
-        button.offsetWidth >= 44 && button.offsetHeight >= 44 && style.backgroundColor === 'rgba(0, 0, 0, 0)'
-      )
-    }),
-  )
-  assert.deepEqual(controls, [true, true, true])
-  assert.ok(await phone.isHidden('#perfect'))
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 550 }] })
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 105, y: 460 }] })
-  await phone.waitForFunction(
-    () => Number(document.querySelector('#move').textContent.match(/Frontflip (\d+)/)?.[1]) >= 344,
-  )
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await phone.waitForFunction(
-    () => document.querySelector('#move').textContent === 'Frontflip',
-    {},
-    { timeout: 1900 },
-  )
-  assert.notEqual(await phone.textContent('time'), '0 pts')
-  assert.ok(await phone.isVisible('#perfect'))
-  assert.equal(await phone.textContent('#perfect'), 'Perfect ×1.5')
-  assert.equal(await phone.textContent('#award'), '+' + (await phone.textContent('time')))
-  await checkTrickPosition(phone, true)
-  assert.ok(await phone.isHidden('#grab'))
-  assert.ok(await phone.isHidden('#spin'))
-  await phone.screenshot({ path: '.check/mobile-ride.jpg' })
-  assert.equal(await phone.getAttribute('body', 'data-state'), 'riding')
-  const earned = await phone.textContent('time')
-  await phone.tap('#jump')
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
-  assert.equal(await phone.textContent('#award'), '')
-  assert.ok(await phone.isHidden('#perfect'))
-  assert.equal(await phone.textContent('time'), earned)
-  await phone.keyboard.press('r')
-  await phone.tap('#jump')
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
-  assert.equal(await phone.isDisabled('#jump'), false)
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
-  assert.equal(await phone.textContent('time'), '0 pts')
-  // Press while tricks are still available on the way down.
-  // Tuck immediately and stay tucked through contact without a spin or rebound.
-  await phone.waitForFunction(() => document.querySelector('#move').textContent === 'Air · 0.9s')
-  assert.ok(await phone.isVisible('#spin'))
-  await phone.keyboard.down('Space')
-  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck', null, {
-    timeout: 150,
-  })
-  assert.match(await phone.textContent('#move'), /^Air ·/)
-  await phone.waitForTimeout(700)
-  assert.equal(await phone.textContent('#jump'), 'Tuck')
-  await phone.keyboard.up('Space')
-  await phone.waitForTimeout(150)
-  assert.equal(await phone.textContent('#jump'), 'Jump')
-  assert.doesNotMatch(await phone.textContent('#move'), /360|landing/)
-  assert.equal(await phone.textContent('time'), '0 pts')
-  await otherModes
-  // Keep the grab through touchdown. Only the result and its snow move
-  // to the centre, and restarting mid-effect must leave a clean HUD.
-  await phone.tap('#restart')
-  await phone.waitForSelector('#grab:enabled')
-  const grab = await phone.locator('#grab').boundingBox()
-  await touch.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: grab.x + grab.width / 2, y: grab.y + grab.height / 2 }],
-  })
-  await phone.waitForFunction(() => document.querySelector('#award').textContent.includes('×1'))
-  await checkTrickPosition(phone, false)
-  await phone.waitForSelector('#callout.lost')
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  assert.equal(await phone.textContent('#move'), 'Rough landing')
-  assert.match(await phone.textContent('#award'), /^[1-9][\d,]* pts$/)
-  assert.equal(await phone.textContent('time'), '0 pts')
-  await checkTrickPosition(phone, true)
-  await phone.waitForFunction(() => {
-    const c = document.querySelector('#score-snow')
-    return (
-      !c.hidden &&
-      c
-        .getContext('2d')
-        .getImageData(0, 0, c.width, c.height)
-        .data.some((v) => v > 0)
-    )
-  })
-  await phone.waitForTimeout(170)
-  await phone.screenshot({ path: '.check/rough-landing.jpg' })
-  // The title fades with the final digit. The remaining snow drifts away on its own.
-  await phone.waitForFunction(() => getComputedStyle(document.querySelector('#move')).opacity === '0', null, {
-    timeout: 1800,
-  })
-  assert.ok(await phone.isVisible('#score-snow'))
-  assert.equal(await phone.locator('#callout').evaluate((el) => el.style.opacity), '1')
-  await phone.tap('#restart')
-  assert.ok(await phone.isHidden('#score-snow'))
-  assert.equal(await phone.textContent('#award'), '')
-  assert.ok(await phone.isHidden('#spin'))
-  await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
-  const spin = await phone.locator('#spin').boundingBox()
-  await touch.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: spin.x + 32, y: spin.y + 32 }],
-  })
-  await phone.waitForFunction(
-    () => Number(document.querySelector('#move').textContent.match(/(\d+)°/)?.[1]) >= 162,
-  )
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await phone.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
-  assert.equal(await phone.textContent('#move'), '180')
-  assert.ok(await phone.isHidden('#callout.combo'))
-  assert.equal(await phone.textContent('#gates'), 'Combo 1 · Next ×1.25')
-  assert.ok(await phone.isVisible('#run-stat'))
-  assert.ok(await phone.isHidden('#run-caption'))
-  await phone.screenshot({ path: '.check/switch.jpg' })
-  await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
-  await phone.keyboard.down('x')
-  await phone.waitForFunction(
-    () => Number(document.querySelector('#move').textContent.match(/(\d+)°/)?.[1]) >= 162,
-  )
-  await phone.keyboard.up('x')
-  await phone.waitForFunction(() => document.querySelector('#move').textContent === 'Switch 180')
-  assert.equal(await phone.textContent('#stance'), '')
-  assert.equal(await phone.textContent('#gates'), 'Combo 2 · Next ×1.5')
-  const readAward = async () => parseInt((await phone.textContent('#award')).replaceAll(',', ''))
-  const firstScore = await readAward()
-  const total = await phone.textContent('time')
-  assert.ok(firstScore > 0)
-  await phone.waitForSelector('#callout.combo', { timeout: 1600 })
-  assert.ok(await phone.isHidden('#perfect'))
-  assert.equal(await phone.textContent('#move'), 'Combo ×1.25')
-  const finalScore = await readAward()
-  assert.ok(Math.abs(finalScore - firstScore * 1.25) < 1)
-  assert.equal(await phone.textContent('time'), total)
-  await phone.screenshot({ path: '.check/combo.jpg' })
-  await checkTrickPosition(phone, true)
-  await phone.keyboard.press('Escape')
-  assert.ok(await phone.isVisible('#audio'))
-  // Switch courses while paused and keep the selected mode through
-  // loading, takeoff and restart. The current route opens preselected.
-  for (const [id, label, distance, weather, night, ride] of [
-    ['cape', 'Black Cape', '2,400 m', 'sunny', true, 'sled'],
-    ['birch', 'Silver Birch', '1,740 m', 'snow', true, 'skis'],
-    ['gorge', 'Echo Gorge', '1,920 m', 'fog', false, 'board'],
-    ['bell', 'Bellfall', '1,780 m', 'snow', false, 'sled'],
+  await page.waitForFunction((t) => window.readLine().time > t, paused.time)
+  await page.click('#pause')
+  await page.click('#slope')
+  console.log('Loading, lift and piste maps, switch, recovery, jump and pause passed')
+}
+
+async function touch(page) {
+  await page.goto(url + '?basic')
+  for (const [start, weather, night, ride] of [
+    [starts.prorel, 'snow', false, 'skis'],
+    [starts.yret, 'fog', false, 'board'],
+    [starts.foret, 'sunny', true, 'sled'],
   ]) {
-    await phone.tap('#slope')
-    assert.equal(await phone.locator('#routes [aria-pressed=true]').count(), 1)
-    await phone.getByRole('button', { name: new RegExp(label) }).tap()
-    await phone.tap('button[data-ride=' + ride + ']')
-    assert.equal(await phone.locator('#rides [aria-pressed=true]').count(), 1)
-    await phone.tap('button[data-weather=' + weather + ']')
-    if ((await phone.getAttribute('#night', 'aria-pressed')) !== String(night)) await phone.tap('#night')
-    await phone.tap('#start')
-    await phone.waitForSelector('body[data-state=riding][data-slope=' + id + ']')
-    assert.equal(await phone.getAttribute('body', 'data-ride'), ride)
-    assert.equal(await phone.textContent('#jump'), ride === 'sled' ? 'Gas' : 'Jump')
-    assert.equal(await phone.getAttribute('body', 'data-weather'), weather)
-    assert.equal(await phone.getAttribute('body', 'data-night'), String(night))
-    assert.equal(await phone.textContent('#distance'), distance)
-    assert.equal(await phone.getAttribute('body', 'data-run'), 'freestyle')
-    await phone.waitForFunction(
-      () => Number(document.querySelector('#progress').style.transform.slice(7, -1)) > 0.015,
-    )
-    await phone.screenshot({ path: '.check/' + id + '-ride.jpg' })
-    await phone.tap('#restart')
-    assert.equal(await phone.getAttribute('body', 'data-slope'), id)
-    assert.equal(await phone.getAttribute('body', 'data-ride'), ride)
-    await phone.tap('#pause')
-    console.log(id, distance, await phone.getAttribute('body', 'data-mode'))
+    await choose(page, start)
+    await page.tap('#rides [data-ride=' + ride + ']')
+    await page.tap('#weather [data-weather=' + weather + ']')
+    if ((await page.getAttribute('#night', 'aria-pressed')) !== String(night)) await page.tap('#night')
+    await page.tap('#start')
+    await page.waitForSelector('body[data-state=riding][data-slope="' + start.id + '"]')
+    const data = await page.evaluate(() => ({ ...document.body.dataset }))
+    assert.equal(data.mode, 'basic')
+    assert.equal(data.ride, ride)
+    assert.equal(data.weather, weather)
+    assert.equal(data.night, String(night))
+    assert.ok(await page.isVisible('#jump'))
+    assert.ok(await page.isVisible('#guide'))
+    assert.ok(await page.isVisible('#piste'))
+    await shot(page, 'phone-' + start.id)
+    const cdp = await page.context().newCDPSession(page)
+    const finger = (type, x, y) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y }] })
+    await finger('touchStart', 150, 320)
+    await finger('touchMove', 260, 320)
+    await page.waitForFunction(() => window.readLine().turn > 0.5)
+    await finger('touchMove', 150, 420)
+    const speed = await page.evaluate(() => window.readLine().speed)
+    await page.waitForFunction((before) => window.readLine().speed < before - 0.8, speed)
+    await finger('touchEnd')
+    await cdp.detach()
+    await page.tap('#restart')
+    await page.waitForFunction(() => window.readLine().leg === 1)
+    await page.tap('#guide')
+    await page.waitForSelector('#resort-map[open]')
+    await page.tap('#map-close')
+    await page.tap('#pause')
+    await page.tap('#slope')
   }
-  assert.deepEqual(errors, [])
+  console.log('Touch drag, brake and restart in snow, fog and night with all three rides passed')
+}
+
+async function park(page) {
+  await page.clock.install()
+  await page.goto(url + '?basic')
+  await page.tap('#modes [data-run=freestyle]')
+  await page.tap('#start')
+  await steerToFinish(page)
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 200))
+  const tick = () => page.clock.fastForward(50)
+  const cdp = await page.context().newCDPSession(page)
+  const hold = async (id) => {
+    const b = await page.locator(id).boundingBox()
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }],
+    })
+  }
+  const release = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await hold('#jump')
+  for (let i = 0; i < 620; i++) {
+    await tick()
+    if (
+      (await page.textContent('#jump')) === 'Release' &&
+      (await page.evaluate(() => window.readLine().s)) > 210
+    )
+      break
+  }
+  assert.equal(await page.textContent('#jump'), 'Release')
+  await release()
+  for (let i = 0; i < 40 && (await page.isHidden('#spin')); i++) await tick()
+  assert.ok(await page.isVisible('#spin'))
+  await hold('#spin')
+  for (let i = 0; i < 25; i++) {
+    await tick()
+    if (parseInt(await page.textContent('#move')) >= 160) break
+  }
+  await release()
+  for (let i = 0; i < 50 && (await page.evaluate(() => window.readLine().air)) > 0; i++) await tick()
+  await shot(page, 'park')
+  assert.match(await page.textContent('#move'), /180/)
+  assert.notEqual(await page.textContent('time'), '0 pts')
+  assert.ok(await page.isHidden('#grab'))
+  assert.ok(await page.isHidden('#spin'))
+  await cdp.detach()
+  console.log('Freestyle touch takeoff, rotation, landing and score on Luc Alphand passed')
+}
+
+let page
+try {
+  page = await browser.newPage()
+  watch(page)
+  await page.goto(url)
+  await landing(page)
+  await explore(page)
+  await page.close()
+  page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  watch(page)
+  await touch(page)
+  await park(page)
+  assert.deepEqual([...errors], [])
+} catch (error) {
+  if (page && !page.isClosed()) {
+    await shot(page, 'failure')
+    console.error(
+      await page
+        .evaluate(() => [
+          document.body.dataset,
+          document.querySelector('#move').textContent,
+          window.readLine?.(),
+        ])
+        .catch(() => null),
+    )
+  }
+  throw error
 } finally {
   await browser.close()
   await server.close()

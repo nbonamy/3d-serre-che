@@ -59,7 +59,7 @@ export function navigation(canvas, rider, reset) {
     const here = r.course.network.locate(r.x, r.s, r.line, r.heading)
     const lift = nearby(), dining = r.course.canDine(r)
     const first = lift || route.find(e => !e.segments) || target
-    const along = here?.edge === route[0] ? here.s : 0
+    const along = here && here.edge === route[0] ? here.s : 0
     const turn = nextTurn(route, along, target)
     const branch = leaving && route[0]?.segments && route[0] !== active
     const showTurn = turn && turn.distance < 230 && !lift
@@ -177,8 +177,13 @@ export function navigation(canvas, rider, reset) {
   $('#show-lifts').onclick = () => filter(false)
   $('#show-pistes').onclick = () => filter(true)
   map.onkeydown = e => {
-    if (e.code === 'KeyL' && e.target !== search) map.close()
-    if (e.key === 'Enter' && e.target === search && items.length) pin(items[0])
+    e.stopPropagation()
+    if (e.code === 'KeyL' && e.target !== search && !e.repeat) map.close()
+    if (e.key === 'Enter' && e.target === search && items.length) {
+      // Returning focus to the map button must not activate it again.
+      e.preventDefault()
+      pin(items[0])
+    }
   }
   return { draw, nearby, open, close: () => map.close(), isOpen: () => map.open }
 }
