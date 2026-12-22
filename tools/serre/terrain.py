@@ -15,8 +15,8 @@ from relief import winter
 from sources import Coordinates, glo_grid, ign
 
 TILE = 64
-BOUNDS = [-5400, -2750, 6900, 7400]
-SPEC = dict(bounds=BOUNDS, treeline=2220, sun=[-0.84, 0.41, -0.36], forest=1, sight=11500)
+BOUNDS = [-6300, -3300, 8450, 8400]
+SPEC = dict(bounds=BOUNDS, treeline=2220, sun=[-0.84, 0.41, -0.36], forest=1, sight=17400, resolution=4096)
 
 
 def blocks(step, bounds):
@@ -41,7 +41,7 @@ def bake():
     centre = np.asarray([BOUNDS[:2], BOUNDS[2:]])
     meta["map"] = winter("serre", SPEC, coord, centre, ground, canopy, None)
     all_tiles = []
-    for step, box, units in [(4, [-5120, -2560, 6656, 7168], 32),
+    for step, box, units in [(4, [-6144, -3072, 8192, 8192], 32),
                              (32, [-11000, -8000, 12000, 13000], 8),
                              (128, [-22600, -20200, 24000, 24400], 4)]:
         tiles = blocks(step, box)

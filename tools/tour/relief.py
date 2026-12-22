@@ -17,7 +17,7 @@ def sat(x):
 
 
 def winter(name, spec, coord, centre, ground, trees, land):
-    resolution = 2048
+    resolution = spec.get("resolution", 2048)
     low, high = centre.min(axis=0), centre.max(axis=0)
     origin = np.rint((low + high) * 0.5)
     step = np.ceil((2 * spec.get("sight", 11200) + (high - low).max()) / resolution)
