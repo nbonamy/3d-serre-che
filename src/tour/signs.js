@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { BufferGeometry, CircleGeometry, Float32BufferAttribute } from 'three'
 import { labels as resortLabels } from '../serre/scenery.js'
 import { gateRadius } from '../courses.js'
 
@@ -27,6 +27,11 @@ export function signage(course) {
       y = Math.floor(slot / columns) * 128
     g.fillStyle = colours[colour] ?? '#102846'
     g.fillRect(x, y, 512, 128)
+    if (icon === 'round') {
+      roundel(g, x, y, name)
+      labels.set(key, [x + 4, y + 4, true])
+      return
+    }
     g.lineWidth = 4
     g.strokeStyle = 'white'
     g.beginPath()
@@ -49,10 +54,10 @@ export function signage(course) {
       g.arc(x + 73, y + 64, 40, 0, Math.PI * 2)
       g.fill()
       g.fillStyle = colours[colour] ?? '#102846'
-      if (icon === '↖' || icon === '↗') {
+      if (icon === '↖' || icon === '↗' || icon === '↑') {
         g.save()
         g.translate(x + 73, y + 64)
-        g.rotate(icon === '↖' ? -Math.PI / 4 : Math.PI / 4)
+        g.rotate(icon === '↖' ? -Math.PI / 4 : icon === '↗' ? Math.PI / 4 : 0)
         g.beginPath()
         g.moveTo(0, -31)
         g.lineTo(-25, 0)
@@ -80,9 +85,18 @@ export function signage(course) {
   label('SERRE CHEVALIER', 'blue')
   for (const l of course.lifts) if (l.name) label(l.name)
   function panel(b, name, x, y, z, width, height) {
-    const [u, v] = labels.get(name)
+    const [u, v, round] = labels.get(name)
     const s = scale / c.width,
       t = scale / c.height
+    if (round) {
+      const disc = new CircleGeometry(width / 2, 18).translate(x,y,z)
+      const { uv } = disc.attributes
+      for (let i=0; i<uv.count; i++) {
+        uv.setXY(i, (u + 504*uv.getX(i))*s, 1 - (v + 120*(1-uv.getY(i)))*t)
+      }
+      b.emit(disc, [1.15, 1.15, 1.15, 30])
+      return
+    }
     const a = x - width / 2,
       d = x + width / 2,
       h = y - height / 2,
@@ -262,4 +276,55 @@ function finishArch(b, c, panel, at) {
     panel(b, name, 0, high, face, name.length > 20 ? 13 : 7.45, 1.93)
     for (const k of [-1, 1]) if (w > 12) panel(b, 'SERRE CHEVALIER', k * (w - 5), high, face, 6.1, 1.52)
   })
+}
+
+// Circular piste marker with a name on the rim and a mountain motif.
+// The atlas uses rectangular slots, so undo the horizontal squeeze here.
+function roundel(g, x, y, name) {
+  g.save()
+  g.translate(x + 256, y + 64)
+  g.scale(4.2, 1)
+  g.fillStyle = g.strokeStyle = '#fff'
+  g.lineWidth = 2.8
+  g.beginPath()
+  g.arc(0, 0, 55, 0, Math.PI * 2)
+  g.stroke()
+  const letters = Array.from(name.toUpperCase())
+  g.font = 'bold 15px Arial, sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const widths = letters.map(l => (g.measureText(l).width + 1) / 42)
+  const span = widths.reduce((a,b) => a+b, 0)
+  const squeeze = Math.min(1, 3.44 / span)
+  g.rotate(-span * squeeze / 2)
+  letters.forEach((letter, i) => {
+    const half = widths[i] * squeeze / 2
+    g.rotate(half)
+    g.save()
+    g.scale(squeeze,1)
+    g.fillText(letter, 0, -42)
+    g.restore()
+    g.rotate(half)
+  })
+  g.rotate(-span * squeeze / 2)
+  g.lineWidth = 5
+  g.lineJoin = 'round'
+  g.beginPath()
+  g.moveTo(-36,22)
+  g.lineTo(-12,-19)
+  g.lineTo(1,2)
+  g.lineTo(13,-11)
+  g.lineTo(36,22)
+  g.lineTo(-36,22)
+  g.stroke()
+  g.beginPath()
+  g.moveTo(-22,0)
+  g.lineTo(-13,4)
+  g.lineTo(-6,-1)
+  g.lineTo(6,11)
+  g.stroke()
+  g.beginPath()
+  g.arc(11,-22,5,0,Math.PI*2)
+  g.fill()
+  g.restore()
 }

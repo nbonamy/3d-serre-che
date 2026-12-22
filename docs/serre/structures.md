@@ -11,3 +11,9 @@ The models are original approximations of the buildings and machinery. [Local wi
 
 [lifts]: https://www.skiresort.fr/domaine-skiable/serre-chevalier-briancon-chantemerle-villeneuve-la-salle-le-monetier-les-bains/remontees-mecaniques/
 [mea]: https://www.lasallelesalpes.net/system/resources/W1siZiIsIjIwMjUvMDkvMTAvMTcvNDgvMzQvNmYxNmI4MzgtNWQ0MC00NTIyLWFiODMtMjgwOTdkNjZiMjIxL1LDqWdsZW1lbnQgZGUgY29uc3VsdGF0aW9uIFZGIC0gQXBwZWwgYWAgcHJvamV0cyAtIFJlc3RhdXJhbnQgZCdhbHRpdHVkZSAtIE3DqWEucGRmIl1d/R%C3%A9glement%20de%20consultation%20VF%20-%20Appel%20a%60%20projets%20-%20Restaurant%20d%27altitude%20-%20M%C3%A9a.pdf#page=74
+
+## Trail furniture
+
+The [winter photo series](https://www.nevasport.com/reportajes/art/54950/Conociendo-Serre-Che/comentarios/recientes/) shows stacks of coloured arrows and round piste markers. The game places the stacks in a clear shoulder ahead of a decision, using the same ordered branches as the route planner. A dark blade indicates a service such as a lift or L’Échaillon. The roundels use an original mountain design in place of unknown marker numbers. Exposed bends have short runs of open red safety mesh. Dimensions and placement are for legibility and clear sightlines.
+
+The game tracks three different things separately. Only a named ski edge can change the piste name and grade. Direction blades and local signs use their own texture keys, even when the name matches a piste. The lift prompt only appears inside a loading pen.
