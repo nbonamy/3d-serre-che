@@ -148,16 +148,19 @@ export function plume() {
 // particles beyond the camera and fade them through the near plane.
 function snowfall(sprites, r, t) {
   const wrap = (n, period) => n - period * Math.floor(n / period)
+  const open = !!r.course.network
   for (let i = 0; i < 1150; i++) {
-    const d = wrap(17.317 * i - r.s, 29) - 4
+    const d = wrap(17.317 * i - r.s, 29) - (open ? 14.5 : 4)
     const u = wrap(7.927 * i - r.x + 1.65 * t + Math.sin(i + t), 30) - 15
-    const h = wrap(5.861 * i - r.y - (1.36 + 0.53 * sin(i * 3.1)) * t + d * 0.32, 15) - 4
+    const fall = open ? 0 : d * 0.32
+    const h = wrap(5.861 * i - r.y - (1.36 + 0.53 * sin(i * 3.1)) * t + fall, 15) - 4
+    const fade = open ? clamp((14.5 - abs(d)) / 3) : clamp((d + 4) * 0.46) * clamp((25 - d) / 8)
     sprites.push({
       x: r.x + u,
-      y: r.y + h - d * 0.32,
+      y: r.y + h - fall,
       z: -r.s - d,
       size: 0.022 + 0.039 * (0.5 + 0.5 * sin(i * 8.6)) ** 2,
-      opacity: 0.87 * clamp((d + 4) * 0.46) * clamp((25 - d) / 8) * clamp((15 - abs(u)) / 3),
+      opacity: 0.87 * fade * clamp((15 - abs(u)) / 3),
       aspect: 0.78,
       rotation: 0.6,
       textured: false,
@@ -166,12 +169,15 @@ function snowfall(sprites, r, t) {
 }
 
 export function powder(random = Math.random, weather = 'sunny', night = false, density = 1, piste) {
-  let particles = [],
+  let particles = [], leg,
     last = 0
   return (scene, r, t, delta, brake, spread = 0.202, extra) => {
     const { height } = r.course
     const dt = r.time - last
-    if (dt < 0 || dt >= 0.2) particles = []
+    if (dt < 0 || dt >= 0.2 || leg !== r.leg) particles = []
+    leg = r.leg
+    const open = !!r.course.network
+    const east = sin(r.heading), north = cos(r.heading)
     last = r.time
     const speed = r.speed / 23
     // Open ridges catch low sunlight. In the lee of the trees
@@ -244,7 +250,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
         })
       }
     }
-    particles = particles.filter((p) => p.age < p.life && p.z < 6 - r.s)
+    particles = particles.filter((p) => p.age < p.life && (open || p.z < 6 - r.s))
     for (const p of particles) {
       p.age += delta
       const decay = Math.exp(-(p.textured ? 3.5 : 1.75) * delta)
@@ -258,10 +264,10 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
         p.size += delta * (p.curl ? 1.53 : 5.2)
         p.rotation += delta * (p.curl ? 0.4 : 2)
       }
-      const depth = 4.25 - r.s - p.z
-      const trail = p.z + r.s
+      const trail = open ? (p.z + r.s) * north - (p.x - r.x) * east : p.z + r.s
+      const depth = 4.25 - trail
       const lens = clamp((3.72 - trail) / 2.34)
-      const spread = abs(p.x - r.x + trail * sin(r.heading * 0.57))
+      const spread = open ? abs((p.x - r.x) * north + (p.z + r.s) * east) : abs(p.x - r.x + trail * sin(r.heading * 0.57))
       const veil = p.textured
         ? (p.curl ? 0.82 : 0.09 + 0.91 * clamp(spread / 0.9)) * lens * lens
         : clamp(depth / 1.45)
@@ -273,12 +279,16 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
     const sprites = particles.slice(-1550)
     if (extra) sprites.push(...extra)
     // Wisps across the run and individual spindrift crystals.
+    function drift(s, offset) {
+      if (!open) return [r.course.centre(r.s + s) + offset, r.s + s]
+      return [r.x + east * s + north * offset, r.s + north * s - east * offset]
+    }
     for (let i = 0; i < 24; i++) {
-      const s = ((i * 17.2 - r.s + 24000) % 120) + 10
+      const s = ((i * 17.2 - (r.travelled ?? r.s) % 120 + 24000) % 120) + 10
+      const [x, n] = drift(s, sin(i * 4.37 + t * 0.15) * 23)
       sprites.push({
-        x: r.course.centre(r.s + s) + sin(i * 4.37 + t * 0.15) * 23,
-        y: height(r.course.centre(r.s + s), r.s + s) + 2 + sin(t + i) * 1.5,
-        z: -r.s - s,
+        x, y: height(open ? x : r.course.centre(n), n) + 2 + sin(t + i) * 1.5,
+        z: -n,
         size: 5 + 4 * sin(i * 57),
         aspect: 4,
         opacity: (twilight ? 0.03 : 0.082) * clamp((s - 10) / 20) * clamp((130 - s) / 30),
@@ -287,17 +297,17 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
     if (weather === 'snow') snowfall(sprites, r, t)
     else
       for (let i = 0; i < 115; i++) {
-        const s = ((i * 3.71 - r.s + 24000) % 24) - 3
+        const s = ((i * 3.71 - (r.travelled ?? r.s) % 24 + 24000) % 24) - 3
+        const [x, n] = drift(s, sin(i * 73 + t * 0.21) * 9)
         sprites.push({
-          x: r.course.centre(r.s + s) + sin(i * 73 + t * 0.21) * 9,
-          y: height(r.course.centre(r.s + s), r.s + s) + 3 + cos(t * 0.65 + i * 17) * 3,
-          z: -r.s - s,
+          x, y: height(open ? x : r.course.centre(n), n) + 3 + cos(t * 0.65 + i * 17) * 3,
+          z: -n,
           size: 0.016 + 0.008 * cos(i),
           opacity: 0.61 * clamp((s + 3) * 0.5),
           textured: false,
         })
       }
-    if (r.course.world) {
+    if (r.course.world && !open) {
       // Particle simulation stays local to the piste. Project copies so the
       // next frame still integrates the same side and forward velocities.
       for (let i = 0; i < sprites.length; i++) {
