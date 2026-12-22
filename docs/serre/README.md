@@ -10,6 +10,12 @@ Pause to see time, distance, descent, unique pistes and total lift rides. Open *
 
 From Serre Chevalier, follow Eftanis and Draye. Take the left fork to blue Forêt, then Marteau, bearing left again at Mélèzes. Turn right across the forecourt to the Forêt chair. From its exit, follow Eftanis back onto Draye. Take the middle arm at the first fork and keep right on red Draye at the Pylônes split. The short Vallons and Lièvre Blanc links lead to the Serre Chevalier cable car at Ratier. The cable returns to the first start. The two approaches, lift placements and junctions in [foundation.json](../../public/serre/foundation.json) belong to integration. Keep them intact.
 
+## Crossing all four sectors
+
+Start at **Prorel 1**. Open **L**, select **Bachas** and follow the directions to Monêtier. Take **Prorel 2**, **Rocher Blanc**, **Combes**, **Vallons** and **Bachas**. At the top of Rocher Blanc turn left through the fork onto Myrtilles. At the top of Combes make a sharp left onto Eftanis. At the Vallons exit, head toward Eychauda for Monêtier.
+
+At Bachas select **Prorel 1** for the return. Take **Eychauda** on the Monêtier side, **Cucumelle**, **Côte Chevalier**, **Prorel** and **Prorel 1**. After Prorel turn onto Chauvet toward Briançon. Each selection stays pinned across the intermediate lifts. This circuit covers about 24 km on snow.
+
 ## Ownership
 
 Each sector has four private directories. For example, Briançon owns only `public/serre/sectors/briancon/`, `src/serre/sectors/briancon/`, `tests/serre/briancon/` and `docs/serre/briancon/`. Substitute one exact slug from the table. Use `network.json` for the ski graph, `scenery.json` for place content, [decor.js](scenery.md) for site models, `*.test.js` for local checks and a short README for decisions. Write complete JSON files atomically. All other paths, including the shared catalog, graph, terrain, tests, entry points and shared controls, belong to integration.
@@ -74,6 +80,8 @@ npm run loop -- --pelat
 npm run loop -- --repeat=3
 npm run loop -- --basic --snow --repeat=2
 npm run endurance
+npm run day -- --traverse
+npm run day
 node tests/lookout.js
 node tests/lunch.js
 npm run multiplayer:test
@@ -87,6 +95,8 @@ The loop runs in a separate build on an ephemeral loopback port with read-only p
 The repeated loop checks Chromium’s retained JavaScript heap and backing storage at the same summit after each lap. It does not measure video memory. `--snow` switches weather and `--basic` forces the fallback renderer.
 
 `npm run endurance` runs the 120 Hz physics in Node without rendering. A driver steers, brakes and tucks, passes queues and takes specific lifts at their entrances. It starts one fresh day per ride at the Serre Chevalier summit and keeps the same world and rider until they return. The check requires at least four simulated hours, every named piste on the live display, every lift, a safe landing at each exit, no recovery action, and every section observed across skis, board and snowmobile. Repeated descents count toward the skier’s distance. The length of a day is independent of the resort’s published piste kilometres.
+
+`npm run day` drives that full ski itinerary in Chromium on skis. Playwright advances the clock by 100 ms per frame, steers with real key events, pins each boarding area on the map and presses **E** at the station. It checks the live name and grade, grounded exits, cumulative time, renderer and retained JS memory. Allow tens of minutes depending on the GPU. Screenshots of every unique boarding and exit go to `.check/day/`. Use `--traverse` for the shorter two-pin circuit above, or `--basic` with either route.
 
 [Multiplayer](multiplayer.md) uses local rooms. Records and ghost replays stay on this browser, with twenty results per mode and equipment combination. The arcade check races Luc Alphand, interrupts a save, retries, reloads and replays the saved ghost.
 

@@ -1,5 +1,27 @@
 import assert from 'node:assert/strict'
-import { search } from '../../src/serre/routing.js'
+import { directions, search } from '../../src/serre/routing.js'
+
+function splitAtLifts(trip, goal) {
+  const legs = []
+  let path = []
+  for (const segment of trip) {
+    if (segment.segments) path.push(segment.id)
+    else {
+      assert.ok(path.length, 'Consecutive lifts without an approach')
+      legs.push({ path, lift: segment, goal: goal ?? segment })
+      path = []
+    }
+  }
+  assert.equal(path.length, 0)
+  return legs
+}
+
+// Pick one faraway lift on each side of the valley. Keep the pin across
+// all intermediate lifts, following the same directions a player gets.
+export function traverse(start, turnaround) {
+  const across = (from, goal) => splitAtLifts([...directions(from.exit, goal, true), goal], goal)
+  return [...across(start, turnaround), ...across(turnaround, start)]
+}
 
 // Pick a new line whenever one is available. If we have skied them all at
 // this junction, find a short connection to the next unvisited branch. A
@@ -21,16 +43,5 @@ export function skiDay(graph, head) {
     here = branch.to
   }
   assert.equal(trip.at(-1).to, head)
-  const legs = []
-  let path = []
-  for (const segment of trip) {
-    if (segment.segments) path.push(segment.id)
-    else {
-      assert.ok(path.length, 'Consecutive lifts without an approach')
-      legs.push({ path, lift: segment })
-      path = []
-    }
-  }
-  assert.equal(path.length, 0)
-  return legs
+  return splitAtLifts(trip)
 }

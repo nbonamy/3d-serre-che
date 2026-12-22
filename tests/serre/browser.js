@@ -32,6 +32,7 @@ export async function browserRide(outDir) {
     page.evaluate(() => ({
       ...window.readLine(),
       state: document.body.dataset.state,
+      guide: document.querySelector('#guide').textContent,
       label: document.querySelector('#piste').hidden
         ? null
         : document.querySelector('#piste span:last-child').textContent,

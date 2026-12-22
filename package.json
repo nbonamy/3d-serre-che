@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "node --test 'tests/**/*.test.js'",
     "loop": "node tests/loop.js",
+    "day": "node tests/day.js",
     "endurance": "node tests/endurance.js",
     "validate": "node tools/serre/validate.js",
     "smoke": "node tests/ride.js",

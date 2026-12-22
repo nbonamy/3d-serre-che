@@ -2,10 +2,33 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { network } from './serre/data.js'
 import { inbound, outbound } from './serre/driver.js'
+import { traverse } from './serre/day.js'
 import { nextTurn, directions, hint, pisteGoals } from '../src/serre/routing.js'
 import { starts } from '../src/serre/index.js'
 
 const g = network()
+test('one pin each way connects Prorel to Bachas through all four sectors', () => {
+  const start = g.lifts.get('briancon/prorel-1')
+  const turnaround = g.lifts.get('monetier/bachas')
+  const legs = traverse(start, turnaround)
+  assert.deepEqual(legs.map(({ lift }) => lift.id), [
+    'briancon/prorel-2', 'briancon/rocher-blanc', 'chantemerle/combes', 'villeneuve/vallons', 'monetier/bachas',
+    'monetier/eychauda', 'monetier/cucumelle', 'villeneuve/cote-chevalier', 'chantemerle/prorel', 'briancon/prorel-1',
+  ])
+  let node = start.to
+  for (const [i, { path, lift, goal }] of legs.entries()) {
+    assert.equal(goal, i < 5 ? turnaround : start)
+    for (const id of path) {
+      const edge = g.edges.get(id)
+      assert.equal(edge.from, node, id)
+      node = edge.to
+    }
+    assert.equal(lift.from, node, lift.id)
+    node = lift.to
+  }
+  assert.equal(node, start.to)
+})
+
 test('the three slalom lanes are deliberate choices, and the extra plan labels are skiable', () => {
   const goals = pisteGoals(g)
   const training = goals.filter(p => p.training)

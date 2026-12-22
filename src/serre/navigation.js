@@ -9,6 +9,11 @@ import { liftTypes, liftPaths } from './lift-signs.js'
 const $ = s => document.querySelector(s)
 const distance = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'
 const range = (r, item) => Math.hypot(item.from.point[0] - r.x, item.from.point[1] - r.s)
+function atExit(r, edge) {
+  // A turn out of a shared lift station can cross another arm of the
+  // same fork. Keep routing from the junction until clear of the apron.
+  return !!edge && edge.from === r.course.network.edges.get(r.exit).from && range(r, edge) < 17
+}
 function arrow(angle) {
   return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8]
 }
@@ -50,10 +55,10 @@ export function navigation(canvas, rider, reset) {
       active = null
       if (!pinned) target = edge?.to === network.restaurant?.from ? network.restaurant : hint(network, network.edges.get(r.exit))
     }
-    const atExit = !!(pinned && edge?.id === r.exit && range(r, edge) < 17)
-    if (active !== edge || leaving !== atExit) {
+    const departing = pinned && atExit(r, edge)
+    if (active !== edge || leaving !== departing) {
       active = edge
-      leaving = atExit
+      leaving = departing
       if (network.restaurant && edge?.to === network.restaurant.from && !pinned) target = network.restaurant
       // Lift and piste IDs have separate namespaces. Forêt is both.
       const onPiste = pinned && target.colour && edge?.piste === target.id
@@ -61,7 +66,7 @@ export function navigation(canvas, rider, reset) {
         pinned = false
         target = hint(network, edge)
       }
-      route = directions(edge, target, atExit)
+      route = directions(edge, target, departing)
       if (!pinned && edge && route.some(s => !s.segments)) {
         target = hint(network, edge)
         route = directions(edge, target)
@@ -110,7 +115,7 @@ export function navigation(canvas, rider, reset) {
     preview = item
     refreshAt = performance.now() + 180
     const r = rider()
-    pins = largeMap(overviewCanvas, atlas, r, directions(active, item, active?.id === r.exit && range(r, active) < 17), item, items, partner)
+    pins = largeMap(overviewCanvas, atlas, r, directions(active, item, atExit(r, active)), item, items, partner)
   }
   function pin(item) {
     target = item
