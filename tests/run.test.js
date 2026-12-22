@@ -614,15 +614,105 @@ test('tricks need 1.75 m of clearance and close early on the descent', () => {
   assert.equal(r.stumble, 0)
 })
 
-test('a sustained tuck adds a small speed advantage on the opening straight', () => {
-  const upright = start('freeride')
-  const tucked = start('freeride')
-  for (let i = 0; i < 3 / dt; i++) {
-    advance(upright, {})
-    advance(tucked, { tuck: true })
+test('a tuck builds to 15% in four seconds, releases in one and cannot stack', () => {
+  for (const ride of ['board', 'skis']) {
+    // Same pitch at every distance, including when both riders reach their speed limits.
+    for (const grade of [0.1, 0.5]) {
+      const course = {
+        ...start('freeride').course,
+        height: (_, s) => -grade * s,
+        centre: () => 0,
+        hazards: [],
+        jumps: [],
+      }
+      const upright = start('freeride', course, ride)
+      const tucked = start('freeride', course, ride)
+      const compare = (seconds, tuck) => {
+        for (let i = 0; i < seconds / dt; i++) {
+          advance(upright, {})
+          advance(tucked, { tuck })
+          assert.equal(tucked.air, 0)
+        }
+        return tucked.speed / upright.speed - 1
+      }
+      assert.ok(compare(0.25, true) < 0.01)
+      const half = compare(1.75, true)
+      assert.ok(half > 0.06 && half < 0.09)
+      assert.ok(Math.abs(compare(2, true) - 0.15) < 0.001)
+      assert.ok(Math.abs(compare(3, true) - 0.15) < 0.001)
+      assert.ok(tucked.s > upright.s + 10)
+      assert.ok(compare(0.1, false) > 0.12)
+      const fading = compare(0.4, false)
+      assert.ok(fading > 0.05 && fading < 0.1)
+      assert.ok(compare(3, true) <= 0.15001)
+      assert.ok(Math.abs(compare(1, false)) < 0.001)
+    }
   }
-  const gain = tucked.speed / upright.speed - 1
-  assert.ok(gain > 0.01 && gain < 0.035, String(gain))
+})
+
+test('a tucked rider keeps the ordinary gate reward and carries takeoff speed through a jump', () => {
+  const r = start('race', {
+    ...start().course,
+    height: () => 0,
+    centre: () => 0,
+    drag: 0,
+    hazards: [],
+    gates: [{ s: 70, x: 0 }],
+  })
+  const speed = r.speed
+  for (let i = 0; i < 8 / dt; i++) advance(r, { tuck: true })
+  assert.equal(r.hits, 1)
+  assert.ok(Math.abs(r.speed - (speed * 1.15 + 2)) < 1e-8)
+  advance(r, { jump: true })
+  const launch = r.speed
+  assert.ok(r.air)
+  while (r.air) {
+    advance(r, {})
+    assert.equal(r.speed, launch)
+  }
+  for (let i = 0; i < 1 / dt; i++) advance(r, {})
+  assert.ok(r.speed < launch)
+})
+
+test('small drops keep the edge engaged, but a tap can still hop over them', () => {
+  for (const ride of ['board', 'skis', 'sled']) {
+    const r = start(
+      'freeride',
+      {
+        ...start('freeride').course,
+        centre: () => 0,
+        height: (_, s) => -0.15 * s - 0.25 * Math.min(1, Math.max(0, (s - 5) / 0.6)),
+      },
+      ride,
+    )
+    while (r.s < 4.5) advance(r, {})
+    const hop = { ...r }
+    advance(hop, { jump: true })
+    for (let i = 0; i < 30; i++) {
+      advance(r, { turn: 1 })
+      assert.equal(r.air, 0)
+      assert.equal(r.y, r.course.height(r.x, r.s))
+      advance(hop, {})
+    }
+    assert.ok(r.heading > 0.06 && r.pressure > 0.5)
+    assert.ok(hop.air > 0.2)
+  }
+})
+
+test('a ripple on a ramp cannot trigger an early takeoff from the drop beyond the lip', () => {
+  const r = start('freeride', {
+    ...start('freeride').course,
+    centre: () => 0,
+    height: (_, s) => {
+      const dip = Math.min(0.1, Math.max(0, s - 4) / 3)
+      const drop = Math.min(1.3, Math.max(0, s - 6.4) * 2)
+      return -0.15 * s - dip - drop
+    },
+  })
+  while (r.s < 6.4 && !r.air) advance(r, {})
+  assert.ok(r.s >= 6.4, 'left the ramp early at ' + r.s)
+  advance(r, {})
+  assert.ok(r.air)
 })
 
 test('a long tuck releases on the approach to a lip, away from it the board stays down', () => {
@@ -680,9 +770,8 @@ test('holding a tuck absorbs natural jumps in every mode without killing forward
   for (const mode of ['freeride', 'race', 'freestyle']) {
     const lip = mode === 'freestyle' ? 55 : 108
     const approach = start(mode)
-    while (approach.s < lip - 14) {
-      advance(approach, { turn: 0.14 * (centre(approach.s + 12) - approach.x) - 0.32 * approach.heading })
-    }
+    // Take the centre of the jump. On the shallow shoulders a tuck can absorb it completely.
+    while (approach.s < lip - 14) advance(approach, { turn: follow(approach) })
     function arc(tuck) {
       const r = { ...approach }
       while (!r.air && r.s < lip + 1) advance(r, { tuck })

@@ -265,6 +265,19 @@ test('Corbet’s leaves the cornice and landing clear between the tram and Tensl
   assert.ok(elevation(0) - elevation(c.finish) > 1220)
 })
 
+test('a short steering input over the opening ripples on Grand Hirafu changes the riding line', () => {
+  const c = buildTour(data('hirafu'), 'freeride', tour.hirafu)
+  for (const ride of ['board', 'skis', 'sled']) {
+    const r = start('freeride', c, ride)
+    while (r.s < 50 && r.time < 5) {
+      advance(r, { turn: r.s > 21 && r.s < 25 ? 0.5 : 0 })
+      assert.equal(r.air, 0, ride + ' lost contact at ' + r.s)
+    }
+    assert.ok(r.s >= 50)
+    assert.ok(r.heading + c.yaw(r.s) - c.yaw(0) > 0.06, ride)
+  }
+})
+
 test('Grand Hirafu frames Yōtei and leaves room at both Ace crossings', () => {
   const c = buildTour(data('hirafu'), 'freestyle', tour.hirafu)
   assert.ok(c.finish > 3790 && c.finish < 3900)

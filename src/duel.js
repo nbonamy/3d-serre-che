@@ -95,9 +95,8 @@ const schema = pose(start())
 const fields = Object.keys(schema)
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {
-  return (
-    data && { pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, ...data }
-  )
+  if (!data) return data
+  return { glide: 0, pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, ...data }
 }
 function validPose(data, course) {
   if (
@@ -105,6 +104,8 @@ function validPose(data, course) {
     data.s < 0 ||
     data.s > course.finish + 500 ||
     Math.abs(data.x) > 20000 ||
+    data.glide < 0 ||
+    data.glide > 1 ||
     data.pivot < 0 ||
     data.pivot > 1 ||
     data.next < 0 ||

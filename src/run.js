@@ -57,6 +57,7 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     pressure: 0,
     snow: 0,
     tuck: 0,
+    glide: 0,
     lean: 0,
     turn: 0,
     vy: (height(0, dt * launch) - height(0, 0)) / dt,
@@ -130,10 +131,12 @@ function dodge(r) {
 
 const gravity = 15.8
 
-// Check against the runout, including the drop of the hillside. A fast
-// descent can be well above the minimum height just before touchdown.
-function aboveSnow(r, seconds) {
-  return r.y + seconds * (r.vy - 0.5 * gravity * (seconds + dt)) > groundAhead(r, r.speed * seconds)
+// At takeoff the horizontal position already includes the current
+// step, but the vertical position is still on the previous patch of snow.
+function clearanceAhead(r, seconds, step = 0) {
+  const t = seconds + step
+  const y = r.y + t * (r.vy - 0.5 * gravity * (t + dt))
+  return y - groundAhead(r, r.speed * seconds)
 }
 
 function groundAhead(r, distance) {
@@ -145,7 +148,8 @@ function groundAhead(r, distance) {
   return r.course.height(r.x + distance * sin(r.heading), r.s + distance * cos(r.heading))
 }
 
-export const canTrick = (r) => r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1.75 && aboveSnow(r, 0.32)
+export const canTrick = (r) =>
+  r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1.75 && clearanceAhead(r, 0.32) > 0
 
 // Project the current line onto the lip. Use time to the crest so that
 // a faster run-in gives the player the same opportunity to extend.
@@ -215,7 +219,7 @@ export function releasePose(r) {
     flip: r.flip + r.flipRate * coastTime,
   })
   // Right above the snow the rider may touch down before finishing the coast.
-  if (pose.aligned && !alignment(r).aligned && !aboveSnow(r, 0.12)) pose.aligned = false
+  if (pose.aligned && !alignment(r).aligned && clearanceAhead(r, 0.12) <= 0) pose.aligned = false
   return pose
 }
 
@@ -338,9 +342,12 @@ function landed(r, brake, bank) {
   r.grabbing = false
 }
 
+// The rider can stand up and start turning before the extra speed wears off.
+const tuckFactor = (glide) => 1 + 0.15 * glide * glide * (3 - 2 * glide)
+
 // Board yaw and travel direction are independent. Pressure bends the
 // trajectory, bounded by the lateral force the edge can support.
-function carve(r, bank, brake, frame) {
+function carve(r, bank, brake, frame, tucking) {
   const { height, ground } = r.course
   const dx = frame
     ? ground(frame.e + 0.5 * cos(frame.bearing), frame.n - 0.5 * sin(frame.bearing)) -
@@ -410,8 +417,14 @@ function carve(r, bank, brake, frame) {
   const skid = r.drift * abs(r.slip) * (r.ice ? 0.13 : 0.38)
   const plough =
     skid + scrub + (0.128 * abs(side * r.slip)) / Math.max(r.speed, 1) + 0.39 * abs(steer) + 1.65 * abs(bank)
+  // Integrate the underlying pace once, so repeated tucks can't stack.
+  // Build over four seconds on snow and shed the advantage in one.
+  const pace = r.speed / tuckFactor(r.glide)
+  const gain = !sled && tucking && !brake && !r.finished && !r.blocked
+  r.glide = clamp(r.glide + dt * (gain ? 0.25 : -1))
+  const factor = tuckFactor(r.glide)
   const resistance = typeof r.course.drag === 'function' ? r.course.drag(r.y) : r.course.drag
-  const drag = (1 - 0.15 * r.tuck) * (r.ice ? 0.0032 : resistance + 0.0016 * depth) * r.speed ** 2
+  const drag = (sled ? 1 - 0.15 * r.tuck : 1) * (r.ice ? 0.0032 : resistance + 0.0016 * depth) * pace ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   // Track thrust falls as the engine reaches top speed. Brake cuts
   // drive immediately, even before the rider lifts off the throttle.
@@ -423,11 +436,12 @@ function carve(r, bank, brake, frame) {
   // Ease into the push and taper off over the last 1.45 m/s. Overlapping
   // rewards share the same acceleration limit, even on a gate mid-carve.
   if (brake || r.finished || r.blocked) r.pendingBoost = 0
-  r.pendingBoost = Math.min(r.pendingBoost, Math.max(0, r.course.limit - r.speed))
+  r.pendingBoost = Math.min(r.pendingBoost, Math.max(0, r.course.limit - pace) * factor)
   r.boost = approach(r.boost, clamp(r.pendingBoost / 1.45), 15, dt)
   const push = Math.min(r.pendingBoost, 10 * r.boost * dt)
   r.pendingBoost -= push
-  r.speed = clamp(r.speed + dt * (along + motor - drag - plough - stop) + push, r.finished ? 0 : 4, ceiling)
+  const next = pace + dt * (along + motor - drag - plough - stop)
+  r.speed = clamp(next * factor + push, r.finished ? 0 : 4, ceiling * factor)
   // The unweighted tail still throws snow as it swings across the fall line.
   if (r.pivot) r.slip += (r.backwards ? -1 : 1) * r.speed * 0.4 * sin(stanceYaw(r))
 }
@@ -471,7 +485,7 @@ function move(r, input) {
   const before = r.speed
   const onSnow = !r.air
   if (onSnow) {
-    carve(r, bank, brake, frame)
+    carve(r, bank, brake, frame, load)
     if (jump && before > 0) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
@@ -544,6 +558,9 @@ function move(r, input) {
       r.vy -= r.tuck * clamp(0.62 * lift, 0, 7)
       takeoff = r.vy - down > 1.65
     }
+    // Keep an edge through bumps the legs can absorb. Check the snow
+    // immediately ahead too, so a drop beyond a ramp can't launch us early.
+    if (takeoff) takeoff = clearanceAhead(r, 0.2, step) > 0.45 && clearanceAhead(r, 0.05, step) > 0.1
   }
   if (r.air || takeoff) {
     r.air += step

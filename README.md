@@ -77,7 +77,7 @@ Tap **Shift** alone on the snow to pivot into switch. Tap it again to face forwa
 
 In Freestyle, follow the blue markings to line up with a ramp.
 
-Tucking adds a little speed and widens your turns. Hold through a crest to stay low and soften the landing. Release just before the lip for extra air or on approach to clear a low obstacle. On open snow, release a long tuck to stand up and turn more sharply.
+On skis or a snowboard, hold a tuck for four seconds to build up to 15% extra speed. Turns get wider. Release before a bend to regain grip as the extra speed fades over a second. Hold through a crest to stay low and soften the landing, or release just before the lip for extra air.
 
 Hold a direction through takeoff to start rotating once you clear 1.75 m of snow. New tricks close in the last 0.32 s. Combine axes for a spinning flip, release either direction to stop that rotation, or hold the opposite direction to correct an overshoot. On touch, lift your finger or drag back to the starting point.
 

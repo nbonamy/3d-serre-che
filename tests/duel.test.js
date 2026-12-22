@@ -149,6 +149,27 @@ test('a mid-carve checkpoint restores the remaining push and accepts hosts with 
   assert.equal(guest.me.pendingBoost, 0)
   assert.ok(Number.isFinite(guest.me.speed))
 })
+test('a guest restores a partial tuck and accepts checkpoints from before progressive glide', () => {
+  const [host, guest] = pair('skis', 'freeride')
+  const tuck = () => ({ tuck: true })
+  host.step(120, tuck)
+  guest.step(120, tuck)
+  host.accept(guest.inputs())
+  const snapshot = copy(host.snapshot(true))
+  assert.ok(snapshot.guest.glide > 0 && snapshot.guest.glide < 1)
+  guest.me.glide = 0
+  assert.ok(guest.sync(snapshot))
+  assert.deepEqual(guest.me, host.other)
+  assert.deepEqual(guest.other, host.me)
+  snapshot.guest.glide = 2
+  assert.ok(!guest.sync(snapshot))
+  delete snapshot.guest.glide
+  delete snapshot.leader.glide
+  assert.ok(guest.sync(snapshot))
+  assert.equal(guest.me.glide, 0)
+  assert.equal(guest.other.glide, 0)
+})
+
 test('the displayed opponent keeps moving between packets without affecting the official run', () => {
   const [host, guest] = pair()
   host.step(6, straight)
