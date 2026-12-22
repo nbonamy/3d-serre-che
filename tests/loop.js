@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { build, preview } from 'vite'
+import { driverBuild } from './driving.js'
+import { network } from './serre/data.js'
+import { driver, outbound, inbound } from './serre/driver.js'
+
+const basic = process.argv.includes('--basic')
+const outDir = '.check/loop' + (basic ? '-basic' : '')
+await mkdir(outDir, { recursive: true })
+const graph = network()
+await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
+const server = await preview({ build: { outDir: outDir + '/build' }, preview: { host: '127.0.0.1', port: 0 } })
+const url = server.resolvedUrls.local[0]
+const browser = await chromium.launch({
+  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+})
+const page = await browser.newPage({ viewport: { width: 900, height: 600 } })
+const errors = new Set()
+page.on('pageerror', e => errors.add(String(e)))
+page.on('console', m => {
+  if (['error', 'warning'].includes(m.type())) errors.add(m.text())
+})
+page.on('request', req => {
+  if (req.url().includes('/api/') || /^https?:/.test(req.url()) && !req.url().startsWith(url)) errors.add(req.url())
+})
+page.on('response', r => { if (!r.ok() && r.status() >= 400) errors.add(String(r.status()) + ' ' + r.url()) })
+const shot = name => page.screenshot({ path: outDir + '/' + name + '.jpg', quality: 91 })
+const read = () => page.evaluate(() => ({
+  ...window.readLine(), state: document.body.dataset.state,
+  label: document.querySelector('#piste').hidden ? null : document.querySelector('#piste span:last-child').textContent,
+  grade: document.querySelector('#piste [role=img]').dataset.colour,
+  lift: document.querySelector('#board').hidden ? null : document.querySelector('#board span').textContent,
+}))
+const held = new Set()
+async function controls({ turn, brake }) {
+  for (const [key, down] of [['ArrowLeft', turn < 0], ['ArrowRight', turn > 0], ['ArrowDown', brake]]) {
+    if (down && !held.has(key)) {
+      await page.keyboard.down(key)
+      held.add(key)
+    } else if (!down && held.has(key)) {
+      await page.keyboard.up(key)
+      held.delete(key)
+    }
+  }
+}
+try {
+  await page.clock.install()
+  await page.goto(url + (basic ? '?basic' : ''))
+  await page.locator('#start').click()
+  await page.waitForSelector('body[data-state=riding]')
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 250))
+  await page.clock.fastForward(100)
+  const mode = await page.getAttribute('body', 'data-mode')
+  if (basic) assert.equal(mode, 'basic')
+  console.log('Playing', mode)
+  await shot('summit')
+  let pose = await read()
+  assert.equal(pose.label, 'Eftanis')
+  await page.keyboard.press('e')
+  await page.clock.fastForward(100)
+  assert.equal((await read()).leg, 0)
+  await page.keyboard.press('l')
+  assert.ok(await page.locator('#resort-map').isVisible())
+  await page.keyboard.press('Escape')
+  await page.clock.fastForward(100)
+  pose = await read()
+  for (const [leg, [path, destination]] of [
+    [outbound, 'villeneuve/foret'], [inbound, 'chantemerle/serre-chevalier'],
+  ].entries()) {
+    const lift = graph.lifts.get(destination)
+    const input = driver(graph, path)
+    const crossed = new Set()
+    for (let frame = 0; frame < 1800; frame++) {
+      const current = graph.edges.get(pose.line)
+      assert.equal(pose.state, 'riding')
+      assert.equal(pose.leg, leg)
+      if (current?.sign) {
+        assert.equal(pose.label, current.sign[1])
+        assert.equal(pose.grade, current.sign[2])
+      }
+      if (!crossed.has(pose.line)) {
+        console.log(pose.line, pose.label, pose.grade, Math.round(pose.time) + 's', Math.round(pose.speed * 3.6) + 'km/h')
+        crossed.add(pose.line)
+      }
+      if (pose.lift === 'Take ' + lift.name) break
+      const next = input(pose)
+      if (next.deviation > 35) throw Error('Missed line ' + JSON.stringify(pose))
+      await controls(next)
+      const before = pose
+      await page.clock.fastForward(100)
+      pose = await read()
+      assert.ok(pose.time >= before.time && pose.time - before.time <= 0.101)
+      assert.ok(Math.hypot(pose.x - before.x, pose.s - before.s) < 5)
+      if (pose.line !== before.line && before.line === 'hub/approach') {
+        assert.equal(pose.line, leg ? 'hub/draye-middle' : 'hub/foret-high')
+        assert.ok(pose.speed > 12 && Math.abs(pose.speed - before.speed) < 2)
+        assert.ok(Math.abs(pose.heading - before.heading) < 0.26)
+        await shot('fork-' + leg)
+      }
+    }
+    await controls({})
+    for (const id of path) assert.ok(crossed.has('hub/' + id), 'Skipped ' + id)
+    assert.equal(pose.lift, 'Take ' + lift.name)
+    assert.equal(pose.label, leg ? 'Lièvre Blanc' : 'Marteau')
+    await shot('station-' + leg)
+    await page.clock.fastForward(100)
+    assert.equal((await read()).leg, leg, 'lift must wait for input')
+    if (leg === 0) await page.keyboard.press('e')
+    else await page.locator('#board').click({ force: true })
+    await page.clock.fastForward(100)
+    const exit = await read()
+    assert.equal(exit.leg, leg + 1)
+    assert.equal(exit.state, 'riding')
+    assert.equal(exit.exit, lift.exit.id)
+    assert.equal(exit.label, 'Eftanis')
+    assert.equal(exit.grade, 'blue')
+    assert.equal(exit.air, 0)
+    assert.equal(exit.y, exit.snow)
+    assert.ok(exit.time > pose.time && exit.travelled >= pose.travelled)
+    assert.ok(Math.hypot(exit.x - lift.to.point[0], exit.s - lift.to.point[1]) < 1.2)
+    await shot('exit-' + leg)
+    pose = exit
+  }
+  assert.ok(pose.travelled > 4000)
+  assert.deepEqual([...errors], [])
+  console.log('Loop complete', Math.round(pose.travelled) + 'm', Math.round(pose.time) + 's')
+} catch (error) {
+  console.error([...errors])
+  await shot('failure')
+  throw error
+} finally {
+  await browser.close()
+  await server.close()
+}

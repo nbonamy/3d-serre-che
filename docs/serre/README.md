@@ -1,0 +1,77 @@
+# Serre Chevalier sector guide
+
+The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the lift map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last exit. Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
+
+## Shared loop
+
+From Serre Chevalier, follow Eftanis and Draye. Take the left fork to blue Forêt, then Marteau, bearing left again at Mélèzes. Turn right across the forecourt to the Forêt chair. From its exit, follow Eftanis back onto Draye. Stay right at the first fork and on red Draye at the Pylônes split. The short Vallons and Lièvre Blanc links lead to the Serre Chevalier cable car at Ratier. The cable returns to the first start. The two approaches, lift placements and junctions in [foundation.json](../../public/serre/foundation.json) belong to integration. Keep them intact.
+
+## Ownership
+
+Each sector has three private directories. For example, Briançon owns only `public/serre/sectors/briancon/`, `tests/serre/briancon/` and `docs/serre/briancon/`. Substitute one exact slug from the table. Use `network.json` for the ski graph, `scenery.json` for place content, `*.test.js` for local checks and a short README for decisions. Write complete JSON files atomically. All other paths, including the shared catalog, graph, terrain, tests, entry points and shared controls, belong to integration.
+
+| Slug | Pistes | Lifts in operator detail | Shared boundaries |
+| --- | ---: | ---: | --- |
+| briancon | 13 | 8 | `hub/prorel` with Chantemerle |
+| chantemerle | 22 | 16 | `hub/prorel`, summit, Draye and Ratier |
+| villeneuve | 30 | 21 | Forêt, Aravet, `hub/cucumelle` with Monêtier |
+| monetier | 17 | 12 | `hub/cucumelle` with Villeneuve |
+
+`hub/prorel` at [1927, −791] links the Rocher Blanc and Prorel unloading areas. `hub/cucumelle` at [−3154, 2368] links the Vallons and Cucumelle exits. Each side needs a route **to and from** its crossing. The central spine uses `hub/summit`, `hub/grand-serre`, `hub/eftanis`, `hub/foret-top`, `hub/draye`, `hub/genepi`, `hub/fork`, `hub/foret-link`, `hub/alpage`, `hub/marteau`, `hub/stade`, `hub/melezes`, `hub/aravet`, `hub/foret-base`, `hub/lievre`, `hub/oree`, `hub/pylones`, `hub/vallons`, `hub/champcella`, `hub/pylones-low`, `hub/chene`, `hub/ratier`, `hub/briance` and `hub/cable`. Read their positions from the foundation. Add branches to those nodes. Never duplicate a shared edge or the two core lifts.
+
+## Data
+
+[Catalog](../../public/serre/catalog.json) IDs are stable and scoped by sector. Piste and lift IDs live in separate namespaces. A single named piste may have several sections. The [survey](../../public/serre/survey.json) contains ODbL line, area and lift records keyed by source prefix with the full source ID and OSM way numbers retained. Use mapped positions, polylines, the [operator map](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) and terrain together. The schematic map is for reference only.
+
+All coordinates are metres east and north from [6.55° E, 44.911° N], WGS84 azimuthal equidistant. World coordinates are [east, elevation, −north]. Use the exact same `terrain.sample(e, n)` from `tests/serre/data.js` as the game. The inner 4 m lattice covers [−5120, −2560] to [6656, 7168]. No sector offsets, private height grids or alternate rounding.
+
+The following extract illustrates the actual foundation schema.
+
+```json
+{
+  "nodes": {
+    "hub/foret-top": [61, 310],
+    "hub/draye": ["d31074c", 7]
+  },
+  "edges": [
+    {"id":"hub/return","from":"hub/foret-top","to":"hub/draye","piste":"chantemerle/eftanis","width":26,"path":[["b805cde",3,10]]}
+  ],
+  "lifts": [
+    {"id":"villeneuve/foret","from":"hub/foret-base","to":"hub/foret-top","exit":"hub/return"}
+  ]
+}
+```
+
+- Define nodes and edges with `sector/local-slug` IDs. Reuse hub nodes by reference. A node is a coordinate pair or [survey line key, vertex index]. An edge joins two nodes in the direction of skiing. Its endpoints are included automatically.
+- Use `path` for intermediate pairs, single survey vertices or [survey line key, first index, last index] slices. Indices start at zero and both ends are included. Reverse a slice with descending indices. Use full groomed width in metres from 4 to 120. Keep crossings explicit by splitting lines at genuine junctions.
+- Use the catalog piste ID, or `null` for a short unmarked connector. Only named ski edges can supply the current piste label and grade. Avoid renaming spurs, abandoned runs or lift lines as pistes.
+- A lift uses a catalog lift ID. Place the boarding node within 26 m of the surveyed lower end and a safe exit within 48 m of the upper end. Keep the rider clear of structures. The exit edge must start at the upper node and point toward a skiable approach. Ensure downhill access to boarding and a way out after every lift. Document approximate reconstruction and flat links.
+- Scenery uses `{"landmarks":[{"name":"Example","type":"hut","at":[40,80]}],"villages":[[200,500,90]]}`. Types are hut, summit, village and picnic. Village triples are east, north and radius in metres. Keep structures clear of skiing and boarding areas.
+
+## Commands
+
+```sh
+npm ci
+npm run dev
+npm run validate -- briancon --full
+node --test tests/serre/briancon/*.test.js
+npm run validate
+npm run validate -- --full
+npm test
+npm run build -- --base=./
+npm run preview
+npm run loop
+npm run loop -- --basic
+```
+
+Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. The browser check needs Playwright Chromium. It uses a separate build, an ephemeral loopback port and read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
+
+A sector test can import `{ network, survey, terrain, catalog }` from `../data.js` and call `network(['briancon'])`. Only the chosen sector and foundation load. The isolated validator treats both outer crossings as entry and return points. Full integration starts only at the Serre Chevalier summit. Validation checks adjacency, provenance, coverage with `--full`, shared station tolerances, coordinates, approaches, climbs and reachability in both directions.
+
+## Sources and sync
+
+The [operator](https://www.serre-chevalier.com/fr/domaine-skiable/domaine-skiable) lists 82 pistes and 58 lifts. Its [detailed sector report](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) names 57 ski lifts for winter 2026–27. Keep the discrepancy visible. The zipline shares a station with the cable car and is excluded. The 275 downhill lines, 152 polygons and 70 lift features from OpenSkiMap include overlapping and historic geometry. The catalog matches 15 green, 26 blue, 28 red and 13 black pistes. Mur Chevalier needs reconstruction from the map and terrain. See [credits](../../public/serre/credits.html).
+
+Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio and requests. With the two source GeoJSON gzip files in `.check/tour/`, run `python tools/serre/survey.py` and `python tools/serre/terrain.py` from the root to rebuild the normalized survey and IGN surface. Cache files and operator artwork stay out of Git. The resulting build contains all riding assets.
+
+`origin/main` is this game. `upstream/main` tracks [Snow](https://github.com/nbonamy/3d-snow), starting at `6fe25b8e04f7160d629368d3a8abfe5c4510c9b5`. Keep upstream fetch-only. Review `git fetch upstream`, then `git log --oneline HEAD..upstream/main` and `git diff HEAD...upstream/main -- src` before integrating an approved update. Retain the shared Snow file layout and GitHub engine pin, keep resort logic in `src/serre/`, and exclude other mountain packs and external arcade configuration. Repeat simulation, browser and full-network checks after a sync.

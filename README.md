@@ -1,6 +1,6 @@
 # 3D Serre Che
 
-Ski, snowboard or ride a snowmobile in Serre Chevalier. Choose your equipment, weather and time of day. Race through gates, go for a personal best or land a freestyle combo on the Luc Alphand descent.
+Ski, snowboard or ride a snowmobile in Serre Chevalier. Pick a starting point in Explore. Follow the marked pistes and switch lines at junctions. Press **L** for the lift map and **E** at a station to take the lift instantly. Race through gates, go for a personal best or land a freestyle combo on the Luc Alphand descent.
 
 ## Play locally
 
@@ -16,3 +16,5 @@ Open [the game](http://127.0.0.1:5198/). Carve with ← and →, brake with ↓,
 Run `npm test` for the simulation and data checks. Run `npm run build -- --base=./` and `npm run preview` to play the [production build](http://127.0.0.1:4198/).
 
 Based on [3D Snow](https://github.com/nbonamy/3d-snow) and [3D](https://github.com/nbonamy/3d). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
+
+[Resort data, shared crossings and integration checks](docs/serre/README.md)
