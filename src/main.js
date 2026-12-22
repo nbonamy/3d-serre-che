@@ -492,11 +492,6 @@ for (const slope of Object.values(destinations)) {
   button.append(length)
   $('#routes').append(button)
 }
-for (const tab of picker.querySelectorAll('[data-collection]')) {
-  tab.dataset.count = Object.keys(destinations).filter(
-    (id) => collectionFor(id) === tab.dataset.collection,
-  ).length
-}
 const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0], park: 'park' }
 let mountainMode
 function refresh() {

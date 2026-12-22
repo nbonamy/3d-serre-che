@@ -66,21 +66,29 @@ try {
   // Keyboard selection of the last mountain should scroll the route
   // list while the weather controls and the start button stay on screen.
   for (const [width, height] of [
+    [601, 375],
     [844, 390],
     [390, 844],
     [1180, 742],
   ]) {
     await page.setViewportSize({ width, height })
+    const collections = page.locator('#terrain-art [data-collection]')
+    assert.deepEqual(await collections.allInnerTexts(), ['Originals', 'World Tour', 'Snow Park'])
+    assert.ok(await collections.evaluateAll((tabs) => tabs.every((tab) => tab.scrollWidth <= tab.clientWidth)))
     await page.locator('#routes button:visible').last().focus()
     await page.keyboard.press('Enter')
     const layout = await page.evaluate(() => {
       const box = (selector) => document.querySelector(selector).getBoundingClientRect()
       const selected = box('#routes [aria-pressed=true]:not([hidden])')
+      const tabs = box('#terrain-art [role=group]')
+      const list = box('#routes')
       return {
         fits: box('#weather').top >= 0 && box('#start').bottom <= innerHeight,
-        visible: selected.top >= box('#routes').top - 1 && selected.bottom <= box('#routes').bottom + 1,
+        visible: selected.top >= list.top - 1 && selected.bottom <= list.bottom + 1,
+        gap: tabs.top < list.top ? list.top - tabs.bottom : null,
       }
     })
+    assert.ok(layout.gap === null || layout.gap >= 4, 'Scrolled tracks touch the divider at ' + width + '×' + height)
     assert.ok(layout.fits && layout.visible, 'World Tour selection clipped at ' + width + '×' + height)
   }
   const credits = await page.request.get(new URL('terrain.html', url).href)
