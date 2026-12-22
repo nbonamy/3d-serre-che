@@ -53,3 +53,18 @@ test('tow lines follow the ground on sparse records with actual stops at both en
     }
   }
 })
+
+test('each gondola line has its own carrier type', () => {
+  for (const [id, colour] of [
+    ['villeneuve/aravet', 'egg'], ['villeneuve/pontillas', 'graphite'],
+    ['chantemerle/ratier', 'red'], ['briancon/prorel-1', 'white'], ['briancon/prorel-2', 'white'],
+  ]) assert.equal(installation(find(id)).colour, colour)
+  const geometry = id => {
+    const b = createModelBuilder(1)
+    terminal(b,find(id),() => {},8,2.76,false,false)
+    const { geometry } = b.finish()
+    assert.ok(geometry.attributes.position.array.every(Number.isFinite))
+    return geometry.attributes.position.count
+  }
+  assert.notEqual(geometry('villeneuve/aravet'), geometry('chantemerle/ratier'))
+})

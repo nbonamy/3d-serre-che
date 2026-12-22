@@ -1,4 +1,4 @@
-import { installation, terminal } from '../serre/terminals.js'
+import { aravetCabin, aravetTower, installation, terminal } from '../serre/terminals.js'
 import { groundLift } from '../serre/ground-lifts.js'
 import { Matrix4 } from 'three'
 
@@ -118,7 +118,7 @@ function cabin(b, large, near, colour) {
   for (let k of [-1, 1]) {
     b.box(0, y + 0.34 * h, k * (d / 2 + 0.11), w, 0.079, 0.062, silver)
     for (let i = -1; i <= 1; i++)
-      b.box(k * (w / 2 + 0.064), y + 0.08 * h, i * d * 0.34, 0.081, h * 0.62, 0.082, steel)
+      b.box(k * (w / 2 + 0.064), y + 0.08 * h, i * d * 0.34, 0.081, h * 0.62, 0.082, colour)
     for (let i = -1; i <= 1; i++)
       b.box(i * w * 0.42, y + 0.08 * h, k * (d / 2 + 0.086), 0.082, h * 0.62, 0.072, dark)
     b.box(0, y - 0.33 * h, k * (d / 2 + 0.03), w * 0.66, 0.085, 0.15, snow)
@@ -193,9 +193,10 @@ export function spans(lift, ground) {
 
 export function lifts(b, course, panel, night) {
   const groups = () => ({
-    chair3: [], chair4: [], chair6: [], blue: [], white: [], graphite: [], tram: [], bars: [], platters: [],
+    chair3: [], chair4: [], chair6: [], blue: [], red: [], egg: [], white: [], graphite: [], tram: [], bars: [], platters: [],
   })
   const fleet = groups()
+  const paints = { tram:red, red, white:snow, graphite:dark, blue }
   const ropes = []
   for (const lift of course.lifts) {
     if (lift.type === 'rope_tow' || lift.type === 'magic_carpet') {
@@ -204,12 +205,14 @@ export function lifts(b, course, panel, night) {
     }
     const { points, line, length, large, chair, gauge, surface, group } = spans(lift, course.ground)
     if (!line.length || !group) continue
+    const spec = installation(lift)
     for (const [i, p] of points.entries()) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
         if (p.stop) terminal(b, lift, panel, p.h - p.z, gauge, i > 0, night)
         else if (surface) towSupport(b, p.h - p.z, gauge)
+        else if (spec.colour === 'egg') aravetTower(b, p.h - p.z, gauge, near)
         else pylon(b, p.h - p.z, gauge, large, near)
       })
     }
@@ -224,11 +227,10 @@ export function lifts(b, course, panel, night) {
     const count = large ? 1 : Math.max(1, Math.floor(length / (surface ? 24 : chair ? 39 : 73)))
     const east = points.map(p => p.e), north = points.map(p => p.n)
     const reach = large ? 2800 : 580
-    const spec = installation(lift)
     const pool = chair ? 'chair' + spec.seats : spec.colour ?? group
     ropes.push({
       length, count, line, group: pool, large,
-      speed: surface ? 3.1 : large ? 8.2 : spec.type === 'fixed' ? 2.35 : chair ? 4.7 : 5.9,
+      speed: spec.colour === 'egg' ? 4 : surface ? 3.1 : large ? 8.2 : spec.type === 'fixed' ? 2.35 : chair ? 4.7 : 5.9,
       left: min(...east) - reach, right: max(...east) + reach,
       low: min(...north) - reach, high: max(...north) + reach,
     })
@@ -246,7 +248,8 @@ export function lifts(b, course, panel, night) {
       b.movable(item, () => {
         if (group === 'bars' || group === 'platters') tow(b, group === 'platters')
         else if (group.startsWith('chair')) chair(b, i < 9, Number(group.at(-1)))
-        else cabin(b, large, i < 6, large ? red : group === 'white' ? snow : group === 'graphite' ? dark : blue)
+        else if (group === 'egg') aravetCabin(b, i < 6)
+        else cabin(b, large, i < 6, paints[group])
       })
     }
   }

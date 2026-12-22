@@ -13,6 +13,7 @@ const stone = [0.39, 0.34, 0.29, 8]
 const glass = night => night ? [1.39, 0.72, 0.25, 29] : [0.032, 0.084, 0.14, 9]
 const sides = [-1, 1]
 const fixed = new Set(['Rocher Blanc', 'Croix la Nore', 'Aiguillette', 'Cucumelle', 'Yret', 'Cibouït', 'Lauzières', 'Aya'])
+const cabins = { Ratier: 'red', Aravet: 'egg', Pontillas: 'graphite' }
 const four = new Set(['Bachas', 'Casse du Bœuf', 'Orée du Bois'])
 
 // Match the original Alphand pack as well as the resort catalog.
@@ -23,7 +24,7 @@ export function installation(lift) {
     return { type: 'detachable', seats: four.has(name) ? 4 : 6 }
   }
   if (lift.type === 'gondola') {
-    return { type: 'gondola', colour: name.startsWith('Prorel') ? 'white' : name === 'Pontillas' ? 'graphite' : 'blue' }
+    return { type: 'gondola', colour: cabins[name] ?? (name.startsWith('Prorel') ? 'white' : 'blue') }
   }
   if (lift.type === 'cable_car') return { type: 'tram' }
   if (lift.type === 'magic_carpet' || lift.type === 'rope_tow') return { type: lift.type }
@@ -121,6 +122,83 @@ function towStation(b, lift, panel, h, gauge, top) {
   })
 }
 
+const aravetBlue = [0.062, 0.237, 0.475, 8]
+const enamel = [0.82, 0.84, 0.84, 8]
+
+// Aravet’s small four-place SP76 cabins have a round body, narrow dark
+// window band, outside ski basket and a bent hanger.
+export function aravetCabin(b, near) {
+  function shell(y, top, base, height, paint) {
+    b.emit(new CylinderGeometry(top, base, height, near ? 12 : 8)
+      .scale(1.09, 1, 0.92).translate(0, y, 0), paint)
+  }
+  shell(-3.99, 0.93, 0.68, 0.46, enamel)
+  shell(-3.64, 0.94, 0.93, 0.25, enamel)
+  shell(-3.11, 0.78, 0.956, 0.81, glass(false))
+  shell(-2.61, 0.65, 0.79, 0.21, enamel)
+  b.rod([0.38, -2.52, 0], [0.72, -1.75, 0], 0.077, steel, 0.077, 5)
+  b.rod([0.72, -1.75, 0], [0, -0.02, 0], 0.078, steel, 0.07, 5)
+  b.box(0, -0.03, 0, 0.28, 0.2, 0.94, anthracite)
+  if (!near) return
+  shell(-3.52, 0.972, 0.972, 0.048, black)
+  for (let j = 0; j < 8; j++) {
+    const c = Math.cos(j * Math.PI / 4), s = Math.sin(j * Math.PI / 4)
+    b.rod([1.04*c,-3.53,0.88*s], [0.855*c,-2.69,0.732*s], 0.038, enamel, 0.034, 4)
+  }
+  for (const side of sides) {
+    b.box(side * 1.05, -3.72, 0, 0.16, 0.41, 0.39, anthracite)
+    b.box(side * 1.07, -3.49, 0, 0.22, 0.07, 0.48, steel)
+  }
+}
+
+export function aravetTower(b, h, gauge, near) {
+  b.cyl(0, h/2 - 0.8, 0, 0.48, h + 1.6, aravetBlue, 0.32, null, 8)
+  b.box(0, h - 0.33, 0, gauge*2 + 0.4, 0.32, 0.42, aravetBlue)
+  b.box(0, h + 1.37, 0, 2.58, 0.19, 0.24, aravetBlue)
+  for (const k of sides) {
+    b.rod([0,h-0.38,0], [k*1.17,h+1.36,0], 0.091, aravetBlue, 0.085, 4)
+    b.rod([k*1.17,h+1.36,0], [k*gauge,h-0.26,0], 0.082, aravetBlue, 0.087, 4)
+    b.box(k*gauge,h-0.37,0,0.23,0.35,4.27,aravetBlue)
+    if (near) for (let j = -3; j <= 3; j++) {
+      b.cyl(k*gauge,h-0.22,j*0.61,0.22,0.34,anthracite,0.22,[0,0,Math.PI/2],7)
+    }
+  }
+  if (near) b.cyl(0,0.8,0,0.68,2.52,orange,0.68,null,8)
+}
+
+function aravetBase(b, lift, panel, h, night) {
+  // The old blue line enters a white, open shed at the foot of the piste.
+  const back = 9.5, front = -4.7
+  b.box(0, h/2 - 0.53, back, 13, h+4, 0.43, enamel)
+  b.box(0, h+1.84, 2.36, 13.66, 0.56, 15.18, enamel)
+  b.box(0, h+2.25, 2.36, 13.73, 0.32, 15.2, snow)
+  b.box(0, h-8.73, 2.36, 12.6, 5.61, 14.76, stone)
+  b.box(0, h-5.83, 2.36, 12.6, 0.58, 14.76, steel)
+  b.box(0, h-2.56, back-0.32, 12.17, 5.98, 0.2, anthracite)
+  b.box(0, h-5.11, 3.63, 2.8, 0.98, 9.91, anthracite)
+  b.box(0, h-4.56, 3.63, 2.85, 0.19, 9.97, light)
+  for (const z of [-3.6, 0, 3.6, 7.2]) {
+    b.box(0, h+0.79, z, 12.57, 0.23, 0.21, light)
+    for (const k of sides) {
+      b.rod([k*5.7,h+0.79,z], [k*4.28,h+1.77,z], 0.077, steel, 0.077, 4)
+      b.box(k*5.86,h-2.36,z,0.19,6.52,0.19,steel)
+    }
+  }
+  b.box(0, h+1.06, front, 12.82, 0.82, 0.4, enamel)
+  for (const k of sides) {
+    b.box(6.39*k, h/2-0.42, 2.36, 0.31, h+4, 14.43, enamel)
+    for (let i=0; i<6; i++) {
+      b.box(k*6.58, h-2.51, -3.21+i*2.19, 0.11, 1.47, 1.66, glass(night))
+      b.box(k*6.47, h/2, -4.21+i*2.19, 0.27, h+3, 0.14, light)
+    }
+    b.box(k*2.76, h+0.12, 0.34, 0.34, 0.6, 13.3, aravetBlue)
+    b.rod([k*6.04,h-2.74,front], [k*3.86,h+0.76,front], 0.115, enamel, 0.115, 5)
+  }
+  b.group(0,h+1.28,front-0.27,Math.PI,() => panel(b,lift.name,0,0,0,5.25,1.31))
+  b.group(6.61,h+0.17,2,Math.PI/2,() => panel(b,lift.name,0,0,0,5.25,1.31))
+  aravetTower(b,h,2.76,true)
+}
+
 // A covered boarding gallery. The Méa end of Pontillas projects out from
 // the timber gable on a slender pier, with sloped glass shoulders.
 function gondolaStation(b, lift, panel, h, top, night, spec) {
@@ -191,6 +269,7 @@ function tramStation(b, lift, panel, h, top, night) {
 export function terminal(b, lift, panel, height, gauge, top, night) {
   const spec = installation(lift)
   if (spec.type === 'tram') tramStation(b, lift, panel, height, top, night)
+  else if (spec.colour === 'egg' && !top) aravetBase(b, lift, panel, height, night)
   else if (spec.type === 'gondola') gondolaStation(b, lift, panel, height, top, night, spec)
   else if (spec.type === 'platter') towStation(b, lift, panel, height, gauge, top)
   else chairStation(b, lift, panel, height, gauge, top, night, spec)
