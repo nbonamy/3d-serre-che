@@ -144,6 +144,9 @@ async function explore(page) {
   await page.click('#show-pistes')
   const runs = { ...catalog.pistes, ...catalog.mapPistes }
   assert.equal(await page.locator('#lift-list button').count(), Object.keys(runs).length)
+  // The initial destination is the Forêt chair. Its namesake piste is
+  // a separate map entry, even though both IDs are villeneuve/foret.
+  assert.equal(await page.getAttribute('[data-piste="villeneuve/foret"]', 'aria-pressed'), 'false')
   await page.fill('#lift-search', 'Cucumelle')
   await page.locator('#lift-list [data-piste="villeneuve/cucumelle"]').hover()
   await shot(page, 'route')

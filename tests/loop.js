@@ -52,7 +52,7 @@ try {
     const [names, destination, arrival] = routes[back]
     const path = names.map(name => (pelat ? 'briancon/' : 'hub/') + name)
     const lift = graph.lifts.get(destination)
-    if (pelat && back) {
+    if ((pelat && back) || (!pelat && !leg)) {
       // The first carve starts immediately after the map closes.
       await page.keyboard.press('l')
       await page.fill('#lift-search', lift.name)
@@ -84,6 +84,9 @@ try {
       if (pose.line !== before.line && before.line === 'hub/approach') {
         assert.equal(pose.line, back ? 'hub/draye-middle' : 'hub/foret-high')
         assert.ok(pose.speed > 12 && Math.abs(pose.speed - before.speed) < 2)
+        // Entering the Forêt piste must not dismiss a pin for the chair
+        // with the same name and replace it with the closer Alpage lift.
+        if (!leg) assert.match(await page.textContent('#guide'), /Forêt/)
         assert.ok(Math.abs(pose.heading - before.heading) < 0.26)
         await shot('fork-' + leg)
       }

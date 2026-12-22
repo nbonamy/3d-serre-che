@@ -25,7 +25,7 @@ export function navigation(canvas, rider, reset) {
 
   function nearby() {
     const r = rider()
-    return !r.air && r.course.network.boarding(r.x, r.s, target?.id)
+    return !r.air && r.course.network.boarding(r.x, r.s, target?.number ? target.id : undefined)
   }
   function update(r) {
     const { network } = r.course
@@ -42,7 +42,9 @@ export function navigation(canvas, rider, reset) {
       active = edge
       leaving = atExit
       if (network.restaurant && edge?.to === network.restaurant.from && !pinned) target = network.restaurant
-      if ((target === network.restaurant && edge === network.restaurant.exit) || (pinned && edge?.piste === target.id)) {
+      // Lift and piste IDs have separate namespaces. Forêt is both.
+      const onPiste = pinned && target.colour && edge?.piste === target.id
+      if ((target === network.restaurant && edge === network.restaurant.exit) || onPiste) {
         pinned = false
         target = hint(network, edge)
       }
@@ -111,7 +113,7 @@ export function navigation(canvas, rider, reset) {
       const area = network.catalog.sectors[item.id.split('/')[0]]
       const button = document.createElement('button')
       button.dataset[pistes ? 'piste' : 'lift'] = item.id
-      button.setAttribute('aria-pressed', String(item.id === target.id))
+      button.setAttribute('aria-pressed', String(pistes === !!target.colour && item.id === target.id))
       button.textContent = item.name
       const detail = document.createElement('small')
       detail.textContent = area + ' · ' + (item.colour ?? types[item.type]) + ' · ' + distance(range(r, item))
