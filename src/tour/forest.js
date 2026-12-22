@@ -38,6 +38,10 @@ export function clearings(c) {
       }
     }
   }
+  for (const { at: [e, n] } of c.network?.landmarks ?? []) {
+    for (let x = -12; x <= 12; x += 6)
+      for (let y = -12; y <= 12; y += 6) grid.add(key(e + x, n + y))
+  }
   return (e, n) => grid.has(key(e, n))
 }
 
@@ -96,6 +100,18 @@ export function forest(b, c, tiles = patches(c), clear = clearings(c)) {
       )
     }
   }
+  function larch(e, n, y, h, near) {
+    const angle = rand() * Math.PI
+    const type = rand() < 0.22 ? 2 : floor(2 * rand())
+    const width = h * (0.41 + 0.12 * rand())
+    const light = 0.68 + 0.3 * rand()
+    // Two bare larch silhouettes and a smaller share of evergreen spruce.
+    for (let i = 0; i < 2; i++)
+      panel(e, y - 0.066 * h, -n, angle + i * Math.PI / 2, width, h,
+        1, 0, (type + 0.004) / 3, (type + 0.996) / 3, light)
+    if (near) b.cyl(e, y + h * 0.31, -n, 0.011 * h, h * 0.71, [0.132, 0.076, 0.048, 8], 0.003 * h, null, 5)
+  }
+  const tree = c.network ? larch : spruce
   for (const tile of tiles) {
     const count = tile.d < 72 ? 11 : tile.d < 138 ? 7 : tile.d < 232 ? 5 : 3
     const step = 64 / count
@@ -112,7 +128,7 @@ export function forest(b, c, tiles = patches(c), clear = clearings(c)) {
           tile.d < 52 &&
           sample(e + 8, n, true) * sample(e - 8, n, true) * sample(e, n + 8, true) * sample(e, n - 8, true) <
             0
-        spruce(e, n, y, h, near)
+        tree(e, n, y, h, near)
       }
   }
   if (!idx.length) return

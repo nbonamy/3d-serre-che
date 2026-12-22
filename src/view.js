@@ -67,7 +67,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     },
     textures: {
       sprite: plume(),
-      cutout: 'conifers.webp',
+      cutout: course.network ? 'serre/larches.webp' : 'conifers.webp',
       snow: 'powder.webp',
       stone: 'rock.webp',
       cliff: 'cliff.webp',
