@@ -95,15 +95,13 @@ export function miniMap(canvas, r, route, target, partner) {
 
 // The pause map uses exactly the same projection as the start screen.
 // Pins on this map point to boarding areas, not lift exits.
-export function largeMap(canvas, atlas, r, route, target, items, partner) {
+export function largeMap(canvas, atlas, r, route, target, items, partner, view) {
   const w = canvas.clientWidth, h = canvas.clientHeight
   const ctx = canvas.getContext('2d')
-  function pixel([e, n]) {
-    const [u, v] = panorama(e, n, r.course.ground(e, n))
-    return [u * w, v * h]
-  }
-  paint(canvas, atlas, ([u, v]) => [w * u / 10000, h * v / 10000],
-    target.colour ? { piste: target.id } : { lift: target.id })
+  const project = view.projection(w, h)
+  const pixel = ([e, n]) => project(...panorama(e, n, r.course.ground(e, n)))
+  paint(canvas, atlas, ([u, v]) => project(u / 10000, v / 10000),
+    { zoom: view.zoom, [target.colour ? 'piste' : 'lift']: target.id })
   for (const edge of route) {
     if (!edge.segments) ctx.setLineDash([5, 4])
     line(ctx, edge.points, pixel, 'white', 5)

@@ -213,6 +213,15 @@
     <dialog id="resort-map" aria-labelledby="map-title">
       <header>
         <h2 id="map-title">Serre Chevalier</h2>
+        <div id="resort-tools">
+          <div id="resort-zoom" role="group" aria-label="Map zoom">
+            <button id="resort-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+            <button id="resort-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button id="resort-fit" aria-label="Show entire resort" title="Show entire resort (0)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+            </button>
+          </div>
+        </div>
         <label><input type="checkbox" id="unvisited" />Unvisited</label>
         <button id="map-close" aria-label="Close map">×</button>
       </header>
@@ -353,7 +362,7 @@
         <div id="piste" hidden><span role="img"></span><span></span></div>
       </div>
       <canvas id="route-map" width="400" height="360" aria-hidden="true"></canvas>
-      <button id="guide" title="Find a lift (L)" aria-haspopup="dialog">
+      <button id="guide" title="Open resort map (L)" aria-haspopup="dialog" aria-controls="resort-map">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15m8-12v15"/></svg>
         <span><b></b><small></small></span>
       </button>

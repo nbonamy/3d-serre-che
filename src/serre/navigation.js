@@ -1,6 +1,7 @@
 import './navigation.css'
 import { directions, hint, nextTurn, pisteGoals } from './routing.js'
 import { largeMap, miniMap } from './guide-map.js'
+import { mapView } from './map-view.js'
 import { overview, grades } from './atlas.js'
 import { plain } from './search.js'
 import { logFor } from './ski-day.js'
@@ -130,7 +131,7 @@ export function navigation(canvas, rider, reset) {
         return stop
       }))
     }
-    pins = largeMap(overviewCanvas, atlas, r, plan, item, items, partner)
+    pins = largeMap(overviewCanvas, atlas, r, plan, item, items, partner, view)
   }
   function pin(item) {
     target = item
@@ -195,13 +196,18 @@ export function navigation(canvas, rider, reset) {
     // A dialog's close event can arrive after the next keydown. Clear the
     // previous carve here so the first new carve survives closing the map.
     reset()
+    view.reset()
+    hovered = null
     map.showModal()
+    // Keep shortcuts in the dialog even when the first zoom tool is disabled.
+    map.focus({ preventScroll: true })
     filter(false)
   }
   function closest(event) {
     const rect = overviewCanvas.getBoundingClientRect()
     let nearest, limit = 16
     for (const { x, y, item } of pins) {
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) continue
       const d = Math.hypot(event.clientX - rect.left - x, event.clientY - rect.top - y)
       if (d < limit) {
         nearest = item
@@ -210,18 +216,19 @@ export function navigation(canvas, rider, reset) {
     }
     return nearest
   }
-  overviewCanvas.onclick = event => {
+  let hovered
+  function hover(event) {
+    const item = closest(event)
+    if (item !== hovered) {
+      hovered = item
+      render(item)
+    }
+    return item
+  }
+  const view = mapView(overviewCanvas, () => render(preview), hover, event => {
     const item = closest(event)
     if (item) pin(item)
-  }
-  let hovered
-  overviewCanvas.onpointermove = event => {
-    const item = closest(event)
-    if (item === hovered) return
-    hovered = item
-    overviewCanvas.style.cursor = item ? 'pointer' : ''
-    render(item)
-  }
+  })
   new ResizeObserver(() => render(preview)).observe(overviewCanvas)
   list.onpointerleave = () => render()
   search.oninput = results
@@ -233,7 +240,10 @@ export function navigation(canvas, rider, reset) {
   $('#show-lifts').onclick = () => filter(false)
   $('#show-pistes').onclick = () => filter(true)
   map.onkeydown = e => {
+    // WebKit can leave the closing dialog focused until the next frame.
+    if (!map.open) return
     e.stopPropagation()
+    if (e.target !== search) view.key(e)
     if (e.code === 'KeyL' && e.target !== search && !e.repeat) map.close()
     if (e.key === 'Enter' && e.target === search && items.length) {
       // Returning focus to the map button must not activate it again.

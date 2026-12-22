@@ -242,12 +242,26 @@ async function touch(page) {
     const speed = await page.evaluate(() => window.readLine().speed)
     await page.waitForFunction((before) => window.readLine().speed < before - 0.8, speed)
     await finger('touchEnd')
-    await cdp.detach()
     await page.tap('#restart')
     await page.waitForFunction(() => window.readLine().leg === 1)
-    await page.tap('#guide')
+    const text = await page.locator('#guide small').boundingBox()
+    await page.touchscreen.tap(text.x + text.width / 2, text.y + text.height / 2)
     await page.waitForSelector('#resort-map[open]')
     if (start === starts.prorel) {
+      const map = page.locator('#resort-map canvas')
+      const frame = await map.boundingBox()
+      const pinch = (type, gap) => cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: [-1, 1].map((sign, id) => ({
+          id, x: frame.x + frame.width / 2 + sign * gap, y: frame.y + frame.height / 2,
+        })),
+      })
+      await pinch('touchStart', 32)
+      await pinch('touchMove', 80)
+      await finger('touchEnd')
+      assert.ok(await map.isVisible(), 'Pinching must not select a destination')
+      assert.ok(await map.evaluate(el => parseFloat(el.style.backgroundSize) > 200))
+      await page.tap('#resort-fit')
       await page.fill('#lift-search', 'Bachas')
       assert.deepEqual(await page.locator('#connections li').allTextContents(), ['Rocher Blanc', 'Combes', 'Vallons'])
       const via = await page.locator('#connections').boundingBox()
@@ -256,6 +270,7 @@ async function touch(page) {
       assert.ok(await page.locator('#connections').evaluate(el => el.scrollWidth <= el.clientWidth))
       await shot(page, 'phone-transfers')
     }
+    await cdp.detach()
     assert.ok(!(await page.locator('#unvisited').isChecked()))
     await page.tap('#unvisited')
     assert.ok(await page.locator('#unvisited').isChecked())
