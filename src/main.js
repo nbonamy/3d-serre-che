@@ -14,6 +14,7 @@ import {
   canPop,
   canTrick,
   airLabel,
+  hasRotation,
   releasePose,
   trickScore,
   multiplier,
@@ -22,7 +23,8 @@ import {
 } from './run.js'
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample, trailCourse } from './arcade.js'
 import { openRecords } from './records.js'
-import { destinations, tour, courseFor } from './tour/index.js'
+import { collectionFor, destinations, tour, courseFor } from './tour/index.js'
+import { parks, railName, railPoints } from './park.js'
 import { Heat, latePointsPerSecond, winner } from './duel.js'
 import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
@@ -143,14 +145,26 @@ function updateStats() {
   drawRoute(r)
   showPiste(r)
   const clear = canTrick(r)
-  $('#grab').disabled = !clear && !r.grabbing
+  const grinding = !!r.rail
+  if (r.course.rails?.length) {
+    const slide =
+      grinding ||
+      (!r.air &&
+        r.course.rails.some(
+          (rail) => rail.s >= r.s && rail.s - r.s < Math.max(13, 2.2 * r.speed) && Math.abs(rail.x - r.x) < 4,
+        ))
+    const button = $('#grab')
+    const label = slide ? 'Slide' : 'Grab'
+    if (button.textContent !== label) button.textContent = label
+    button.disabled = !slide && !clear && !r.grabbing && !grab
+  } else $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
   const gasOff = coasting(r)
   const tuckLabel = gasOff ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
   spinButton.hidden = !clear && spinFinger == null
   const stance = gasOff ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
-  const rotating = r.air && (r.spinInput || r.flipInput || Math.abs(r.spin) + Math.abs(r.flip) > 0.01)
+  const rotating = r.air && (r.spinInput || r.flipInput || hasRotation(r))
   $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = tuckLabel
@@ -159,18 +173,20 @@ function updateStats() {
   const park = r.mode === 'freestyle'
   const age = r.time - r.eventTime
   const airtime = r.air > 0.12 && ((park && clear) || rotating || r.grabTime)
-  const banked = park && !r.air && r.award?.name === r.move
+  const banked = park && !grinding && !r.air && r.award?.name === r.move
   const linked = banked && r.award.multiplier > 1
   const combo = linked && age >= 1
   const perfect = banked && !combo && r.award.perfect === true
-  const lost = park && !r.air && r.loss?.name === r.move
-  if (airtime) move.textContent = airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
-  else if (combo) move.textContent = 'Combo ×' + r.award.multiplier
+  const lost = park && !grinding && !r.air && r.loss?.name === r.move
+  if (grinding) move.textContent = railName(r) + ' · ' + r.railMeters.toFixed(1) + ' m'
+  else if (airtime) move.textContent = airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
   else move.textContent = r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
+  if (combo) $('#combo').textContent = 'Combo ×' + r.award.multiplier
   const pose = airtime && releasePose(r)
   const pending = park && airtime ? trickScore(r, pose) : null
   let value = ''
-  if (rotating && pose.aligned && (pose.spins || pose.flips) && (r.spinInput || r.flipInput)) {
+  if (grinding) value = points(railPoints(r))
+  else if (rotating && pose.aligned && (pose.spins || pose.flips) && (r.spinInput || r.flipInput)) {
     value = 'Release'
   } else if (pending) {
     value =
@@ -189,14 +205,15 @@ function updateStats() {
   const award = $('#award')
   if (award.textContent !== value) award.textContent = value
   callout.classList.toggle('gate', !airtime && r.move === 'Gate')
+  callout.classList.toggle('grinding', grinding)
   callout.classList.toggle('banked', banked)
   callout.classList.toggle('combo', combo)
   callout.classList.toggle('perfect', perfect)
   callout.classList.toggle('lost', lost)
   scoreEffect(age, perfect, lost && value)
   const duration = linked ? 2.4 : lost && value ? 2.2 : perfect ? 1.95 : banked ? 1.67 : 1.05
-  callout.style.opacity = airtime ? 1 : clamp((duration - age) * 4)
-  callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
+  callout.style.opacity = airtime || grinding ? 1 : clamp((duration - age) * 4)
+  callout.style.transform = 'translateY(' + (airtime || grinding ? 0 : -6 * clamp(age)) + 'px)'
   $('strong').textContent = Math.round(r.speed * 3.6)
   $('time').textContent = park ? points(r.points) : clock(score(r))
   const status = $('#gates')
@@ -291,7 +308,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (active()) {
     if (c === 'ShiftLeft' || c === 'ShiftRight') {
-      if (r.air) grabShifts.add(c)
+      if (r.air || r.rail) grabShifts.add(c)
       else if (!keys.size && !pointer && !preload) soloShift = c
     }
     keys.add(c)
@@ -375,7 +392,7 @@ const distance = (m) => m.toLocaleString('en-US') + ' m'
 let current = {
   ride: 'board',
   slope: Object.hasOwn(destinations, track) ? track : 'ambre',
-  run: 'freeride',
+  run: Object.hasOwn(parks, track) ? 'freestyle' : 'freeride',
   weather: 'sunny',
   night: false,
 }
@@ -457,10 +474,14 @@ for (const slope of Object.values(destinations)) {
   const button = document.createElement('button')
   button.dataset.slope = slope.id
   button.textContent = slope.name
-  if (slope.resort) {
-    button.title = slope.resort + ' · ' + slope.country
+  if (slope.resort || parks[slope.id]) {
     const location = document.createElement('span')
-    location.textContent = slope.resort + '\u00a0· ' + slope.country
+    if (slope.resort) {
+      button.title = slope.resort + ' · ' + slope.country
+      location.textContent = slope.resort + '\u00a0· ' + slope.country
+    } else {
+      location.textContent = slope.course.rails.length ? 'Rails, boxes & jumps' : 'One stadium jump'
+    }
     const label = document.createElement('b')
     label.textContent = slope.name
     label.append(location)
@@ -472,30 +493,52 @@ for (const slope of Object.values(destinations)) {
   $('#routes').append(button)
 }
 for (const tab of picker.querySelectorAll('[data-collection]')) {
-  const world = tab.dataset.collection === 'world'
-  tab.dataset.count = Object.keys(destinations).filter((id) => Boolean(tour[id]) === world).length
+  tab.dataset.count = Object.keys(destinations).filter(
+    (id) => collectionFor(id) === tab.dataset.collection,
+  ).length
 }
-const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0] }
+const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0], park: 'park' }
+let mountainMode
 function refresh() {
   const { slope, run, weather, night, ride } = pending
   showTrack(slope)
-  const collection = tour[slope] ? 'world' : 'originals'
+  const collection = collectionFor(slope)
+  const park = collection === 'park'
+  const rails = !!parks[slope]?.course.rails.length
+  $('#setup').classList.toggle('park', park)
+  for (const button of picker.querySelectorAll('[data-ride=sled], [data-run=race], [data-run=freeride]')) {
+    button.hidden = park
+    button.disabled = park || (!!match && !match.host)
+  }
+  if (park) {
+    $('#park-action').textContent = rails ? 'Rail slide' : 'Launch'
+    $('#park-input').textContent = rails
+      ? touch.matches
+        ? 'Hold Slide · Tap Jump to pop'
+        : 'Hold G · Tap Space to pop'
+      : 'Tuck · Release at the lip'
+    $('#park-air').textContent = touch.matches
+      ? 'Drag to rotate · Lift to land'
+      : 'Hold arrows · Release to land'
+  } else mountainMode = { run, ride }
   lastRoute[collection] = slope
   for (const button of picker.querySelectorAll('[data-collection]')) {
     button.setAttribute('aria-pressed', String(button.dataset.collection === collection))
   }
   for (const button of $('#routes').children) {
-    button.hidden = !!tour[button.dataset.slope] !== !!tour[slope]
+    button.hidden = collectionFor(button.dataset.slope) !== collection
   }
   $('#routes').classList.toggle('world', Boolean(tour[slope]))
   $('#credits').hidden = !tour[slope]
-  const image = tour[slope] ? 'setup/' + slope : slope === 'ambre' ? 'peaks' : slope
+  const image = collection !== 'originals' ? 'setup/' + slope : slope === 'ambre' ? 'peaks' : slope
   $('#terrain-title').style.backgroundImage = 'url(' + image + '.webp)'
   $('#mode-title').style.backgroundImage =
     'url(setup/' + (ride === 'board' ? '' : ride + '-') + run + '.webp)'
   $('#modes [data-run=freestyle] small').textContent = match
     ? 'Last down −' + latePointsPerSecond + ' pts/s'
-    : 'Tricks & jumps'
+    : rails
+      ? 'Rails & jumps'
+      : 'Tricks & jumps'
   $('#weather-title').style.backgroundImage = 'url(setup/' + (night ? 'night-' : '') + weather + '.webp)'
   $('#weather span').textContent = night ? 'Clear' : 'Sunny'
   $('#night').setAttribute('aria-pressed', String(night))
@@ -507,9 +550,9 @@ function refresh() {
   }
   $('#setup .keys .steer').textContent = ride === 'sled' ? 'Steer' : 'Carve'
   $('#setup .keys i').textContent = ride === 'sled' ? 'Hop / throttle' : 'Jump / tuck'
-  $('#setup .keys').classList.toggle('freestyle', run === 'freestyle')
+  $('#setup .keys').classList.toggle('freestyle', run === 'freestyle' && !park)
   $('#setup .touch').textContent =
-    run === 'freestyle'
+    run === 'freestyle' && !park
       ? 'Drag in air to rotate · Lift to land'
       : ride === 'sled'
         ? 'Drag to steer · Hold Gas to accelerate'
@@ -521,10 +564,17 @@ function refresh() {
 }
 $('#rides').onclick = $('.choices').onclick = (e) => {
   const button = e.target.closest('button')
-  if (!button || (match && !match.host)) return
+  if (!button || button.disabled || (match && !match.host)) return
   if (button.dataset.collection) {
     const id = lastRoute[button.dataset.collection]
     if (pending.slope !== id) pending.ghost = null
+    if (parks[id]) {
+      pending.run = 'freestyle'
+      if (pending.ride === 'sled') pending.ride = 'board'
+    } else if (parks[pending.slope] && mountainMode) {
+      pending.run = mountainMode.run
+      if (mountainMode.ride === 'sled') pending.ride = 'sled'
+    }
     pending.slope = id
     match?.choose(pending)
     refresh()
@@ -719,7 +769,7 @@ async function loadRun(session) {
     const sled = equipment === 'sled'
     $('main .steer').textContent = sled ? 'Steer' : 'Carve'
     $('#grab').textContent = sled ? 'Hands off' : 'Grab'
-    $('.grab-hint i').textContent = sled ? 'No-hander' : 'Grab'
+    $('.grab-hint i').textContent = sled ? 'No-hander' : next.course.rails?.length ? 'Grab / slide' : 'Grab'
     $('main .keys i').textContent = sled
       ? 'Tap to hop · Hold for throttle'
       : 'Tap to hop · Hold to tuck · Release at the lip'
@@ -783,8 +833,8 @@ function afterTick() {
   // Keep the hold through natural air. Give the rider a moment to
   // stand up on landing without springing straight back off the snow.
   if (preload && r.air) preload.readyAt = r.time + 0.25
-  if (r.air) soloShift = null
-  if (!r.air && grabShifts.size) grabShifts.clear()
+  if (r.air || r.rail) soloShift = null
+  else if (grabShifts.size) grabShifts.clear()
   switchStance = false
   jump = false
 }

@@ -1,10 +1,24 @@
 import { slopes, dt, clamp, mix, approach, zone, gateRadius } from './courses.js'
+import {
+  parks,
+  parkRide,
+  railAt,
+  railTop,
+  railContact,
+  railName,
+  railPoints,
+  slideYaw,
+  grind,
+} from './park.js'
 export * from './courses.js'
 
 const { sin, cos, abs } = Math
 
 export function start(mode = 'race', slope = 'ambre', ride = 'board') {
-  const course = typeof slope === 'string' ? slopes[slope].modes[mode] : slope.direct ?? slope
+  const course =
+    typeof slope === 'string' ? (parks[slope]?.course ?? slopes[slope].modes[mode]) : (slope.direct ?? slope)
+  if (course.stadium && !parkRide(mode, ride))
+    throw new Error('Snow Park requires Freestyle on skis or a snowboard')
   const { launch, height } = course
   return {
     x: 0,
@@ -22,6 +36,8 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     landings: 0,
     spin: 0,
     flip: 0,
+    spinStops: [],
+    flipStops: [],
     spinRate: 0,
     flipRate: 0,
     spinInput: 0,
@@ -30,7 +46,13 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
     settlePitch: 0,
     grab: 0,
     grabbing: false,
+    grabHold: 0,
+    grabCount: 0,
     grabTime: 0,
+    rail: 0,
+    railMeters: 0,
+    slide: 0,
+    slideMeters: 0,
     peak: 0,
     speed: launch,
     trackTravel: 0,
@@ -148,11 +170,17 @@ function groundAhead(r, distance) {
     const angle = bearing + r.heading
     return r.course.ground(e + distance * sin(angle), n + distance * cos(angle))
   }
-  return r.course.height(r.x + distance * sin(r.heading), r.s + distance * cos(r.heading))
+  const x = r.x + distance * sin(r.heading)
+  const s = r.s + distance * cos(r.heading)
+  // A small hop over a deck is still small even if the snow is far below.
+  const rail = r.course.rails?.length && railAt(r.course, x, s)
+  return rail ? railTop(r.course.rails[rail - 1], s) : r.course.height(x, s)
 }
 
 export const canTrick = (r) =>
-  r.air > 0 && r.y - r.course.height(r.x, r.s) >= 1.75 && clearanceAhead(r, 0.32) > 0
+  r.air > 0 &&
+  r.y - (r.course.rails?.length ? groundAhead(r, 0) : r.course.height(r.x, r.s)) >= 1.75 &&
+  clearanceAhead(r, 0.32) > 0
 
 // Project the current line onto the lip. Use time to the crest so that
 // a faster run-in gives the player the same opportunity to extend.
@@ -184,6 +212,7 @@ function lipTiming(r, kickerOnly = false) {
 // the rider is lined up to clear a rock, log or block of ice.
 export function canPop(r) {
   if (r.air || r.speed <= 0) return false
+  if (r.rail) return true
   if (lipTiming(r) > 0) return true
   const h = r.course.hazards[r.hazard]
   if (!h || h.top >= 5) return false
@@ -199,14 +228,44 @@ export const perfectBonus = 1.5
 // Grade the worse axis against the nearest valid stance in whole degrees, as shown on the HUD.
 const landingError = (pose) => Math.round((Math.max(abs(pose.yaw), abs(pose.pitch)) * 360) / tau)
 const rotationBrake = 42
-export function alignment(r) {
-  const spin = Math.round(r.spin * 2) / 2
-  const flip = Math.round(r.flip)
-  const yaw = spin - r.spin
-  const pitch = flip - r.flip
+
+// Keep the signed end angle of each completed run in one direction.
+// Continuing a 360 makes a 720. Reversing it makes two distinct 360s.
+// Replace the list on change so a multiplayer checkpoint stays independent.
+function extend(stops = [], angle) {
+  const last = stops.at(-1) ?? 0
+  if (angle === last) return stops
+  const previous = stops.at(-2) ?? 0
+  if ((angle - last) * (last - previous) > 0) return [...stops.slice(0, -1), angle]
+  return [...stops, angle]
+}
+
+function completed(stops, angle, step) {
+  const target = Math.round(angle / step) * step
+  return abs(target - angle) <= landingMargin ? extend(stops, target) : stops
+}
+
+function turns(stops, angle) {
+  return extend(stops, angle).map((end, i, path) => end - (path[i - 1] ?? 0))
+}
+
+export const hasRotation = (r) =>
+  r.spinStops.length > 0 || r.flipStops.length > 0 || abs(r.spin) + abs(r.flip) > 0.01
+
+const distance = (total, turn) => total + abs(turn)
+export function alignment(r, rotation = r.spin, tilt = r.flip) {
+  const spin = Math.round(rotation * 2) / 2
+  const flip = Math.round(tilt)
+  const yaw = spin - rotation
+  const pitch = flip - tilt
+  const spinTurns = turns(r.spinStops, spin)
+  const flipTurns = turns(r.flipStops, flip)
   return {
-    spins: abs(spin),
-    flips: abs(flip),
+    spinTurns,
+    flipTurns,
+    spins: spinTurns.reduce(distance, 0),
+    flips: flipTurns.reduce(distance, 0),
+    switchStance: !!(spin % 1),
     yaw: yaw * tau,
     pitch: pitch * tau,
     aligned: abs(yaw) <= landingMargin && abs(pitch) <= landingMargin,
@@ -217,10 +276,7 @@ export function alignment(r) {
 // The cue anticipates that travel, but touchdown still judges the actual pose.
 const coastTime = dt / Math.expm1(rotationBrake * dt)
 export function releasePose(r) {
-  const pose = alignment({
-    spin: r.spin + r.spinRate * coastTime,
-    flip: r.flip + r.flipRate * coastTime,
-  })
+  const pose = alignment(r, r.spin + r.spinRate * coastTime, r.flip + r.flipRate * coastTime)
   // Right above the snow the rider may touch down before finishing the coast.
   if (pose.aligned && !alignment(r).aligned && clearanceAhead(r, 0.12) <= 0) pose.aligned = false
   return pose
@@ -242,34 +298,45 @@ function stanceYaw(r) {
 }
 
 export function ridingYaw(r) {
-  return stanceYaw(r) + r.settle - tau * r.spin
+  return stanceYaw(r) + r.settle - tau * r.spin + slideYaw(r)
 }
 
 export function ridingPitch(r) {
   return r.settlePitch - tau * r.flip
 }
 
+const counted = (name, count) => (count > 1 ? count + '× ' + name : name)
+const minimumGrab = 0.12
 function grabName(r) {
-  return r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab'
+  const name = r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab'
+  return counted(name, r.grabCount)
+}
+const flipName = (turn) => (turn < 0 ? 'Backflip' : 'Frontflip')
+const rotationName = (turn, flip) => (flip ? counted(flipName(turn), abs(turn)) : String(360 * abs(turn)))
+function flightMoves(stops, angle, flip) {
+  // Show the live degrees of the current move. A trim within the
+  // landing window still belongs to the move being lined up.
+  if (stops.length && abs(angle - stops.at(-1)) <= landingMargin) stops = stops.slice(0, -1)
+  const path = turns(stops, angle)
+  const current = path.pop() ?? 0
+  const moves = path.map((turn) => rotationName(turn, flip))
+  const degrees = Math.round(abs(current) * 360)
+  if (degrees) moves.push((flip ? flipName(current) + ' ' : '') + degrees + '°')
+  return moves
 }
 
-// Display the actual angle in flight. Only the result at touchdown gets
-// a trick name and points.
 export function airLabel(r) {
-  const moves = []
-  const spin = Math.round(abs(r.spin) * 360)
-  const flip = Math.round(abs(r.flip) * 360)
-  if (spin) moves.push(spin + '°')
-  if (flip) moves.push((r.flip < 0 ? 'Backflip ' : 'Frontflip ') + flip + '°')
-  if (r.grabTime > 0.12) moves.push(grabName(r))
+  const moves = [...flightMoves(r.spinStops, r.spin, false), ...flightMoves(r.flipStops, r.flip, true)]
+  if (r.grabTime > minimumGrab) moves.push(grabName(r))
   return moves.join(' + ') || 'Air'
 }
 
-export function trickName(r, { spins, flips } = alignment(r)) {
+export function trickName(r, { spinTurns, flipTurns } = alignment(r)) {
   const moves = []
-  if (spins) moves.push(String(360 * spins))
-  if (flips) moves.push((flips > 1 ? flips + '× ' : '') + (r.flip < 0 ? 'Backflip' : 'Frontflip'))
-  if (r.grabTime > 0.12) moves.push(grabName(r))
+  if (r.railMeters >= 2) moves.push(railName(r))
+  for (const turn of spinTurns) moves.push(rotationName(turn, false))
+  for (const turn of flipTurns) moves.push(rotationName(turn, true))
+  if (r.grabTime > minimumGrab) moves.push(grabName(r))
   return (r.backwards && moves.length ? 'Switch ' : '') + moves.join(' + ')
 }
 
@@ -283,10 +350,11 @@ export function trickScore(r, pose = alignment(r)) {
   if (!pose.aligned) return null
   const name = trickName(r, pose)
   if (!name) return null
-  const { spins, flips } = pose
-  const rotation = Math.round(450 * spins ** 2) + 600 * flips ** 2 + 200 * spins * flips
-  const grab = r.grabTime > 0.12 ? 250 + 10 * Math.round(r.grabTime * 20) : 0
-  const base = rotation + grab + 10 * Math.round(r.air * 10)
+  let rotation = 200 * pose.spins * pose.flips
+  for (const turn of pose.spinTurns) rotation += Math.round(450 * turn ** 2)
+  for (const turn of pose.flipTurns) rotation += 600 * turn ** 2
+  const grab = r.grabTime > minimumGrab ? 250 + 10 * Math.round(r.grabTime * 20) : 0
+  const base = rotation + grab + 10 * Math.round(r.air * 10) + (r.railMeters >= 2 ? railPoints(r) : 0)
   const factor = name === r.lastTrick ? 0.5 : multiplier(r)
   return { name, base, multiplier: factor, points: Math.round(base * factor) }
 }
@@ -305,6 +373,8 @@ function rotate(r, clear, spin, flip) {
   r.flipRate = approach(r.flipRate, pitch, pitch ? 17 : rotationBrake, dt)
   r.spin += dt * r.spinRate
   r.flip += dt * r.flipRate
+  r.spinStops = completed(r.spinStops, r.spin, 0.5)
+  r.flipStops = completed(r.flipStops, r.flip, 1)
 }
 
 function landed(r, brake, bank) {
@@ -338,10 +408,13 @@ function landed(r, brake, bank) {
     } else if (pose.spins || pose.flips) reward(r, trickName(r, pose), 4.2)
     else if (!brake && r.air > 0.63 && abs(r.turn) < 0.47 && !bank) reward(r, 'Smooth landing', 1.4)
   }
-  if (pose.spins % 1) changeStance(r)
+  if (pose.switchStance) changeStance(r)
   r.atRisk = 0
+  r.spinStops = []
+  r.flipStops = []
   r.spin = r.flip = r.spinRate = r.flipRate = 0
-  r.spinInput = r.flipInput = r.grabTime = 0
+  r.spinInput = r.flipInput = r.grabTime = r.grabHold = r.grabCount = 0
+  r.railMeters = r.slideMeters = 0
   r.grabbing = false
 }
 
@@ -370,24 +443,20 @@ function carve(r, bank, brake, frame, tucking) {
   const skis = r.ride === 'skis',
     sled = r.ride === 'sled'
   const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * (1 - 0.17 * depth)
-  const pivot = (skis ? 0.39 : sled ? 0.32 : 0.37) - 0.058 * powder + r.drift * (sled ? 0.48 : 0.6)
-  const stiffness = (skis ? 21 : sled ? 13 : 17) - 3 * powder + 8 * r.drift
+  const pivot = (sled ? 0.32 : 0.37) - 0.058 * powder + r.drift * (sled ? 0.48 : 0.6)
+  const stiffness = (sled ? 13 : 17) - 3 * powder + (skis ? 9 : 8) * r.drift
   const angle = approach(r.board - r.heading, pivot * steer, stiffness, dt)
   r.slip = r.speed * sin(angle)
   const grip = (r.ice ? 0.4 : 1) * (1 - 0.9 * r.stumble)
+  // Softer upright corrections on skis, with full grip for a deliberate skid.
+  const bite = skis ? mix(0.94 + 0.06 * r.tuck, 1.22, r.drift) : 1
   const limit =
-    (skis ? 1.23 : sled ? 0.78 : 1) *
-    (14 + Math.min(20, r.speed * 0.72)) *
-    grip *
-    (1 - 0.19 * powder + 0.32 * r.drift)
+    (sled ? 0.78 : bite) * (14 + Math.min(20, r.speed * 0.72)) * grip * (1 - 0.19 * powder + 0.32 * r.drift)
   const side =
-    limit *
-    Math.tanh(
-      (r.slip * (skis ? 1.22 : sled ? 0.88 : 1) * (6.8 - 1.65 * powder) * grip) / Math.max(0.5, limit),
-    )
+    limit * Math.tanh((r.slip * (sled ? 0.88 : bite) * (6.8 - 1.65 * powder) * grip) / Math.max(0.5, limit))
   // At walking speed the rider can step the tail around, including
   // when stopped against a bank. Limit input, never a change of map bearing.
-  const pivotRate = (skis ? 2.45 : sled ? 1.9 : 2.2) * r.turn
+  const pivotRate = (sled ? 1.9 : 2.2) * r.turn
   const rate = mix(pivotRate, side / Math.max(4, r.speed), clamp((r.speed - 4) / 5))
   r.heading += clamp(rate * dt, Math.min(0, -1.38 - r.heading), Math.max(0, 1.38 - r.heading))
   r.yawRate = (r.heading + angle - r.board) / dt
@@ -454,7 +523,7 @@ function move(r, input) {
   const { height, width, centre, finish, icy } = r.course
   const park = r.mode === 'freestyle'
   const clear = canTrick(r)
-  if (input.switchStance && !r.air && !r.finished && !jump) {
+  if (input.switchStance && !r.air && !r.rail && !r.finished && !jump) {
     changeStance(r)
     r.pivot = 1 - r.pivot
   }
@@ -462,7 +531,17 @@ function move(r, input) {
   // Crossing back below the threshold doesn't release an existing grab.
   r.grabbing = park && grab && (clear || r.grabbing)
   r.grab = approach(r.grab, r.grabbing ? 1 : 0, 15, dt)
-  if (r.grabbing) r.grabTime += dt
+  // Count each deliberate grab once, sharing the entry bonus for the whole jump.
+  if (!r.grabbing) r.grabHold = 0
+  else {
+    const previous = r.grabHold
+    r.grabHold += dt
+    if (previous > minimumGrab) r.grabTime += dt
+    else if (r.grabHold > minimumGrab) {
+      r.grabTime += r.grabHold
+      r.grabCount++
+    }
+  }
   if (r.air) r.boost *= Math.exp(-5 * dt)
   r.stumble *= Math.exp(-4.2 * dt)
   r.braking = approach(r.braking, brake ? 1 : 0, 9, dt)
@@ -472,8 +551,8 @@ function move(r, input) {
   const bank = Math.sign(edge) * clamp((abs(edge) - 0.66) / 0.34)
   // Let the sidecut run out under its own momentum. A deliberate edge
   // change still loads the opposite edge as quickly as the initial turn.
-  r.turn = approach(r.turn, clamp(turn, -1, 1), r.ride === 'skis' ? 16 : 12, dt)
-  const sliding = input.drift && turn && !brake && !r.air && !jump
+  r.turn = approach(r.turn, clamp(turn, -1, 1), 12, dt)
+  const sliding = input.drift && turn && !brake && !r.air && !r.rail && !jump
   r.drift = approach(r.drift, sliding ? 1 : 0, sliding ? 15 : 9, dt)
   const preload = r.tuck
   const load = tuck && !coasting(r)
@@ -482,6 +561,8 @@ function move(r, input) {
   r.tuck = approach(r.tuck, load && !brake ? 1 : 0, load ? tuckRate : 12, dt)
   r.settle = approach(r.settle, 0, 15, dt)
   r.settlePitch = approach(r.settlePitch, 0, 18, dt)
+  if (r.rail) return grind(r, input, dt)
+  if (r.slide) r.slide = Math.max(0, r.slide - 6 * dt)
   if (r.air) rotate(r, clear, spin, flip)
   const frame = r.course.world?.(r.x, r.s)
   const scale = frame?.scale ?? 1
@@ -493,7 +574,11 @@ function move(r, input) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
       const hop = r.vy + (r.ride === 'sled' ? 3.35 : 4.93) + 1.65 * preload
-      const launch = clamp(hop, r.speed * 0.21 + preload * 4.1, 9.6)
+      const big = r.course.stadium
+      const stadium = big && abs(r.s - big.s) < 18 && abs(r.x - big.x) < big.radius
+      const launch = stadium
+        ? clamp(hop, r.speed * 0.33 + preload * 4.8, 13.5)
+        : clamp(hop, r.speed * 0.21 + preload * 4.1, 9.6)
       r.vy = mix(Math.min(6.4, hop), launch, park ? lipTiming(r, true) : 0)
       r.air = dt
     }
@@ -541,9 +626,35 @@ function move(r, input) {
     r.board -= bend
   }
   if (r.ride === 'sled') r.trackTravel += cos(stanceYaw(r)) * r.speed * step
+  r.impact *= Math.exp(-7 * dt)
+  if (r.course.rails?.length && !r.finished) {
+    const hit = railContact(r, prev, r.y + (r.vy - gravity * step) * step)
+    if (hit?.index) {
+      // Hopping back onto the same deck resumes the original slide.
+      // Only count distance in contact, and settle an aerial trick once.
+      if (r.air && (!r.railMeters || hasRotation(r) || r.grabTime)) landed(r, brake, bank)
+      r.rail = hit.index
+      r.y = hit.top
+      r.air = r.slip = r.pressure = r.yawRate = 0
+      r.lean *= 0.32
+      r.impact = 0.32
+      r.award = r.loss = null
+      r.move = ''
+      return
+    }
+    if (hit) {
+      r.x = hit.edge
+      if (r.stumble < 0.1) {
+        stumble(r)
+        r.collisions++
+      }
+      // The collision takes out the velocity normal to the rail.
+      r.board += hit.yaw - r.heading
+      r.heading = hit.yaw
+    }
+  }
   const ground = height(r.x, r.s),
     down = (ground - r.y) / step
-  r.impact *= Math.exp(-7 * dt)
   // Carry the velocity of the takeoff face over crests. Ignore tiny chatter.
   // Cap the launch velocity on steep banks. Following the surface
   // up a cliff can raise the board much faster than the rider travels.
@@ -551,8 +662,12 @@ function move(r, input) {
   let takeoff = !r.air && !contact && before > 0 && rise - down > 1.65
   if (takeoff) {
     r.vy = rise
-    if (park && r.course.jumps.some((j) => !j.roller && abs(r.s - j.s) < 0.4 && abs(r.x - j.x) < j.radius))
-      r.vy = clamp(r.vy, Math.min(4.35, r.speed * 0.218), 5.2)
+    const lip =
+      park && r.course.jumps.find((j) => !j.roller && abs(r.s - j.s) < 0.4 && abs(r.x - j.x) < j.radius)
+    if (lip)
+      r.vy = lip.big
+        ? clamp(r.vy, Math.min(9.8, r.speed * 0.41), 10.4)
+        : clamp(r.vy, Math.min(4.35, r.speed * 0.218), 5.2)
     // Let the legs fold over the lip. Measure lift relative to the runout
     // so a downhill crest can be absorbed even when vy is already negative.
     if (r.tuck > 0) {
@@ -573,7 +688,7 @@ function move(r, input) {
         r.award = r.loss = null
       }
       // Keep the last scorable pose even if the rider rotates past the landing window.
-      if (r.spin || r.flip || r.grabTime) {
+      if (hasRotation(r) || r.grabTime) {
         const attempt = trickScore(r)
         if (attempt) r.atRisk = attempt.points
       }

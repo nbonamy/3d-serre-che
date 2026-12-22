@@ -1,10 +1,12 @@
 import { sandstone } from './canyon.js'
+import { parkFeatures } from './park-art.js'
 import { scenery, birchTree, lampSnow, footbridge } from './scenery.js'
 import { BufferGeometry, Float32BufferAttribute, DynamicDrawUsage } from 'three'
 import { iceCentre, iceWidth, glade, chute, glacier, zone, clamp, gateRadius } from './run.js'
 
 const { sin, cos, abs } = Math
-const snow = [0.87, 0.87, 0.862, 23],
+const groomed = [0.99, 0.99, 1, 21],
+  snow = [0.87, 0.87, 0.862, 23],
   ice = [0.94, 0.62, 0.64, 24]
 const tint = ([r, g, b, m], v) => [r * v, g * v, b * v, m]
 const step = 20
@@ -17,6 +19,10 @@ function landscape(x, s, course) {
   if (abs(u) <= w) return height(x, s)
   const d = abs(u) - w
   const edge = height(centre(s) + side * w, s)
+  if (course.stadium) {
+    const bank = 0.14 + 0.14 * sin(0.034 * s + 1.5 * side) + 0.08 * cos(0.27 * s + d * 0.44)
+    return edge + d * bank * clamp((course.stadium.s - s + 45) / 80)
+  }
   if (id === 'cape') return edge - d * (0.95 + 0.3 * sin(s * 0.07 + side))
   if (id === 'gorge') return edge + Math.min(d, 14) * (0.26 + 0.23 * sin(s * 0.095 + side))
   if (id === 'bell') return edge + 0.12 * d + 0.5 * sin(d * 0.57)
@@ -35,7 +41,7 @@ function landscape(x, s, course) {
 
 // Assemble the terrain and scenery in downhill order. Only the stretch
 // around the rider needs to be drawn in the main and shadow passes.
-export function mountain(b, stripIndices, course) {
+export function mountain(b, stripIndices, course, piste, panel, night) {
   const { id, centre, width, finish, height, hazards } = course
   const alpine = id === 'ambre'
   const random = b.random
@@ -59,9 +65,15 @@ export function mountain(b, stripIndices, course) {
     }
     // Put vertices along both edges of the ice. Each pair of triangles
     // shares its last index so the whole cell gets the same surface.
-    const cols = [-86, -63, -48, -36, -28, -23]
-    for (let i = -32; i <= 32; i++) cols.push(i * 0.625)
-    cols.push(23, 28, 36, 48, 63, 86)
+    const cols = [-86, -63, -48, -36, -28]
+    if (course.stadium) {
+      for (let i = -50; i <= 50; i++) cols.push(i * 0.5)
+    } else {
+      cols.push(-23)
+      for (let i = -32; i <= 32; i++) cols.push(i * 0.625)
+      cols.push(23)
+    }
+    cols.push(28, 36, 48, 63, 86)
     for (let j = 0; j <= step * 2; j++) {
       const s = base + j * 0.5
       const icy = alpine && iceWidth(s) > 0
@@ -101,12 +113,15 @@ export function mountain(b, stripIndices, course) {
           ambient *= 1 - 0.63 * clamp(1 - d2 / 7) ** 2
         }
         const surface = (icy && i > 24 && i <= 48) || (id === 'birch' && course.icy(x, s)) ? ice : snow
-        const lit = id === 'bell' ? lampSnow(u, s) : surface
+        const ribbed = piste?.contains(x, s)
+        const lit = ribbed ? groomed : id === 'bell' ? lampSnow(u, s) : surface
         const v = vertex(
           x,
-          landscape(x, s, course) + drift,
+          landscape(x, s, course) + (course.stadium && abs(u) < width(s) ? 0 : drift),
           -s,
-          tint(lit, ambient * shade * (1 - 0.16 * clamp(1 - abs(margin)))),
+          tint(lit, ribbed ? 0.78 + 0.22 * shade : ambient * shade * (1 - 0.16 * clamp(1 - abs(margin)))),
+          0.5 + x / 15.36,
+          s / 38.4,
         )
         if (j && k) idx.push(v - cols.length - 1, v - cols.length, v, v - 1, v - cols.length - 1, v)
       }
@@ -488,7 +503,8 @@ export function mountain(b, stripIndices, course) {
     total += idx.length
   }
   cuts.push(total)
-  markers(b, course)
+  if (course.stadium) parkFeatures(b, course, panel, night)
+  else markers(b, course)
   return ({ geometry }) => {
     const index = geometry.index
     const source = index.array.slice()

@@ -1,12 +1,14 @@
 import { advance, coast, dt, gatePenalty, start } from './run.js'
 import { resultFor } from './arcade.js'
 import { destinations } from './tour/index.js'
+import { parks, parkRide } from './park.js'
 
 export function validSetup(s) {
   return (
     !!s &&
     typeof s.slope === 'string' &&
     Object.hasOwn(destinations, s.slope) &&
+    (!parks[s.slope] || parkRide(s.run, s.ride)) &&
     ['board', 'skis', 'sled'].includes(s.ride) &&
     ['freeride', 'race', 'freestyle'].includes(s.run) &&
     ['sunny', 'fog', 'snow'].includes(s.weather) &&
@@ -96,13 +98,35 @@ const fields = Object.keys(schema)
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {
   if (!data) return data
-  return { glide: 0, pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, ...data }
+  return {
+    glide: 0,
+    pendingBoost: 0,
+    pendingGates: 0,
+    splitPenalty: 0,
+    pivot: 0,
+    atRisk: 0,
+    loss: null,
+    spinStops: [],
+    flipStops: [],
+    grabHold: data.grabbing ? data.grabTime : 0,
+    grabCount: data.grabTime > 0 ? 1 : 0,
+    rail: 0,
+    railMeters: 0,
+    slide: 0,
+    slideMeters: 0,
+    ...data,
+  }
 }
 function validPose(data, course) {
   if (
     !data ||
     data.s < 0 ||
     data.s > course.finish + 500 ||
+    !Number.isInteger(data.rail) ||
+    data.rail < 0 ||
+    data.rail > (course.rails?.length ?? 0) ||
+    data.slide < 0 ||
+    data.slide > 1 ||
     Math.abs(data.x) > 20000 ||
     data.glide < 0 ||
     data.glide > 1 ||
@@ -120,6 +144,14 @@ function validPose(data, course) {
     return false
   return fields.every((k) => {
     const v = data[k]
+    if (k === 'spinStops' || k === 'flipStops') {
+      const units = k === 'spinStops' ? 2 : 1
+      return (
+        Array.isArray(v) &&
+        v.length <= 32 &&
+        v.every((n) => Number.isFinite(n) && Math.abs(n) <= 32 && Number.isInteger(n * units))
+      )
+    }
     if (schema[k] === null)
       return (
         v === null ||

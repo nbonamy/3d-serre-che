@@ -7,7 +7,7 @@ To share a track, choose **Copy link** on the terrain preview or tap the link ic
 Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp. On World Tour runs, cut fine tracks through groomed corduroy or head off piste for deeper powder. Choose **Snow** for fresh powder across the entire run. Records are separate for each ride, slope and mode, and shared across weather conditions.
 
 - **Snowboard** links wide carves and throws powder off the loaded edge.
-- **Skis** change edges faster. Lean into tight turns and reach across for a mute grab in the air.
+- **Skis** make smooth, wide turns. Hold Shift while steering for a tight skid or reach across for a mute grab in the air.
 - **Snowmobile** takes wider turns. Hold Space or Gas for throttle and ease off before a bend. Release at a lip for extra lift. Hold G or Hands off for a no-hander in Freestyle.
 
 | Slope        | Distance | Pick your line                                                                                                 |
@@ -34,6 +34,15 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
 - **Race** runs through timed gates. Each miss adds two seconds to your clock at the next clean gate or the finish. Dodge trees and jump over logs and boulders.
+
+## Snow Park
+
+Ride solo or head to head in Freestyle on a snowboard or skis.
+
+- **Slopestyle** (1,350 m) has 19 rails and boxes and 16 jumps. The first box is 86 m from the start. Pick a line on the corner map. Orange bars mark boxes, turquoise bars mark rails and blue chevrons mark jumps.
+- **Big Air** (280 m) gives you 144 m to line up the stadium jump. Hold a tuck on the approach and release just before the blue lip. Press **R** or tap restart for another attempt.
+
+Ride straight onto a deck for a 50-50. Hold **G** or **Slide** to turn sideways. Skis turn sideways automatically on a narrow rail. Steer to lean, then tap **Space** or **Jump** to pop off in that direction. Hold a turn too long and you'll slide off early. Land on the snow to bank the trick.
 
 ## Multiplayer
 
@@ -95,7 +104,9 @@ Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or res
 
 ## Freestyle scoring
 
-Gold by the speedometer shows the pending base score and multiplier. Land cleanly to see your trick score, including any Perfect bonus. If you linked tricks, the Combo multiplier and final jump score replace it. A rough landing loses the pending score and breaks the combo.
+Gold by the speedometer shows the pending base score and multiplier. Land cleanly to see every move and one total for the jump. The moves stay on screen as Perfect and Combo bonuses apply. A rough landing loses the pending score and breaks the combo.
+
+Keep spinning in one direction for a 720, or reverse after a 360 to score two separate 360s. A backflip followed by a frontflip counts as both. Each grab must last over 0.12 seconds. Multiple grabs add their hold times and share one 250-point bonus.
 
 | Move                    | Points                       |
 | ----------------------- | ---------------------------- |
@@ -103,6 +114,7 @@ Gold by the speedometer shows the pending base score and multiplier. Land cleanl
 | Flip                    | 600 × full flips squared     |
 | Combined rotation       | 200 × turns × flips          |
 | Grab longer than 0.12 s | 250 plus 200 per second held |
+| Rail or box, at least 2 m | 18 per metre, doubled while sideways |
 | Air with a trick        | 100 per second               |
 
 Each different consecutive landing raises the next multiplier by 0.25 up to 2×. Repeating the last trick pays half the base and restarts the combo. An empty jump earns nothing and a long one breaks the combo.
@@ -115,6 +127,7 @@ Each different consecutive landing raises the next multiplier by 0.25 up to 2×.
 - `npm run arcade:test` checks saving, retry, offline play, ghost replay and game selection in Chromium. It writes test runs to the local [arcade server](../3d-games-server/INTEGRATION.md) at `127.0.0.1:8787`. Start that server before testing records.
 - `npm run multiplayer:test` runs two independent Chromium players through the local game server at `127.0.0.1:8787`. It checks race times, Freestyle scores, reconnecting and changing runs in the same room. It reports WebSocket update rates, traffic and latency.
 - `npm run build` creates the production site in `dist/`.
+- `node tests/park.js` plays the built Snow Park with keyboard and touch controls in Chromium.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 
 The original mountain panoramas, conifer atlas and material textures are AI-generated artwork. World Tour uses elevation data for the skyline and procedural winter birches at Niseko. The rider, terrain, track, powder, lighting and audio run locally.

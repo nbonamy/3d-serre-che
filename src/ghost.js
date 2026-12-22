@@ -1,5 +1,6 @@
 import { sample, trailCourse } from './arcade.js'
 import { clamp } from './run.js'
+import { railTop, railAt, slideYaw } from './park.js'
 
 const { sin, cos, atan2, hypot, abs, PI } = Math
 const angle = (n) => atan2(sin(n), cos(n))
@@ -51,6 +52,12 @@ export function ghostPose(frames, course, time, ride = 'board') {
   ] = frame.length === 4 ? inferPose(a, p, b, dt) : frame.slice(4)
   const rate = (i) => (frame.length === 4 ? 0 : -angle(after[i] - before[i]) / (2 * PI * dt))
   const speed = hypot(b.e - a.e, b.n - a.n) / dt
+  // The recorded height and yaw already describe a slide. Recover the
+  // supporting surface so the feet and poles follow it during replay.
+  const index = course.rails && railAt(course, x, s)
+  const rail = index && abs(p.y - railTop(course.rails[index - 1], s)) < 0.08 ? index : 0
+  const slide = rail ? (2 * Math.asin(abs(sin(yaw)))) / PI : 0
+  const backwards = !!rail && cos(yaw) < 0
   return {
     course,
     ride,
@@ -60,7 +67,10 @@ export function ghostPose(frames, course, time, ride = 'board') {
     y: p.y,
     speed,
     vy: (b.y - a.y) / dt,
-    air: clearance > 0 ? 0.25 : 0,
+    rail,
+    slide,
+    backwards,
+    air: clearance > 0 && !rail ? 0.25 : 0,
     heading,
     board: heading + pivot,
     turn,
@@ -74,7 +84,7 @@ export function ghostPose(frames, course, time, ride = 'board') {
     grab,
     impact,
     // These are already the combined switch, trick and landing angles.
-    settle: yaw,
+    settle: yaw - (backwards ? PI : 0) - slideYaw({ backwards, slide }),
     settlePitch: pitch,
     spin: 0,
     flip: 0,

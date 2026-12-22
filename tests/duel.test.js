@@ -257,6 +257,37 @@ test('a perfect guest landing counts once on both scoreboards after a checkpoint
   assert.equal(guest.me.points, points)
 })
 
+test('a guest keeps both halves of a Big Air reversal across mid-jump checkpoints', () => {
+  const [host, guest] = [true, false].map((lead) => new Heat(lead, start('freestyle', 'bigair')))
+  let midair
+  for (let tick = 6; tick < 1400 && !guest.me.award; tick += 6) {
+    host.step(tick, straight)
+    guest.step(tick, () => {
+      const { s, air } = guest.me
+      if (!air) return { tuck: s < 139, jump: s >= 139 && s < 144 }
+      return { spin: air < 0.3 ? 0 : air < 1.2 ? 1 : air < 1.3 ? 0 : air < 2.2 ? -1 : 0 }
+    })
+    host.accept(guest.inputs())
+    const snapshot = host.snapshot(true)
+    if (guest.me.air > 1.35 && !midair) midair = snapshot
+    assert.ok(guest.sync(copy(snapshot)))
+  }
+  assert.deepEqual(midair.guest.spinStops, [1])
+  assert.equal(guest.me.move, '360 + 360')
+  assert.equal(guest.me.landings, 1)
+  assert.equal(guest.me.points, host.other.points)
+  assert.ok(guest.me.points > 1200)
+  const packet = copy(host.snapshot(true))
+  for (const invalid of [null, 2, [0.25], ['1'], [Infinity], Array(100).fill(1)]) {
+    packet.guest.spinStops = invalid
+    assert.equal(guest.sync(packet), false)
+  }
+  delete packet.guest.spinStops
+  delete packet.guest.flipStops
+  assert.ok(guest.sync(packet))
+  assert.deepEqual(guest.me, host.other)
+})
+
 test('before either rider finishes, only landed points count in freestyle', () => {
   const [host, guest] = pair('skis', 'freestyle')
   host.me.points = 1430

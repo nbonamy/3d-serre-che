@@ -1,13 +1,43 @@
 import { clamp } from './courses.js'
+import { railX } from './park.js'
 
 const { min, max, cos, sin, atan2 } = Math
 const width = 200
 const height = 180
 const pad = 15
 
+// Unlike a piste, the park has several parallel lines. Widen it a little
+// so the gap between a jump and a rail is readable on a phone.
+function parkPreview(course, s, x, heading) {
+  // Keep the stadium lip in view all the way from the Big Air start.
+  const scale = course.rails.length ? 1.2 : 0.8
+  const project = (x, at) => ({ x: width / 2 + 2.4 * x, y: 143 - scale * (at - s) })
+  const from = max(0, s - 19),
+    to = min(course.finish, s + 130 / scale)
+  const arrow = { ...project(x, s), angle: atan2(2.4 * sin(heading), scale * cos(heading)) }
+  const edges = [-1, 1].map((side) => {
+    const edge = (at) => project(course.centre(at) + side * course.width(at), at)
+    const points = []
+    for (let at = from; at < to; at += 6) points.push(edge(at))
+    return [...points, edge(to)]
+  })
+  const rails = []
+  for (const q of course.rails) {
+    if (q.end <= from || q.s >= to) continue
+    const a = max(q.s, from),
+      b = min(q.end, to)
+    rails.push({ a: project(railX(q, a), a), b: project(railX(q, b), b), box: q.kind === 'box' })
+  }
+  const jumps = course.jumps
+    .filter((j) => j.s >= from && j.s <= to)
+    .map((j) => ({ ...project(j.x, j.s), radius: j.half * 2.4 }))
+  return { arrow, edges, rails, jumps, finish: to === course.finish }
+}
+
 // Use the measured world line on the resorts. Their cross-track x alone
 // would turn even a hairpin into a straight line.
 export function routePreview({ course, s, x, heading }) {
+  if (course.stadium) return parkPreview(course, s, x, heading)
   const point = course.world ?? ((e, n) => ({ e, n, bearing: 0 }))
   const centre = (at, route = course) => (route.world ?? point)(route.centre(at), at)
   // Anchor the arrow to the route. Lateral position only picks the lane at a fork.
@@ -77,9 +107,38 @@ export function routeMap(canvas) {
     ctx.strokeStyle = colour
     ctx.stroke()
   }
-  return (r) => {
-    const { past, ahead, branch, arrow } = routePreview(r)
-    ctx.clearRect(0, 0, width, height)
+  function drawPark({ edges, rails, jumps, finish }) {
+    ctx.beginPath()
+    for (const p of [...edges[0], ...edges[1].slice().reverse()]) ctx.lineTo(p.x, p.y)
+    const fade = ctx.createLinearGradient(0, pad, 0, height - pad)
+    fade.addColorStop(0, '#091e3900')
+    fade.addColorStop(0.25, '#091e3954')
+    fade.addColorStop(0.8, '#091e3954')
+    fade.addColorStop(1, '#091e3900')
+    ctx.fillStyle = fade
+    ctx.fill()
+    for (const edge of edges) stroke(edge, '#fffdf5e0', 2)
+    for (const { a, b, box } of rails) {
+      stroke([a, b], '#10213b', box ? 9 : 6)
+      stroke([a, b], box ? '#ff9554' : '#56f0fa', box ? 6.5 : 4)
+    }
+    for (const { x, y, radius } of jumps) {
+      const chevron = [
+        { x: x - radius, y: y + 6 },
+        { x, y },
+        { x: x + radius, y: y + 6 },
+      ]
+      stroke(chevron, '#1476d6', 8)
+      stroke(chevron, '#fffdf5', 3.5)
+    }
+    if (finish)
+      stroke(
+        edges.map((e) => e.at(-1)),
+        '#ff652d',
+        4.5,
+      )
+  }
+  function drawPiste({ past, ahead, branch }) {
     if (past.length > 1) {
       const start = past[0]
       const end = past.at(-1)
@@ -95,6 +154,13 @@ export function routeMap(canvas) {
     stroke(ahead, '#10213b73', 6.5)
     stroke(ahead, '#fffdf5', 4.5)
     stroke(ahead.slice(-3), '#ff652d', 4.5)
+  }
+  return (r) => {
+    const preview = routePreview(r)
+    const { arrow } = preview
+    ctx.clearRect(0, 0, width, height)
+    if (preview.edges) drawPark(preview)
+    else drawPiste(preview)
     ctx.save()
     ctx.translate(arrow.x, arrow.y)
     ctx.rotate(arrow.angle)

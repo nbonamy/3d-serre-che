@@ -5,6 +5,7 @@ import {
   advance,
   dt,
   canTrick,
+  airLabel,
   ridingYaw,
   trickScore,
   releasePose,
@@ -26,6 +27,109 @@ function run(r, seconds, input) {
 function land(r, input = {}) {
   while (r.air) advance(r, input)
 }
+
+function bigAir(moves, ride = 'board') {
+  const r = start('freestyle', 'bigair', ride)
+  while (!r.air && !r.finished) advance(r, { tuck: r.s < 139, jump: r.s >= 139 })
+  while (r.air && !canTrick(r)) advance(r, {})
+  for (const [seconds, input] of moves) run(r, seconds, input)
+  assert.ok(r.air)
+  return r
+}
+
+test('opposite flips earn both moves, one airtime award and one landing', () => {
+  for (const ride of ['board', 'skis']) {
+    const r = bigAir(
+      [
+        [1.04, { flip: -1 }],
+        [0.1, {}],
+        [1.04, { flip: 1 }],
+      ],
+      ride,
+    )
+    assert.match(airLabel(r), /^Backflip \+ Frontflip 35\d°$/)
+    const preview = trickScore(r, releasePose(r))
+    assert.equal(preview.name, 'Backflip + Frontflip')
+    assert.equal(preview.base, 1200 + 10 * Math.round(r.air * 10))
+    land(r)
+    assert.equal(r.move, preview.name)
+    assert.equal(r.award.base, 1510)
+    assert.equal(r.points, 2265)
+    assert.equal(r.chain, 1)
+    assert.equal(r.landings, 1)
+    assert.equal(r.backwards, false)
+    assert.equal(trickScore(r), null)
+  }
+})
+
+test('a change of spin direction preserves the first rotation alongside a grab or flip', () => {
+  const outbound = [
+    [0.9, { spin: 1 }],
+    [0.1, {}],
+  ]
+  const grab = bigAir([...outbound, [0.9, { spin: -1 }], [0.33, { grab: true }]])
+  assert.match(airLabel(grab), /^360 \+ 360° \+ Grab$/)
+  land(grab)
+  assert.equal(grab.move, '360 + 360 + Grab')
+  assert.equal(grab.award.base, 450 + 450 + 320 + 310)
+  assert.equal(grab.points, 2295)
+  assert.equal(grab.backwards, false)
+  const mixed = bigAir([...outbound, [0.46, { spin: -1 }], [1.04, { flip: 1 }]])
+  land(mixed)
+  assert.equal(mixed.move, '360 + 180 + Frontflip')
+  assert.equal(mixed.award.base, 450 + 113 + 600 + 300 + 310)
+  assert.equal(mixed.backwards, true)
+})
+
+test('a correction adds no trick and continuing a spin still makes a 720', () => {
+  for (const [out, pause, back, expected] of [
+    [[0.46, { flip: -1 }], 0.12, [0.46, { flip: 1 }], undefined],
+    [[1.01, { spin: 1 }], 0.08, [0.13, { spin: -1 }], '360'],
+    [[0.9, { spin: 1 }], 0.1, [0.9, { spin: 1 }], '720'],
+  ]) {
+    const r = bigAir([out, [pause, {}], back])
+    land(r)
+    assert.equal(r.award?.name, expected)
+    assert.equal(r.stumble, 0)
+  }
+})
+
+test('three direction changes keep each half-turn, including when returning to zero', () => {
+  const moves = [1, -1, 1, -1].flatMap((spin) => [
+    [0.46, { spin }],
+    [0.09, {}],
+  ])
+  const r = bigAir(moves)
+  assert.equal(trickScore(r).name, '180 + 180 + 180 + 180')
+  assert.ok(Math.abs(r.spin) < 0.01)
+  const missed = { ...r }
+  land(missed, { grab: true })
+  assert.equal(missed.points, 0)
+  assert.ok(missed.loss.points > 4 * 113)
+  land(r)
+  assert.equal(r.award.base, 4 * 113 + 310)
+  assert.equal(r.backwards, false)
+  assert.equal(r.landings, 1)
+})
+
+test('separate grabs show their count and add hold time without farming the entry bonus', () => {
+  const r = bigAir([
+    [0.3, { grab: true }],
+    [1.04, { flip: 1 }],
+    [0.3, { grab: true }],
+  ])
+  assert.match(airLabel(r), /2× Grab$/)
+  land(r)
+  assert.equal(r.move, 'Frontflip + 2× Grab')
+  assert.equal(r.award.base, 600 + 250 + 120 + 310)
+  const taps = bigAir([
+    [0.1, { grab: true }],
+    [0.2, {}],
+    [0.1, { grab: true }],
+  ])
+  land(taps)
+  assert.equal(taps.points, 0)
+})
 
 function beforeContact(r, input = {}) {
   let last

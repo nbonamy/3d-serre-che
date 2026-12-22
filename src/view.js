@@ -4,6 +4,7 @@ import { track, stripIndices, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
 import { approach, clamp, zone } from './run.js'
 import { mountain } from './mountain.js'
+import { parkSigns } from './park-art.js'
 import { alpineSky } from './tour/terrain.js'
 import { grooming } from './tour/grooming.js'
 import { signage } from './tour/signs.js'
@@ -103,8 +104,8 @@ export function createView(canvas) {
 
 async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer) {
   const { height, id, terrain } = course
-  const masts = id === 'hirafu' && nightRun(course)
-  const signs = terrain && signage(course)
+  const masts = (id === 'hirafu' || course.stadium) && nightRun(course)
+  const signs = terrain ? signage(course) : course.stadium && parkSigns()
   const piste = grooming(course, weather)
   const projected = terrain && { height: course.ground }
   const elevation = terrain ? course.ground : height
@@ -120,8 +121,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       if (multiplayer) rivalTrace = track(b, 1, piste)
       const setup = terrain
         ? resort(b, course, night, signs.panel, tracks, piste)
-        : mountain(b, tracks * stripIndices, course)
-      wayfinding(b, course, night, weather === 'fog')
+        : mountain(b, tracks * stripIndices, course, piste, signs?.panel, night)
+      if (!course.stadium) wayfinding(b, course, night, weather === 'fog')
       if (masts) masts.build(b, night)
       player = rider(b, ride)
       if (multiplayer) opponent = rider(b, ride, true)
@@ -175,26 +176,28 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       occlusion: { strength: 0.91 },
     },
   }
-  if (terrain) {
+  const { materials } = world.rendering
+  if (signs) {
     // Reserve a sampler for glacier ice only on routes with icy crags.
-    const { materials } = world.rendering
-    if (!course.settings.crags?.some((crag) => crag[5])) delete materials.types.ice
+    if (!course.settings?.crags?.some((crag) => crag[5])) delete materials.types.ice
     if (piste) {
       world.textures.corduroy = 'corduroy.webp'
       materials.surfaces.push(piste.surface, { id: 20, roughness: 0.74 })
     }
-    world.sky = alpineSky(terrain.sun)
-    world.rendering.basicSky = true
-    delete world.textures.sky
     world.textures.signs = signs.texture
-    world.textures.landscape = new URL(`./tour/data/${id}.webp`, import.meta.url).href
-    materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
     materials.surfaces.push({
       id: 30,
       texture: 'signs',
       roughness: 0.65,
       emission: night ? 0.5 : 0.08,
     })
+  }
+  if (terrain) {
+    world.sky = alpineSky(terrain.sun)
+    world.rendering.basicSky = true
+    delete world.textures.sky
+    world.textures.landscape = new URL(`./tour/data/${id}.webp`, import.meta.url).href
+    materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
     Object.assign(world.lighting, {
       sun: terrain.sun,
       sunlight: [3.05, 2.23, 1.55],
@@ -208,8 +211,11 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     }
     // Keep windows and signs distinct from their backing 13 km down the valley.
     world.rendering.camera = { near: id === 'caron' ? 0.68 : 0.2, far: terrain.sight ?? 10800, fov: 53 }
+  } else if (course.stadium) {
+    world.lighting.sun = [-0.78, 0.48, -0.46]
+    world.rendering.haze.density = 0.0048
   } else {
-    world.rendering.materials.surfaces.push({ id: 27, texture: 'ice', roughness: 0.48, relief: 0.022 })
+    materials.surfaces.push({ id: 27, texture: 'ice', roughness: 0.48, relief: 0.022 })
   }
   if (palette) {
     const { haze, glow, ...lighting } = palette
@@ -346,7 +352,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       grade = reset ? pitch : approach(grade, pitch, 5.1, delta)
     }
     tilt = approach(tilt, r.lean * 0.067 + r.stumble * 0.085 * Math.sin(42 * t), 5, delta)
-    lift = approach(lift, (r.y - r.course.height(r.x, r.s)) * 0.22, 7, delta)
+    lift = approach(lift, r.rail ? 0 : (r.y - r.course.height(r.x, r.s)) * 0.22, 7, delta)
     const portrait = clamp((1.1 - camera.aspect) * 1.6)
     const moving = clamp(r.time * 1.65)
     const shoulder = moving * (1 - 0.39 * portrait)
@@ -370,8 +376,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
         0.3 * low +
         portrait * 0.38 -
         r.pressure * 0.26 -
-        r.tuck * 0.22 -
-        lift * 0.64 -
+        r.tuck * 0.22 +
+        lift * (course.stadium ? 0.62 : -0.64) -
         r.impact * 0.14,
     )
     windowCourse(r.s, r.x, x, -z, t, r.course)
@@ -379,6 +385,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     camera.rotation.set(
       (frame ? 0.023 - grade * (id === 'hirafu' ? 0.74 : 0.91) : -0.199) -
         0.024 * speed -
+        (course.stadium ? lift * 0.035 : 0) -
         moving * 0.071 +
         low * 0.022 +
         r.pressure * 0.036 -

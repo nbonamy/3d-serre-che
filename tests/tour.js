@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { destinations, tour } from '../src/tour/index.js'
+import { collectionFor, destinations, tour } from '../src/tour/index.js'
 
 const target = process.env.SITE
 const server = target ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -35,7 +35,7 @@ try {
     assert.equal(await selected.getAttribute('data-slope'), expected)
     assert.equal(
       await page.getAttribute('[data-collection][aria-pressed=true]', 'data-collection'),
-      tour[expected] ? 'world' : 'originals',
+      collectionFor(expected),
     )
     assert.equal(await page.getAttribute('body', 'data-state'), 'welcome')
     const box = await selected.boundingBox()

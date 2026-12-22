@@ -1,5 +1,6 @@
 import { buildTour, decode } from './course.js'
 import { slopes, zone } from '../courses.js'
+import { parks } from '../park.js'
 
 // Freestyle kickers are specified in metres down the run, fraction of
 // the piste half-width and height above the winter surface.
@@ -806,7 +807,8 @@ export const tour = {
     ],
   },
 }
-export const destinations = { ...slopes, ...tour }
+export const destinations = { ...slopes, ...tour, ...parks }
+export const collectionFor = (id) => parks[id] ? 'park' : tour[id] ? 'world' : 'originals'
 
 let cached
 async function read(id) {
@@ -818,6 +820,10 @@ async function read(id) {
   return data
 }
 export async function courseFor(id, mode) {
+  if (parks[id]) {
+    if (mode !== 'freestyle') throw new Error('Snow Park is Freestyle only')
+    return parks[id].course
+  }
   if (slopes[id]) return slopes[id].modes[mode]
   if (cached?.id !== id) cached = await read(id)
   return buildTour(cached, mode, tour[id])

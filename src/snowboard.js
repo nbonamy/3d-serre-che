@@ -21,6 +21,7 @@ export function snowboarder(joints = rigidJoints) {
       load,
       compression,
       flight,
+      balance,
       switchSide,
       airPull,
       tuckIn,
@@ -35,6 +36,7 @@ export function snowboarder(joints = rigidJoints) {
       counter,
     } = motion(r, t)
     const forward = 1 - 2 * switchSide
+    const slide = r.slide || 0
     const grab = r.grab * flight
     const lean = shift * (1 - flight)
     const heel = max(-lean, 0)
@@ -86,13 +88,16 @@ export function snowboarder(joints = rigidJoints) {
     const torso = pose(
       center,
       -0.289 - 0.42 * compression - 0.154 * heel + 0.076 * toe - 0.52 * tuckIn - 0.19 * shock - 0.38 * grab,
-      yaw - Math.PI / 2 + forward * (0.824 - 0.16 * heel + 0.087 * toe - 0.17 * flight) + counter * 0.52,
+      yaw -
+        Math.PI / 2 +
+        forward * (0.824 - 0.16 * heel + 0.087 * toe - 0.17 * flight - 0.73 * slide) +
+        counter * 0.52,
       -forward * (0.111 + chest * 0.4 + 0.071 * drift) - 0.72 * grab - 0.6 * pitch * tuckIn * (1 - flight),
     )
     const head = pose(
       v(0, 0.601, -0.055).applyMatrix4(torso),
       -0.074 - 0.13 * tuckIn - 0.19 * grab + 0.24 * pitch * forward,
-      yaw - Math.PI / 2 + forward * (1.412 - 0.16 * turn) + counter * 0.79,
+      yaw - Math.PI / 2 + forward * (1.412 - 0.16 * turn - 1.41 * slide) + counter * 0.79,
       -forward * chest * 0.146 - 0.29 * grab,
     )
 
@@ -120,6 +125,11 @@ export function snowboarder(joints = rigidJoints) {
         .addScaledVector(right, 0.06 - leading * reach + 0.059 * turn)
         .addScaledVector(back, k * (0.16 + 0.1 * load + 0.155 * flight) - forward * 0.111)
       hand.y += -0.48 + 0.12 * load + leading * chest * 0.18 + 0.275 * flight
+      if (balance)
+        hand.lerp(
+          v(k * 0.736, 0.32 + k * (0.12 * shift + 0.067 * sin(t * 5)), -0.12).applyMatrix4(torso),
+          balance,
+        )
       const bend = back
         .clone()
         .multiplyScalar(k * 0.82 + forward * 0.42)

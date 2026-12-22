@@ -10,19 +10,21 @@ const yellow = [1.32, 0.42, 0.023, 8]
 // each mast. Fade the most distant pools before swapping their slots.
 export function nightRun(c) {
   const lamps = []
-  for (let s = 1518, i = 0; s < c.finish; s += 53, i++) {
+  const world = c.world ?? ((e, n) => ({ e, n }))
+  const ground = c.ground ?? c.height
+  for (let s = c.stadium ? 8 : 1518, i = 0; s < c.finish; s += c.stadium ? 37 : 53, i++) {
     let side = s > 2980 || i % 2 ? -1 : 1
     if (c.width(s, side) > 37 && c.width(s, -side) < c.width(s, side)) side = -side
-    const { e, n } = c.world(c.centre(s) + side * (c.width(s, side) + 0.8), s)
-    const y = c.ground(e, n)
+    const { e, n } = world(c.centre(s) + side * (c.width(s, side) + 0.8), s)
+    const y = ground(e, n)
     const q = s + 12,
-      aim = c.world(c.centre(q), q)
+      aim = world(c.centre(q), q)
     const pos = [e, y + 19, -n]
-    const direction = [aim.e - e, c.ground(aim.e, aim.n) - pos[1], n - aim.n]
+    const direction = [aim.e - e, ground(aim.e, aim.n) - pos[1], n - aim.n]
     const power = 1.38 * (direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2)
     lamps.push({ s, pos, direction, power, angle: Math.atan2(direction[0], direction[2]) })
   }
-  const slots = 6
+  const slots = Math.min(6, lamps.length)
   return {
     build(b, night) {
       for (const {
@@ -44,7 +46,7 @@ export function nightRun(c) {
         })
     },
     configure(world) {
-      world.rendering.haze.density = 0.000068
+      if (!c.stadium) world.rendering.haze.density = 0.000068
       for (let i = 0; i < slots; i++) {
         world.lighting.lamps.push([0, -500, 0])
         world.rendering.lighting.fixtures.lights.push({

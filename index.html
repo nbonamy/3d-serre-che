@@ -79,7 +79,8 @@
               <a hidden id="credits" href="terrain.html" target="_blank" rel="noopener">Map credits</a>
               <div role="group" aria-label="Terrain collection">
                 <button data-collection="originals">Originals</button>
-                <button data-collection="world">World Tour</button>
+                <button data-collection="world"><span>World<span> Tour</span></span></button>
+                <button data-collection="park"><span><span>Snow </span>Park</span></button>
               </div>
             </header>
             <div id="routes"></div>
@@ -90,6 +91,8 @@
               <button data-run="freeride">Freeride<small>Speed &amp; flow</small></button>
               <button data-run="freestyle">Freestyle<small>Tricks &amp; jumps</small></button>
               <button data-run="race">Race<small>Timed gates</small></button>
+              <div class="park-tip"><b id="park-action"></b><span id="park-input"></span></div>
+              <div class="park-tip"><b>Air tricks</b><span id="park-air"></span></div>
             </div>
           </section>
           <section role="group" aria-labelledby="weather-title">
@@ -258,6 +261,7 @@
       <div id="pace">
         <div id="callout">
           <div id="perfect"><span></span></div>
+          <div id="combo"></div>
           <div id="move"></div>
           <div id="award"></div>
           <canvas id="score-snow" width="576" height="240" aria-hidden="true" hidden></canvas>

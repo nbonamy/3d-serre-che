@@ -28,8 +28,8 @@ export function track(b, index = 0, piste) {
       last = 0
       gap = true
     } else if (r.s - last < 0.15) return
-    const { height } = r.course
-    const buried = !!(r.air || r.ice)
+    const { height, ground = height } = r.course
+    const buried = !!(r.air || r.rail || r.ice)
     // Keep the takeoff intact while airborne, and never bridge across ice.
     if (r.time && (!buried || !gap)) {
       const skis = r.ride === 'skis',
@@ -44,8 +44,7 @@ export function track(b, index = 0, piste) {
       const cut = groomed ? 0.31 : 1
       let nx, nz
       if (groomed) {
-        const { e, n } = r.course.world(r.x, r.s)
-        const { ground } = r.course
+        const { e, n } = r.course.world?.(r.x, r.s) ?? { e: r.x, n: r.s }
         nx = ground(e - 0.5, n) - ground(e + 0.5, n)
         nz = ground(e, n + 0.5) - ground(e, n - 0.5)
       }
@@ -66,11 +65,11 @@ export function track(b, index = 0, piste) {
         if (groomed) {
           // On hardpack the edge scores the ribs without shovelling up
           // snow. Keep the two narrow ski cuts centred under each foot.
-          const { e, n } = r.course.world(x, s)
+          const { e, n } = r.course.world?.(x, s) ?? { e: x, n: s }
           const rise = profile > 0 ? 0.006 + profile * 0.12 : profile
           const tone = skis ? (index === 3 ? 0.54 : 1) : sled ? 0.9 + 0.08 * cos(29 * s) : shade[j]
           const light = 0.65 * (0.37 + 0.59 * tone + 0.08 * random())
-          section.push({ x: e, y: r.course.ground(e, n) + rise, s: n, light, nx, nz, groomed })
+          section.push({ x: e, y: ground(e, n) + rise, s: n, light, nx, nz, groomed })
           continue
         }
         const ramp = profile > 0.03
@@ -190,7 +189,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
         r.impact +
         Number(brake) * 0.58,
     )
-    if (!r.air && dt > 0 && dt < 0.2) {
+    if (!r.air && !r.rail && dt > 0 && dt < 0.2) {
       // A hard brake still throws some crystals on a groomed run.
       const loose = piste?.contains(r.x, r.s, r.course) ? 0.3 + 0.29 * force : 1
       const count = Math.floor(

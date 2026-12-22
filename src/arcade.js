@@ -64,7 +64,7 @@ export function recorder() {
         ms,
         round(r.s),
         round(r.x),
-        r.air ? round(r.y - r.course.height(r.x, r.s)) : 0,
+        r.air || r.rail ? Math.max(0, round(r.y - r.course.height(r.x, r.s))) : 0,
         angle(r.heading),
         round(r.board - r.heading),
         round(r.turn),

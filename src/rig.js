@@ -1,5 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { clamp, approach, mix, ridingYaw } from './run.js'
+import { slideYaw } from './park.js'
 
 const { abs, cos, sin, atan, min, max, sqrt } = Math
 
@@ -72,17 +73,23 @@ export function edgeMotion() {
     }
     const speed = clamp(r.speed / 19)
     const rotation = ridingYaw(r)
-    const facing = cos(rotation)
+    const facing = cos(rotation - slideYaw(r))
     const snow = height(x, s)
     const flight = clamp(r.air * 4.5) * clamp((y - snow) / max(0.72, -r.vy * 0.14))
     const switchSide = (1 - facing) * 0.5 * (1 - flight)
     const pivot = r.pivot ? sin(Math.PI * r.pivot) : 0
     const turn = r.turn * facing
     const pressure = max(r.pressure, 0.72 * pivot) * (0.48 + 0.52 * speed)
-    const intent =
-      clamp(0.65 * r.lean * facing + 0.35 * turn, -1, 1) * (0.44 + 0.56 * speed) * (1 - 0.69 * flight)
+    const lean = r.lean * facing
+    const intensity = (0.44 + 0.56 * speed) * (1 - 0.69 * flight)
+    const intent = clamp(0.65 * lean + 0.35 * turn, -1, 1) * intensity
     edge = approach(edge, intent, 27, delta)
-    shift = approach(shift, intent, 13, delta)
+    // Let quick ski corrections happen under the body. Move the hips
+    // across only as lateral force builds, independently of the key press.
+    shift =
+      r.ride === 'skis'
+        ? approach(shift, lean * (0.36 + 0.64 * abs(lean)) * intensity, 10, delta)
+        : approach(shift, intent, 13, delta)
     load = approach(load, pressure, pressure > load ? 10 : 7, delta)
     chest = approach(chest, shift, 7, delta)
     shock = approach(shock, impact, impact > shock ? 34 : 9, delta)
@@ -93,7 +100,11 @@ export function edgeMotion() {
       v(x, y + h, -s)
         .addScaledVector(right, u)
         .addScaledVector(back, d)
-    const groundAt = (u, d) => height(x + u * right.x + d * back.x, s - u * right.z - d * back.z)
+    // On a rail even the uphill ski must follow the slope of the tube,
+    // independently of the shape of the snow a couple of metres below.
+    const groundAt = r.rail
+      ? (u, d) => y + ((u * sin(yaw + heading) - d * cos(yaw + heading)) * r.vy) / max(1, r.speed)
+      : (u, d) => height(x + u * right.x + d * back.x, s - u * right.z - d * back.z)
     const slope = atan(groundAt(0, -0.5) - groundAt(0, 0.5))
     const bank = atan((groundAt(0.5, 0) - groundAt(-0.5, 0)) * cos(slope))
     const ground = pose(v(x, snow, -s), slope, yaw)
@@ -107,7 +118,8 @@ export function edgeMotion() {
     const stance = (u, h, d, follow = 0) =>
       local(u, h, d).lerp(v(u, h, d).applyMatrix4(surface), mix(incline, 1, follow))
     const airPull = flight * clamp((y - snow) / 2.4)
-    const tuckIn = tuck * (1 - 0.5 * flight)
+    const balance = r.rail ? 1 : r.slide || 0
+    const tuckIn = tuck * (1 - 0.5 * flight) * (1 - balance * 0.7)
     // Lead a flat switch with the shoulders and soften the knees as the
     // equipment slides sideways. Let the spring absorb the edge catch.
     const windup = 0.48 * facing * pivot
@@ -116,7 +128,10 @@ export function edgeMotion() {
     // releases, before the hips cross over to the opposite side.
     const release = clamp(2.4 * shift * (shift - turn))
     const bite = clamp(0.17 * abs(shift) + shift * turn)
-    const target = ((0.3 * bite - 0.14 * release) * load + 0.125 * pivot) * (1 - 0.64 * tuckIn) * (1 - flight)
+    const target =
+      ((0.3 * bite - 0.14 * release) * load + 0.125 * pivot + 0.15 * balance) *
+      (1 - 0.64 * tuckIn) *
+      (1 - flight)
     if (delta > 0) {
       const rate = 25,
         decay = Math.exp(-rate * delta)
@@ -137,6 +152,7 @@ export function edgeMotion() {
       load,
       compression,
       flight,
+      balance,
       switchSide,
       airPull,
       tuckIn,

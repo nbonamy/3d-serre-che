@@ -5,7 +5,14 @@ const key = (x, y) => x * 65536 + y
 // Each pair of surveyed cross-sections bounds one stretch of piste. Index
 // those stretches once so the moving ground grids only search nearby bends.
 export function grooming(course, weather) {
-  if (!course.terrain || weather === 'snow') return null
+  if (weather === 'snow') return null
+  const surface = { id: 21, texture: 'corduroy', roughness: 0.74, relief: weather === 'fog' ? 0.009 : 0.016 }
+  if (course.stadium)
+    return {
+      surface,
+      contains: (x, s) => abs(x - course.centre(s)) < course.width(s) - 2,
+    }
+  if (!course.terrain) return null
   const { terrain, fork } = course
   const gap = course.settings.unmarked
   const bins = new Map()
@@ -80,6 +87,5 @@ export function grooming(course, weather) {
     const { e, n } = route.world(x, s)
     return map(e, n, terrain.sample(e, n, true))
   }
-  const surface = { id: 21, texture: 'corduroy', roughness: 0.74, relief: weather === 'fog' ? 0.009 : 0.016 }
   return { map, surface, contains }
 }

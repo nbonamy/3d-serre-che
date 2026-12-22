@@ -248,6 +248,24 @@ export function scenery(course, base, mesh) {
   const { id, centre, width } = course
   const { fir, random, crag, ground } = mesh
   if (id === 'bell') return village(course, base, mesh)
+  if (course.stadium) {
+    const stadium = base > course.stadium.s - 55
+    for (const sign of [-1, 1]) {
+      const gap = sign < 0 ? 14 : 3
+      for (let i = 0; i < (stadium ? 13 : 26); i++) {
+        const s = base + random() * 20
+        const d = (stadium ? 21 : gap) + 43 * random() ** 1.5
+        const x = centre(s) + sign * (width(s) + d)
+        fir(x, s, 4 + random() * (stadium ? 10 : 14), d < 6)
+      }
+      if (base > course.finish + 24 || (stadium && base % 60 === 0)) {
+        const x = base > course.finish + 24 ? 17 + 10 * random() : width(base) + 16
+        chalet(mesh, sign * x, base + 10, 10 + random() * 5, 6 + random() * 9)
+      }
+      if (!stadium && base % 80 === 0) crag(sign * 46, base + 8, 8, 12, false)
+    }
+    return
+  }
   for (const sign of [-1, 1]) {
     if (id === 'cape') {
       const mid = base + 10

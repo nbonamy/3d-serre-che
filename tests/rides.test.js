@@ -9,13 +9,39 @@ function sample(ride, input, steps) {
   return r
 }
 
-test('skis change edges quickest, a sled takes a wider arc and has a powered track', () => {
+test('skis carve slightly wider than the board and the powered sled takes the widest arc', () => {
   const [skis, board, sled] = ['skis', 'board', 'sled'].map((ride) => sample(ride, { turn: 1 }, 56))
-  assert.ok(skis.heading > board.heading * 1.1)
+  assert.ok(skis.heading < board.heading && skis.heading > board.heading * 0.9)
   assert.ok(sled.heading < board.heading * 0.85)
   assert.ok(sample('sled', { tuck: true }, 125).speed > sample('sled', {}, 125).speed + 3)
   assert.ok(sample('sled', { tuck: true, brake: true }, 125).speed < sled.speed)
   assert.deepEqual(board, sample(undefined, { turn: 1 }, 56))
+})
+
+test('ordinary ski turns stay gentler than the board from a tap to a sustained turn', () => {
+  function turnBy(ride, speed, turn, tuck) {
+    const r = start('freestyle', 'park', ride)
+    Object.assign(r, { speed: speed / 3.6, tuck: Number(tuck), glide: Number(tuck) })
+    const angles = []
+    for (let tick = 1; tick <= 72; tick++) {
+      advance(r, { turn, tuck })
+      if (tick === 12 || tick === 36 || tick === 72) angles.push(Math.abs(r.heading))
+    }
+    return angles
+  }
+  for (const speed of [30, 50, 70, 90]) {
+    for (const turn of [-1, 0.45, 1]) {
+      const board = turnBy('board', speed, turn, false)
+      const skis = turnBy('skis', speed, turn, false)
+      const tucked = turnBy('skis', speed, turn, true)
+      const boardTucked = turnBy('board', speed, turn, true)
+      for (const [i, angle] of skis.entries()) {
+        assert.ok(angle > board[i] * 0.9 && angle < board[i] * 0.98, speed + ' km/h, input ' + turn)
+        assert.ok(tucked[i] < angle * 0.8)
+        assert.ok(Math.abs(tucked[i] - boardTucked[i]) < 0.02 * boardTucked[i])
+      }
+    }
+  }
 })
 
 for (const ride of ['skis', 'sled']) {
