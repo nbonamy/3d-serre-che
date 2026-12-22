@@ -62,6 +62,9 @@ npm run build -- --base=./
 npm run preview
 npm run loop
 npm run loop -- --basic
+npm run loop -- --repeat=3
+npm run loop -- --basic --snow --repeat=2
+npm run endurance
 node tests/lookout.js
 node tests/lunch.js
 npm run multiplayer:test
@@ -69,6 +72,10 @@ npm run arcade:test
 ```
 
 Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. The browser check needs Playwright Chromium. It uses a separate build, an ephemeral loopback port and read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
+
+The repeated loop checks Chromium’s retained JavaScript heap and backing storage at the same summit after each lap. It does not measure video memory. `--snow` switches weather and `--basic` forces the fallback renderer.
+
+`npm run endurance` runs the 120 Hz physics in Node without rendering. A driver steers, brakes and tucks, passes queues and takes specific lifts at their entrances. It starts one fresh day per ride at the Serre Chevalier summit and keeps the same world and rider until they return. The check requires at least four simulated hours, every named piste on the live display, every lift, a safe landing at each exit, no recovery action, and every section observed across skis, board and snowmobile. Repeated descents count toward the skier’s distance. The length of a day is independent of the resort’s published piste kilometres.
 
 [Multiplayer](multiplayer.md) uses local rooms. Records and ghost replays stay on this browser, with twenty results per mode and equipment combination. The arcade check races Luc Alphand, interrupts a save, retries, reloads and replays the saved ghost.
 

@@ -7,7 +7,10 @@ import { network } from './serre/data.js'
 import { driver, outbound, inbound } from './serre/driver.js'
 
 const basic = process.argv.includes('--basic')
-const outDir = '.check/loop' + (basic ? '-basic' : '')
+const snow = process.argv.includes('--snow')
+const repeat = Number(process.argv.find(arg => arg.startsWith('--repeat='))?.split('=')[1] ?? 1)
+assert.ok(Number.isInteger(repeat) && repeat > 0)
+const outDir = '.check/loop' + (basic ? '-basic' : '') + (snow ? '-snow' : '')
 await mkdir(outDir, { recursive: true })
 const graph = network()
 await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
@@ -48,12 +51,14 @@ async function controls({ turn, brake }) {
 try {
   await page.clock.install()
   await page.goto(url + (basic ? '?basic' : ''))
+  if (snow) await page.locator('[data-weather=snow]').click()
   await page.locator('#start').click()
   await page.waitForSelector('body[data-state=riding]')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 250))
   await page.clock.fastForward(100)
   const mode = await page.getAttribute('body', 'data-mode')
   if (basic) assert.equal(mode, 'basic')
+  if (snow) assert.equal(await page.getAttribute('body','data-weather'),'snow')
   console.log('Playing', mode)
   await shot('summit')
   let pose = await read()
@@ -66,9 +71,14 @@ try {
   await page.keyboard.press('Escape')
   await page.clock.fastForward(100)
   pose = await read()
-  for (const [leg, [path, destination]] of [
+  const session = repeat > 1 ? await page.context().newCDPSession(page) : null
+  let baseline
+  const routes = [
     [outbound, 'villeneuve/foret'], [inbound, 'chantemerle/serre-chevalier'],
-  ].entries()) {
+  ]
+  for (let leg = 0; leg < repeat * 2; leg++) {
+    const back = leg % 2
+    const [path, destination] = routes[back]
     const lift = graph.lifts.get(destination)
     const input = driver(graph, path)
     const crossed = new Set()
@@ -94,7 +104,7 @@ try {
       assert.ok(pose.time >= before.time && pose.time - before.time <= 0.101)
       assert.ok(Math.hypot(pose.x - before.x, pose.s - before.s) < 5)
       if (pose.line !== before.line && before.line === 'hub/approach') {
-        assert.equal(pose.line, leg ? 'hub/draye-middle' : 'hub/foret-high')
+        assert.equal(pose.line, back ? 'hub/draye-middle' : 'hub/foret-high')
         assert.ok(pose.speed > 12 && Math.abs(pose.speed - before.speed) < 2)
         assert.ok(Math.abs(pose.heading - before.heading) < 0.26)
         await shot('fork-' + leg)
@@ -103,11 +113,11 @@ try {
     await controls({})
     for (const id of path) assert.ok(crossed.has('hub/' + id), 'Skipped ' + id)
     assert.equal(pose.lift, 'Take ' + lift.name)
-    assert.equal(pose.label, leg ? 'Lièvre Blanc' : 'Marteau')
+    assert.equal(pose.label, back ? 'Lièvre Blanc' : 'Marteau')
     await shot('station-' + leg)
     await page.clock.fastForward(100)
     assert.equal((await read()).leg, leg, 'lift must wait for input')
-    if (leg === 0) await page.keyboard.press('e')
+    if (!back) await page.keyboard.press('e')
     else await page.locator('#board').click({ force: true })
     await page.clock.fastForward(100)
     const exit = await read()
@@ -122,8 +132,17 @@ try {
     assert.ok(Math.hypot(exit.x - lift.to.point[0], exit.s - lift.to.point[1]) < 1.2)
     await shot('exit-' + leg)
     pose = exit
+    if (back && session) {
+      // Sample at the same station, after the same streamed tiles reload.
+      await session.send('HeapProfiler.collectGarbage')
+      const heap = await session.send('Runtime.getHeapUsage')
+      const total = heap.usedSize + (heap.backingStorageSize ?? 0)
+      baseline ??= total
+      console.log('Lap', (leg + 1)/2, 'JS heap and backing stores', (total / 1048576).toFixed(2), 'MiB')
+      assert.ok(total <= baseline + 16 * 1048576, 'unbounded growth across the same route')
+    }
   }
-  assert.ok(pose.travelled > 4000)
+  assert.ok(pose.travelled > 4000 * repeat)
   assert.deepEqual([...errors], [])
   console.log('Loop complete', Math.round(pose.travelled) + 'm', Math.round(pose.time) + 's')
 } catch (error) {
