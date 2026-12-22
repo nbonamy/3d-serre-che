@@ -1,8 +1,8 @@
 import { score, clamp, mix, ridingPitch, ridingYaw } from './run.js'
 
 export function eventFor({ slope, run, ride }) {
-  // The original Caron board ends at the cable car, well above the valley.
-  const course = slope === 'caron' ? 'caron-v2' : slope
+  // The old runs finish at the Caron cable car or start on Calypso.
+  const course = slope === 'caron' || slope === 'remarkables' ? slope + '-v2' : slope
   return { board: [course, run, ride].join('-'), metric: run === 'freestyle' ? 'points' : 'time' }
 }
 

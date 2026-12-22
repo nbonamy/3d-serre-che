@@ -23,8 +23,10 @@ Three downhill links replace lift connections for the game. A high traverse from
 
 Each `snow_roads` entry gives the start and end in horizontal metres and a minimum downhill gradient as a fraction. The baker fits a descending profile to the survey, blending it into the banks and adjoining pistes. Caron reserves 61 m beyond the arch for braking. Its `landmarks` use simplified IGN BD TOPO footprints in east, north, width, depth and height metres, followed by the angle in radians from east towards north. The three custom towers use just east, north and angle.
 
-Matterhorn and Cime Caron add wind-shaped snow. Each `snow_rolls` entry gives the crest station, approach length, drop length and rise in metres, then the lateral offset as a fraction of the piste half-width. These winter features taper sideways so either shoulder can offer a smoother line.
+Matterhorn, Cime Caron and Homeward Bound add wind-shaped snow. Each `snow_rolls` entry gives the crest station, approach length, drop length and rise in metres, then the lateral offset as a fraction of the piste half-width. These winter features taper sideways so either shoulder can offer a smoother line.
 
 Niseko uses GSI elevation tiles in signed RGB centimetres. Its local offsets steer the Family junction around the chairlift. Rebuild the snow-covered birch atlas with `node tools/tour/birches.mjs` after installing Playwright Chromium.
 
-At The Remarkables, the mapped line continues to the access road. The final 79 m are a braking area after the timed finish. The ski field uses the LINZ elevation grid, with the lakes and exposed ground below the snowline coloured from ESA WorldCover.
+At The Remarkables, Homeward Bound starts on an original ridge line above the lookout. A graded traverse along The Highway leads into a series of linked turns through the [freeride area](https://www.theremarkables.co.nz/freeride). The final 79 m leading to the P4 access road are a braking area after the timed finish.
+
+The ski field uses the LINZ elevation grid, with lakes and exposed ground below the snowline coloured from ESA WorldCover. The optional `map_focus` sets the ratio of central to average metres per texel. Smaller values give more detail to the faces around the bowl while retaining the distant view across Lake Wakatipu.

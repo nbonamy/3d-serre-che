@@ -14,7 +14,7 @@ export function grooming(course, weather) {
     }
   if (!course.terrain) return null
   const { terrain, fork } = course
-  const gap = course.settings.unmarked
+  const { unmarked: gap, groomedRuns } = course.settings
   const bins = new Map()
   function section(route, s) {
     const { e, n, axis } = route.world(route.centre(s), s)
@@ -41,7 +41,9 @@ export function grooming(course, weather) {
       a = b
     }
   }
-  add(course, -32, course.finish + (terrain.runout ?? 0) + 4)
+  if (groomedRuns) {
+    for (const [from, to] of groomedRuns) add(course, from, to)
+  } else add(course, -32, course.finish + (terrain.runout ?? 0) + 4)
   // Both paths share the ground grid. Only add the loop's separate stretch.
   if (fork) add(fork.loop, fork.split, fork.merge + fork.loop.finish - course.finish)
 

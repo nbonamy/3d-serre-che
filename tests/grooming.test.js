@@ -67,6 +67,14 @@ test('the two Caron runs share groomed snow through the split and the merge', ()
   assert.ok(overlap, 'the second piste should overlap the first shoulder')
 })
 
+test('Homeward Bound keeps powder on the ridge and in the bowl, with corduroy on The Highway', () => {
+  const c = mountain('remarkables')
+  const snow = grooming(c, 'sunny')
+  for (const [s, groomed] of [[85, false], [670, true], [c.finish - 420, false], [c.finish, true]]) {
+    assert.equal(snow.contains(c.centre(s), s), groomed, 'surface at ' + s)
+  }
+})
+
 test('groomer passes follow the piste through bends, leaving the shoulders in powder', () => {
   const uv = {
     setXY(_, u) {
@@ -86,7 +94,11 @@ test('groomer passes follow the piste through bends, leaving the shoulders in po
         assert.equal(piste.contains(c.centre(s) + offset, s), groomed)
         return groomed
       }
-      if (c.settings.unmarked && s >= c.settings.unmarked[0] && s < c.settings.unmarked[1]) {
+      const { unmarked, groomedRuns } = c.settings
+      if (
+        (unmarked && s >= unmarked[0] && s < unmarked[1]) ||
+        (groomedRuns && !groomedRuns.some(([a, b]) => s >= a && s < b))
+      ) {
         assert.ok(!read(0))
         continue
       }

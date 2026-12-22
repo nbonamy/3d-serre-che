@@ -15,14 +15,22 @@ const steps = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
 const faceCount = 6 * cells * cells
 const rimCount = faceCount * 0.75
 
+// Inverse of the optional near-field sampling in tools/tour/relief.py.
+function landscapeUV([cx, cy, size, focus = 1]) {
+  const centre = size * focus
+  const edge = 2 * (1 - focus)
+  const coord = (d) => 0.5 + d / (centre + edge * Math.abs(d))
+  return (uv, i, e, n) => uv.setXY(i, coord(e - cx), coord(n - cy))
+}
+
 // Keep the skyline of a surveyed peak independent of the moving coarse
 // grids. Submerge the rim in the outer terrain to hide the join.
 function summit(b, terrain) {
   const {
     summit: [x, y],
-    map: [cx, cy, size],
     sample,
   } = terrain
+  const project = landscapeUV(terrain.map)
   const g = new PlaneGeometry(2304, 2304, 144, 144).rotateX(-Math.PI / 2)
   const { position, uv } = g.attributes
   for (let i = 0; i < position.count; i++) {
@@ -32,7 +40,7 @@ function summit(b, terrain) {
       n = y + v
     const rim = clamp((Math.max(Math.abs(u), Math.abs(v)) - 960) / 192)
     position.setXYZ(i, e, sample(e, n) - 200 * rim ** 2, -n)
-    uv.setXY(i, 0.5 + (e - cx) / size, 0.5 + (n - cy) / size)
+    project(uv, i, e, n)
   }
   g.computeVertexNormals()
   b.emit(g, [0.85, 0.89, 0.97, 28])
@@ -47,11 +55,8 @@ export function relief(b, course, tracks = 1, piste) {
   b.emit(grid, [1, 1, 1, 23])
   const { terrain, ground } = course
   if (terrain.summit) summit(b, terrain)
-  const {
-    sample,
-    treeline,
-    map: [cx, cy, size],
-  } = terrain
+  const { sample, treeline } = terrain
+  const project = landscapeUV(terrain.map)
   const levels = steps.map((step) => ({ step }))
   const heights = new Float32Array(vertices)
   return (model) => {
@@ -97,7 +102,7 @@ export function relief(b, course, tracks = 1, piste) {
           position.setXYZ(d, e, h, -n)
           normal.setXYZ(d, -dx * unit, unit, dn * unit)
           if (step >= 8) {
-            uv.setXY(d, 0.5 + (e - cx) / size, 0.5 + (n - cy) / size)
+            project(uv, d, e, n)
             pigment.setXYZW(d, 0.85, 0.89, 0.97, 28)
             continue
           }

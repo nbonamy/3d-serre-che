@@ -339,9 +339,14 @@ function piste(data, mode, settings, stations, snow, clearTo = data.finish) {
     }
     jumps.sort((a, b) => a.s - b.s)
   }
+  // Isolated outcrops can be passed on either side or cleared in the air.
+  // Each rock shares its centre, half-width and height with the model.
+  const hazards = []
+  for (const [s, dx, radius, top] of settings.boulders ?? []) {
+    hazards.push({ s, x: centre(s) + dx, radius, top, type: 'rock' })
+  }
   // Mark the same padded lift supports in the scene and in the simulation.
   // Leave room for a building around each mapped terminal, just off the piste.
-  const hazards = []
   const lifts = data.lifts.map((l) => {
     const points = l.points.map(([e, n], i) => {
       const stop = i === 0 || i === l.points.length - 1

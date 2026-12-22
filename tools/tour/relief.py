@@ -23,6 +23,11 @@ def winter(name, spec, coord, centre, ground, trees, land):
     step = np.ceil((2 * spec.get("sight", 11200) + (high - low).max()) / resolution)
     size = step * resolution
     u = (np.arange(resolution, dtype=np.float32) + 0.5 - resolution / 2) * step
+    # Reserve more of the existing texture for nearby mountains when a
+    # long view includes both the opposite wall and a distant valley.
+    focus = spec.get("map_focus", 1)
+    if focus != 1:
+        u = focus * u / (1 - 2 * (1 - focus) * np.abs(u) / size)
     x, y = np.meshgrid(origin[0] + u, origin[1] - u)
     h = glo_grid(coord, x, y)
     bounds = spec["bounds"]
@@ -39,13 +44,17 @@ def winter(name, spec, coord, centre, ground, trees, land):
         a = rng.standard_normal((resolution // scale,) * 2, dtype=np.float32)
         return a if scale == 1 else zoom(a, scale, order=1)
 
-    sy, sx = np.gradient(h, step)
+    sy, sx = np.gradient(h, u, u) if focus != 1 else np.gradient(h, step)
     slope = np.hypot(sx, sy)
     sun = np.array(spec["sun"])
     shadow = np.zeros_like(h)
     for d in [2, 3, 5, 8, 13, 21, 34, 55, 89, 144]:
-        neighbour = np.roll(h, (-round(sun[2] * d), -round(sun[0] * d)), axis=(0, 1))
-        shadow = np.maximum(shadow, sat(((neighbour - h) / (d * step) - sun[1] + 0.05) * 7))
+        dy, dx = -round(sun[2] * d), -round(sun[0] * d)
+        neighbour = np.roll(h, (dy, dx), axis=(0, 1))
+        distance = d * step
+        if focus != 1:
+            distance = np.hypot((u - np.roll(u, dy))[:, None], u - np.roll(u, dx))
+        shadow = np.maximum(shadow, sat(((neighbour - h) / distance - sun[1] + 0.05) * 7))
     grain = noise()
     variation = noise(8) + 0.72 * noise(4) + 0.48 * noise(2)
     shelter = sat(0.5 + (h - gaussian_filter(h, 2.1)) / (2.2 * step))
@@ -72,11 +81,17 @@ def winter(name, spec, coord, centre, ground, trees, land):
         # the snowline. Retain the mapped lake rather than flooding all
         # of the low-lying farmland at the same elevation.
         classes = land(x, y)
-        snow = sat((h - spec["snowline"] + variation * 48 - slope * 60 + 71) / 193)
-        pasture = np.array([0.31, 0.246, 0.143]) * (1.0 - 0.6 * sat(slope * 1.35))[:, :, None]
-        pasture[classes == 10] = [0.065, 0.087, 0.067]
-        pasture[classes == 50] = [0.21, 0.23, 0.26]
-        field = pasture * (0.72 + 0.12 * grain + 0.07 * variation)[:, :, None]
+        # Wind strips the convex ribs first. Hold snow in the gullies and
+        # show dark schist on the exposed faces above the tussock line.
+        crest = h - gaussian_filter(h, 4)
+        snow = sat((h - spec["snowline"] + variation * 68 - slope * 100 - 3 * crest + 85) / 206)
+        rock = sat((slope - 0.39 + 0.012 * crest + 0.10 * variation + 0.08 * grain) * 3)
+        rgb *= 1 - (0.76 * rock * sat((h - 1270) / 200))[:, :, None]
+        pasture = np.array([0.29, 0.21, 0.102]) * (1.0 - 0.8 * sat(slope * 1.5))[:, :, None]
+        pasture[classes == 10] = [0.042, 0.067, 0.049]
+        pasture[classes == 40] = [0.23, 0.24, 0.096]
+        pasture[classes == 50] = [0.31, 0.32, 0.35]
+        field = pasture * (0.67 + 0.19 * grain + 0.1 * variation + 0.18 * shelter)[:, :, None]
         rgb = field + (rgb - field) * snow[:, :, None]
     if "evergreens" in spec:
         # Dense spruce stands stay dark between snow-laden crowns.
@@ -85,7 +100,15 @@ def winter(name, spec, coord, centre, ground, trees, land):
     rgb *= 1 - shadow[:, :, None] * [0.62, 0.50, 0.32]
     if "snowline" in spec:
         lake = classes == 80
-        rgb[lake] = np.array([0.016, 0.134, 0.198]) * (0.95 + 0.031 * variation[lake])[:, None]
+        water = lake.astype("float32")
+        shore = 1 - gaussian_filter(water, 5)
+        open_water = lake & (h < spec["snowline"])
+        tint = 0.72 + 1.6 * shore + 0.03 * variation
+        rgb[open_water] = np.array([0.006, 0.141, 0.25]) * tint[open_water, None]
+        # Snow-covered ice on the high tarns softens the 10 m land-cover
+        # pixels that are visible from the summit.
+        frost = gaussian_filter(water, 2.4) * sat((h - spec["snowline"]) / 200)
+        rgb += (np.array([0.37, 0.58, 0.7]) - rgb) * frost[:, :, None]
     elif land:
         lake = np.zeros_like(region)
         lake[region] = land(x[region], y[region]) == 80
@@ -95,4 +118,4 @@ def winter(name, spec, coord, centre, ground, trees, land):
     pixels = (sat(rgb) ** (1 / 2.2) * 255).astype("uint8")
     path = Path("src/tour/data") / (name + ".webp")
     Image.fromarray(pixels).save(path, quality=88)
-    return [*origin, size]
+    return [*origin, size, focus] if focus != 1 else [*origin, size]

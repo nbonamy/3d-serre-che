@@ -206,7 +206,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     })
     world.rendering.haze = {
       color: [0.41, 0.56, 0.78],
-      density: { hirafu: 0.000036, zermatt: 0.000066, remarkables: 0.000057 }[id] ?? 0.000104,
+      density: { hirafu: 0.000036, zermatt: 0.000066, remarkables: 0.000031 }[id] ?? 0.000104,
       sunGlow: 0.27,
     }
     // Keep windows and signs distinct from their backing 13 km down the valley.

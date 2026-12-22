@@ -29,6 +29,8 @@ test('the current run changes at the junction, ignoring signs for lifts and buil
   assert.equal(label(c, 1050).name, 'Pylônes')
   assert.equal(label(c, 2420).name, 'Luc Alphand')
   assert.equal(label(route('whistler'), 5500).name, 'Lower Peak to Creek')
+  assert.equal(label(route('remarkables'), 0).name, 'Summit Ridge')
+  assert.equal(label(route('remarkables'), 650).name, 'The Highway')
   assert.equal(label(route('remarkables'), 2000).name, 'Homeward Bound')
   assert.equal(label(route('hirafu'), 1400).name, 'センター  Center')
   assert.equal(label(route('hirafu'), 3000).colour, 'green')

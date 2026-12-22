@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { decode, buildTour } from '../src/tour/course.js'
+import { gateRadius } from '../src/courses.js'
 import { advance, canPop, canTrick, clamp, coast, dt, progress, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
 import { ghostPose } from '../src/ghost.js'
@@ -488,12 +489,55 @@ test('Niseko lights the lower run and restores the headlamp on restart', () => {
   assert.ok(colours.slice(1).every((v) => v.x === 0))
 })
 
+test('Homeward Bound drops off the ridge immediately and links turns through the lower face', () => {
+  const c = buildTour(data('remarkables'), 'freeride', tour.remarkables)
+  const z = (s) => c.height(c.centre(s), s)
+  assert.ok(z(0) > 2140 && z(0) - z(240) > 120, 'slow start above The Highway')
+  assert.ok(z(0) - z(c.finish) > 625)
+  const changes = []
+  for (let s = c.finish - 820; s <= c.finish - 140; s += 10) {
+    const turn = c.yaw(s + 45) - c.yaw(s - 45)
+    if (Math.abs(turn) > 0.48 && changes.at(-1) !== Math.sign(turn)) changes.push(Math.sign(turn))
+  }
+  assert.ok(changes.length >= 4, 'missing linked turns in the bowl')
+})
+
+test('Homeward Bound leaves room for a rider outside each gate panel', () => {
+  const c = buildTour(data('remarkables'), 'race', tour.remarkables)
+  for (const { x, s } of c.gates) {
+    for (const side of [-1, 1]) {
+      const flag = c.world(x + side * (gateRadius + 0.83), s)
+      for (const h of c.hazards) {
+        const rock = c.world(h.x, h.s)
+        const gap = Math.hypot(flag.e - rock.e, flag.n - rock.n) - h.radius
+        assert.ok(gap > 2, 'narrow exit at ' + s)
+      }
+    }
+  }
+})
+
+test('both lines around the big rock in Homeward Bowl are rideable', () => {
+  const c = buildTour(data('remarkables'), 'freeride', tour.remarkables)
+  const index = c.hazards.findIndex((h) => h.type === 'rock' && h.s === 1545)
+  const rock = c.hazards[index]
+  for (const side of [-1, 0, 1]) {
+    const r = start('freeride', c)
+    r.s = rock.s - 0.1
+    r.hazard = index
+    r.x = rock.x + side * (rock.radius + 2)
+    r.y = c.height(r.x, r.s)
+    r.speed = 26
+    advance(r, {})
+    assert.ok(r.s > rock.s && !r.blocked)
+    assert.equal(r.collisions, side === 0 ? 1 : 0)
+  }
+})
+
 test('Homeward Bound traverses the ridge, opens into the bowl and stops before the drop past P4', () => {
   const c = buildTour(data('remarkables'), 'freeride', tour.remarkables)
-  assert.ok(Math.abs(c.height(0, 0) - 1985) < 4)
   assert.ok(c.lifts.some((l) => l.name === 'Shadow Basin Express'))
-  assert.ok(c.width(515) < 9 && c.width(1580) > 36)
-  assert.ok(c.yaw(922) - c.yaw(1000) > 1.8)
+  assert.ok(c.width(648) < 9 && c.width(1600) > 36)
+  assert.ok(c.yaw(970) - c.yaw(1220) > 1.8)
   const [e, n] = c.terrain.landmarks.shuttle
   assert.ok(Math.abs(c.ground(e, n) - 1480) < 2)
   for (const ride of ['board', 'skis', 'sled']) {
@@ -662,6 +706,8 @@ test('open shortcuts across the World Tour fit a continuous line on the elevatio
     remarkables: [
       [910, 1100],
       [1190, 1410],
+      [1280, 1500],
+      [1520, 1720],
     ],
   }
   for (const [id, cuts] of Object.entries(lines)) {

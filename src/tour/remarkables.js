@@ -8,6 +8,42 @@ const white = [0.89, 0.95, 1, 8]
 const orange = [1, 0.16, 0.014, 8]
 const lamp = [1.32, 0.82, 0.31, 29]
 
+// Wind indicators on the two exposed shoulders above The Highway.
+function windsock(b, c, s, offset) {
+  const { e, n } = c.world(c.centre(s) + offset, s)
+  b.group(e, c.ground(e, n), -n, -0.44, () => {
+    b.cyl(0, 3.9, 0, 0.093, 10.2, steel, 0.048, null, 8)
+    for (const sign of [-1, 1])
+      b.rod([0, 9, 0], [0.61, 8.86 + 0.45 * sign, 0], 0.023, black, 0.023, 5)
+    let prev = [0.61, 8.86, 0]
+    for (let i = 1; i <= 5; i++) {
+      const end = [0.61 + i * 0.68, 8.86 - 0.046 * i ** 2, 0.17 * Math.sin(i)]
+      const radius = 0.45 - i * 0.048
+      b.rod(prev, end, radius + 0.048, i % 2 ? orange : white, radius, 10)
+      prev = end
+    }
+  })
+}
+
+// Slatted drift fences sit above the uphill bank. Follow the grade
+// between posts so the timber stays just clear of the windblown snow.
+function snowFence(b, c, start, end) {
+  const wood = [0.21, 0.12, 0.069, 8]
+  let prev
+  for (let s = start; s <= end; s += 3.5) {
+    const { e, n } = c.world(c.centre(s) - c.width(s) - 10, s)
+    const y = c.ground(e, n)
+    b.box(e, y + 0.61, -n, 0.16, 2.92, 0.16, wood)
+    if (prev) {
+      for (let i = 0; i < 7; i++) {
+        const h = 0.38 + i * 0.24
+        b.rod([prev.e, prev.y + h, -prev.n], [e, y + h, -n], 0.09, wood, 0.09, 4)
+      }
+    }
+    prev = { e, n, y }
+  }
+}
+
 // Follow the surveyed bends all the way from the lower switchback to the
 // base. The verges roll into snow, with darker wheel paths on each lane.
 function accessRoad(b, c, road) {
@@ -135,6 +171,11 @@ export function remarkables(b, c, panel, night) {
   accessRoad(b, c, road)
   shuttle(b, c, panel, site, night)
   base(b, c, night, lodge, lots)
+  windsock(b, c, 379, -19)
+  windsock(b, c, 931, -21)
+  snowFence(b, c, 605, 632)
+  snowFence(b, c, 662, 697)
+  snowFence(b, c, 809, 856)
   // Set the hut just back from the graded edge at the Calypso junction.
   const e = hut[0] + 2,
     n = hut[1] + 6
