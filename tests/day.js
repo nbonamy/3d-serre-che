@@ -53,6 +53,13 @@ try {
     if (pinned !== goal) {
       await page.keyboard.press('l')
       await page.fill('#lift-search', goal.name)
+      if (crossing) {
+        const via = trip
+          .filter((stop) => stop.goal === goal && stop.lift !== goal)
+          .map((stop) => stop.lift.name)
+        assert.deepEqual(await page.locator('#connections li').allTextContents(), via)
+        await shot('map-' + goal.id.replace('/', '-'))
+      }
       await page.locator('#lift-list [data-lift="' + goal.id + '"]').click({ force: true })
       assert.ok(await page.isHidden('#resort-map'))
       pinned = goal

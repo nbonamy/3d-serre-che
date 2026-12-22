@@ -116,6 +116,39 @@ export function largeMap(canvas, atlas, r, route, target, items, partner) {
     return { item, x, y }
   })
   const [u, v] = pixel(target.from.point)
+  // Two Prorel stages share one station. Keep transfer numbers legible
+  // beside the player and draw a leader back to the exact boarding point.
+  const occupied = [pixel([r.x, r.s]), [u, v]]
+  if (partner) occupied.push(pixel([partner.x, partner.s]))
+  let number = 0
+  for (const edge of route) {
+    if (edge.segments) continue
+    const [a, b] = pixel(edge.from.point)
+    const offset = [[0, 0], [0, -28], [28, 0], [-28, 0], [0, 28]].find(([dx, dy]) =>
+      a + dx >= 10 && a + dx <= w - 10 && b + dy >= 30 && b + dy <= h - 10 &&
+      occupied.every(([x, y]) => Math.hypot(a + dx - x, b + dy - y) > 24))
+    const [dx, dy] = offset ?? [0, 0]
+    const x = a + dx, y = b + dy
+    occupied.push([x, y])
+    if (dx || dy) {
+      ctx.beginPath()
+      ctx.moveTo(a, b)
+      ctx.lineTo(x, y)
+      ctx.strokeStyle = '#10233e'
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+    ctx.beginPath()
+    ctx.arc(x, y, 9, 0, 2 * Math.PI)
+    ctx.fillStyle = '#ffd26e'
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = ctx.fillStyle = '#10233e'
+    ctx.stroke()
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 12px "Inter Variable", sans-serif'
+    ctx.fillText(String(++number), x, y + 4)
+  }
   marker(ctx, u, v, true, 6)
   ctx.font = 'bold 14px "Inter Variable", sans-serif'
   ctx.textAlign = u < w / 2 ? 'left' : 'right'

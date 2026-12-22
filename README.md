@@ -6,6 +6,8 @@ Press **V** to identify the summits. Search for **Échaillon** to start above th
 
 Pause to see your ski day. Turn on **Unvisited** in the lift map to find new pistes and lifts.
 
+For a [24 km round trip](docs/serre/README.md#crossing-all-four-sectors), start at **Prorel 1**, press **L** and choose **Bachas**. The map numbers your connecting lifts in order. At the top of Bachas choose **Prorel 1** for the return.
+
 ## Play locally
 
 Use Node.js 22.12+ and a WebGL 2 browser.

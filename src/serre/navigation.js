@@ -32,6 +32,7 @@ export function showDay(r) {
 
 export function navigation(canvas, rider, reset) {
   const map = $('#resort-map'), overviewCanvas = map.querySelector('canvas')
+  const connections = $('#connections')
   const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
   const title = $('#guide b'), subtitle = $('#guide small'), lunch = $('#restaurant-route')
   const unvisited = $('#unvisited')
@@ -110,12 +111,23 @@ export function navigation(canvas, rider, reset) {
     miniMap(canvas, r, route, target, partner)
     if (partner && map.open && performance.now() >= refreshAt) render(preview)
   }
-  function render(item = target) {
+  function render(item = plain(search.value) && items.length ? items[0] : target) {
     if (!map.open || !atlas) return
     preview = item
     refreshAt = performance.now() + 180
     const r = rider()
-    pins = largeMap(overviewCanvas, atlas, r, directions(active, item, atExit(r, active)), item, items, partner)
+    const plan = directions(active, item, atExit(r, active))
+    const transfers = plan.filter(s => !s.segments)
+    const key = transfers.map(s => s.id).join(' ')
+    if (connections.dataset.route !== key) {
+      connections.dataset.route = key
+      connections.replaceChildren(...transfers.map(lift => {
+        const stop = document.createElement('li')
+        stop.textContent = lift.name
+        return stop
+      }))
+    }
+    pins = largeMap(overviewCanvas, atlas, r, plan, item, items, partner)
   }
   function pin(item) {
     target = item
@@ -163,7 +175,7 @@ export function navigation(canvas, rider, reset) {
     if (!items.length) list.textContent = !needle && unvisited.checked
       ? (pistes ? 'Every piste skied!' : 'Every lift taken!') : 'No matches'
     list.scrollTop = 0
-    render(needle && items.length ? items[0] : target)
+    render()
   }
   function filter(showPistes) {
     pistes = showPistes
@@ -207,7 +219,7 @@ export function navigation(canvas, rider, reset) {
     overviewCanvas.style.cursor = item ? 'pointer' : ''
     render(item)
   }
-  new ResizeObserver(() => render()).observe(overviewCanvas)
+  new ResizeObserver(() => render(preview)).observe(overviewCanvas)
   list.onpointerleave = () => render()
   search.oninput = results
   unvisited.onchange = results
