@@ -12,6 +12,7 @@
     "endurance": "node tests/endurance.js",
     "validate": "node tools/serre/validate.js",
     "smoke": "node tests/ride.js",
+    "map:test": "node tests/map.js",
     "arcade:test": "node tests/records.js",
     "multiplayer:test": "node tests/multiplayer.js",
     "engine:local": "npm install --no-save @nbonamy/3d@file:../3d"

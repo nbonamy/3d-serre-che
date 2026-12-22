@@ -12,7 +12,10 @@ body:not([data-run='explore']) :is(#guide,#board),
   box-shadow:0 6px 26px #07162a28;
   backdrop-filter:blur(8px);
 }
+/* WebKit can cancel a press when live text changes under the pointer. */
+#guide > *, #board > * {pointer-events:none}
 #guide {
+  transform:none;
   left:max(20px,env(safe-area-inset-left));
   top:calc(16px + env(safe-area-inset-top));
   text-align:left;

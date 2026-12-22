@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { driverBuild } from '../driving.js'
 
-export async function browserRide(outDir) {
+export async function browserRide(outDir, engine = chromium) {
   await mkdir(outDir, { recursive: true })
   await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
   const server = await preview({
@@ -11,8 +11,8 @@ export async function browserRide(outDir) {
     preview: { host: '127.0.0.1', port: 0 },
   })
   const url = server.resolvedUrls.local[0]
-  const browser = await chromium.launch({
-    args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+  const browser = await engine.launch({
+    args: engine !== chromium ? [] : process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
   })
   const page = await browser.newPage({ viewport: { width: 900, height: 600 } })
   const errors = new Set()

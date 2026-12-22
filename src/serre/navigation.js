@@ -36,7 +36,7 @@ export function navigation(canvas, rider, reset) {
   const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
   const title = $('#guide b'), subtitle = $('#guide small'), lunch = $('#restaurant-route')
   const unvisited = $('#unvisited')
-  const icon = board.querySelector('svg')
+  const icon = board.querySelector('svg'), action = board.querySelector('span')
   let partner, last, leg, active, target, pinned, leaving, atlas, preview, refreshAt
   let route = [], pins = [], items = [], pistes = false
   overview().then(value => { atlas = value; render() })
@@ -94,10 +94,12 @@ export function navigation(canvas, rider, reset) {
       d += edge.length
     }
     if (lift || !line || d < 5) d = range(r, first)
-    title.textContent = branch ? direction + ' ' + (line.sign?.[1] ?? first.name)
+    const instruction = branch ? direction + ' ' + (line.sign?.[1] ?? first.name)
       : showTurn ? turn.arrow + ' ' + turn.name + ' · ' + distance(turn.distance)
         : direction + ' ' + first.name + ' · ' + distance(d)
-    subtitle.textContent = (showTurn || branch || first !== target ? target.name + ' · ' : '') + 'Lift map'
+    const destination = (showTurn || branch || first !== target ? target.name + ' · ' : '') + 'Lift map'
+    if (title.textContent !== instruction) title.textContent = instruction
+    if (subtitle.textContent !== destination) subtitle.textContent = destination
     board.hidden = !lift && !dining
     if (!board.hidden) {
       icon.style.display = dining ? 'none' : ''
@@ -106,7 +108,8 @@ export function navigation(canvas, rider, reset) {
         icon.querySelector('path').setAttribute('d', liftPaths[lift.type])
         icon.setAttribute('aria-label', liftTypes[lift.type])
       }
-      $('#board span').textContent = dining ? 'Lunch at L’Échaillon' : 'Take ' + lift.name
+      const label = dining ? 'Lunch at L’Échaillon' : 'Take ' + lift.name
+      if (action.textContent !== label) action.textContent = label
     }
     miniMap(canvas, r, route, target, partner)
     if (partner && map.open && performance.now() >= refreshAt) render(preview)
