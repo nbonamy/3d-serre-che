@@ -1,5 +1,6 @@
 import { decode } from '../tour/course.js'
 import { buildNetwork } from './graph.js'
+import { settlements } from './valley.js'
 import { openCourse } from './course.js'
 import entries from './starts.json' with { type: 'json' }
 
@@ -26,10 +27,12 @@ async function load() {
     }))
     return { catalog, packs: Object.fromEntries(entries) }
   }
-  const [terrain, survey, hub, { catalog, packs }] = await Promise.all([
-    grid(), json('survey'), json('foundation'), sectors(),
+  const [terrain, survey, hub, footprints, { catalog, packs }] = await Promise.all([
+    grid(), json('survey'), json('foundation'), json('valley'), sectors(),
   ])
-  return { terrain, network: buildNetwork(catalog, survey, terrain.sample, { hub, ...packs }) }
+  const network = buildNetwork(catalog, survey, terrain.sample, { hub, ...packs })
+  terrain.blocks = settlements(network, terrain.sample, footprints)
+  return { terrain, network }
 }
 
 let cache

@@ -42,6 +42,11 @@ export function clearings(c) {
     for (let x = -r; x <= r; x += 6)
       for (let y = -r; y <= r; y += 6) if (x * x + y * y <= r * r) grid.add(key(e + x, n + y))
   }
+  for (const { x, y, w, d, a } of c.terrain?.blocks ?? []) {
+    const s = sin(a), t = cos(a)
+    for (let u = -w-2; u <= w+4; u += 5)
+      for (let v = -d-2; v <= d+4; v += 5) grid.add(key(x + t*u + s*v, y + s*u - t*v))
+  }
   return (e, n) => grid.has(key(e, n))
 }
 

@@ -1,5 +1,6 @@
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute } from 'three'
 import { labels as resortLabels } from '../serre/scenery.js'
+import { facades } from '../serre/valley.js'
 import { gateRadius } from '../courses.js'
 
 const colours = { blue: '#005bab', black: '#121924', red: '#ce1831', green: '#0b8453' }
@@ -9,7 +10,7 @@ const dark = [0.035, 0.051, 0.07, 8],
   white = [1.05, 1.08, 1.18, 8]
 const orange = [1.2, 0.17, 0.014, 8]
 // A single original type atlas covers the piste, finish and lift names.
-export function signage(course) {
+export function signage(course, night) {
   const c = document.createElement('canvas')
   const columns = course.network ? 10 : 4
   const rows = course.network ? 40 : 16
@@ -122,6 +123,7 @@ export function signage(course) {
     geometry.setIndex([0, 1, 2, 2, 1, 3])
     b.emit(geometry, [1.15, 1.15, 1.15, 30])
   }
+  if (course.terrain.blocks) facades(g, labels.size, night)
   return { panel, texture: c.toDataURL() }
 }
 

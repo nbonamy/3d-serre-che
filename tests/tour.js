@@ -26,6 +26,7 @@ try {
   await mkdir('.check', { recursive: true })
   await page.goto(url)
   await page.click('[data-run=freeride]')
+  await page.waitForSelector('#routes [data-slope=alphand]:visible')
   const ids = await page
     .locator('#routes button:visible')
     .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))
@@ -38,12 +39,17 @@ try {
     await page.setViewportSize({ width, height })
     await page.locator('#routes button:visible').last().focus()
     await page.keyboard.press('Enter')
-    const layout = await page.evaluate(() => {
+    const layout = await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const box = (selector) => document.querySelector(selector).getBoundingClientRect()
-      const selected = box('#routes [aria-pressed=true]:not([hidden])')
+      const map = box('#domain')
+      const pin = document.querySelector('#routes [aria-pressed=true]:not([hidden])')
+      const selected = pin.getBoundingClientRect()
+      const hit = document.elementFromPoint(selected.x + selected.width / 2, selected.y + selected.height / 2)
       return {
         fits: box('#rides').top >= 0 && box('#start').bottom <= innerHeight,
-        visible: selected.top >= box('#routes').top - 1 && selected.bottom <= box('#routes').bottom + 1,
+        visible: selected.top >= map.top && selected.bottom <= map.bottom &&
+          selected.left >= map.left && selected.right <= map.right && pin.contains(hit),
       }
     })
     assert.ok(layout.fits && layout.visible, 'Luc Alphand selection clipped at ' + width + '×' + height)

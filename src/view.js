@@ -32,7 +32,7 @@ export function createView(canvas) {
 
 async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer) {
   const { height, id, terrain } = course
-  const signs = terrain && signage(course)
+  const signs = terrain && signage(course, night)
   const piste = grooming(course, weather)
   const projected = terrain && { height: course.ground }
   const elevation = terrain ? course.ground : height
