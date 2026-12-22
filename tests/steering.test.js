@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, dt, canPop } from '../src/run.js'
+import { start, advance, dt, canPop } from './fixture.js'
 
 // A broad, constant-radius turn with a crossfall. Travel can be observed
 // both relative to the piste and in fixed compass bearings.
@@ -109,8 +109,8 @@ test('a roller just ahead of a kicker cannot hide a valid pop window', () => {
   assert.ok(canPop(r))
 })
 
-test('original terrain lets every ride leave the trail and bank back onto it', () => {
-  for (const id of ['ambre', 'cape', 'birch', 'bell', 'gorge']) {
+test('powder lets every ride leave the trail and bank back onto it', () => {
+  for (const id of ['fixture']) {
     for (const ride of ['board', 'skis', 'sled']) {
       const r = start('freeride', id, ride)
       const c = r.course

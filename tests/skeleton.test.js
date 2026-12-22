@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Matrix4, Vector3 } from 'three'
 import { createModelBuilder } from '@nbonamy/3d'
 import { rider } from '../src/rider.js'
-import { start, advance, canPop } from '../src/run.js'
+import { start, advance, canPop } from './fixture.js'
 import { skier } from '../src/skier.js'
 import { snowboarder } from '../src/snowboard.js'
 import { riderSkeleton } from '../src/skeleton.js'
@@ -43,7 +43,7 @@ for (const ride of ['board', 'skis']) {
     assert.ok(blends.has('chest') && blends.has('pelvis'))
     assert.ok(pigment.count === skinWeight.count)
     const { skinning } = scene.model
-    const r = start('freeride', 'ambre', ride)
+    const r = start('freeride', undefined, ride)
     player.animate(scene, r, 0)
     skinning.update()
     const before = skinning.version
@@ -64,7 +64,7 @@ for (const ride of ['board', 'skis']) {
       const draw = make(skeleton)
       const reference = make()
       for (const backwards of [false, true]) {
-        const r = start('freestyle', 'ambre', ride)
+        const r = start('freestyle', undefined, ride)
         r.backwards = backwards
         let grabbed = false
         while (r.time < 8) {
@@ -94,7 +94,7 @@ for (const ride of ['board', 'skis']) {
       for (const backwards of [true, false]) {
         const skeleton = riderSkeleton(ride)
         const draw = (ride === 'skis' ? skier : snowboarder)(skeleton)
-        const r = start('freestyle', 'ambre', ride)
+        const r = start('freestyle', undefined, ride)
         r.backwards = backwards
         const arms = ['forearmL', 'forearmR'].map((name) => skeleton.rig.bone(name).quaternion)
         const last = arms.map((q) => q.clone())
@@ -114,7 +114,7 @@ for (const ride of ['board', 'skis']) {
     ride + ' live and replay joints stay attached to their own gear in a flip',
     () => {
       const { skins, scene, player } = build(ride)
-      const r = start('freestyle', 'ambre', ride)
+      const r = start('freestyle', undefined, ride)
       r.s = 422
       r.x = r.course.centre(r.s)
       Object.assign(r, {
@@ -151,7 +151,7 @@ for (const ride of ['board', 'skis']) {
     ride + ' the blue opponent can leave and return without moving the orange rider',
     () => {
       const { skins, player, opponent, scene } = build(ride, true)
-      const r = start('freeride', 'ambre', ride)
+      const r = start('freeride', undefined, ride)
       const [orange, blue] = skins
       assert.notEqual(orange.skeleton, blue.skeleton)
       function shell(mesh) {

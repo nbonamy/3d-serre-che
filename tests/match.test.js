@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Match } from '../src/match.js'
 import { Heat } from '../src/duel.js'
-import { start } from '../src/run.js'
+import { start } from './fixture.js'
 
-const options = { run: 'race', ride: 'board', slope: 'ambre', night: false, weather: 'sunny' }
+const options = { run: 'race', ride: 'board', slope: 'alphand', night: false, weather: 'sunny' }
 const idle = () => ({})
 const open = () => {
   const roster = [
@@ -52,7 +52,7 @@ const open = () => {
     },
   }
 }
-const ready = (m) => m.loaded(new Heat(m.host, start(m.settings.run, m.settings.slope, m.settings.ride)))
+const ready = (m) => m.loaded(new Heat(m.host, start(m.settings.run, undefined, m.settings.ride)))
 
 test('host selects the event, locks admission and waits for both course loads before countdown', () => {
   const { a, host, guest, tick } = open()
@@ -214,7 +214,7 @@ test('both riders can rematch or change the event in the same room after a finis
   assert.equal(guest.phase, 'lobby')
   assert.equal(a.locked, false)
   assert.equal(guest.heat, null)
-  const next = { ...options, run: 'freestyle', slope: 'hirafu', ride: 'skis' }
+  const next = { ...options, run: 'freestyle', slope: 'alphand', ride: 'skis' }
   host.choose(next)
   host.start()
   assert.deepEqual(guest.settings, next)

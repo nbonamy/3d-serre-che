@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, canTrick, ridingYaw } from '../src/run.js'
+import { start, advance, canTrick, ridingYaw } from './fixture.js'
 
 function takeoff(ride, backwards = false) {
-  const r = start('freestyle', 'ambre', ride)
+  const r = start('freestyle', undefined, ride)
   r.backwards = backwards
   while (r.s < 70 && !canTrick(r)) advance(r, {})
   assert.ok(canTrick(r))
@@ -18,7 +18,7 @@ function land(r, spin, input = {}) {
 
 for (const ride of ['board', 'skis', 'sled']) {
   test(ride + ' pivots on the snow without changing line or scoring an aerial trick', () => {
-    const r = start('freestyle', 'ambre', ride)
+    const r = start('freestyle', undefined, ride)
     const line = { ...r }
     for (const backwards of [true, false]) {
       let sideways = false
@@ -61,7 +61,7 @@ for (const ride of ['board', 'skis', 'sled']) {
       assert.ok(r.s > s && sign * r.heading > 0.1)
       assert.equal(r.heading, normal.heading)
       assert.equal(r.s, normal.s)
-      assert.equal(start('freestyle', 'ambre', ride).backwards, false)
+      assert.equal(start('freestyle', undefined, ride).backwards, false)
     }
   })
   test(ride + ' can return to regular with another 180 or stay switch through a 360', () => {
@@ -93,7 +93,7 @@ test('a quick second tap reverses the ground pivot smoothly, and an airborne tap
 })
 
 test('ground switch cuts the throttle and keeps a backwards sled coasting', () => {
-  const r = start('freeride', 'ambre', 'sled')
+  const r = start('freeride', undefined, 'sled')
   for (let i = 0; i < 30; i++) advance(r, { tuck: true })
   advance(r, { switchStance: true })
   const free = { ...r }

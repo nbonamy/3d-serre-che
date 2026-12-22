@@ -1,7 +1,7 @@
 import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, dt, slopes } from '../src/run.js'
+import { start, advance, dt, slopes } from './fixture.js'
 import {
   eventFor,
   isPersonalBest,
@@ -15,8 +15,8 @@ import {
 
 test('record prompts compare penalized times at leaderboard precision and require a positive score', () => {
   const race = { ...start('race'), time: 58.2341, next: 4, hits: 3 }
-  const timed = { board: 'ambre-race-board', metric: 'time' }
-  const points = { board: 'ambre-freestyle-board', metric: 'points' }
+  const timed = { board: 'alphand-race-board', metric: 'time' }
+  const points = { board: 'alphand-freestyle-board', metric: 'points' }
   const time = resultFor(race)
   assert.ok(isPersonalBest(timed, time))
   saveBest(timed, '', 59000)
@@ -38,23 +38,14 @@ test('record prompts compare penalized times at leaderboard precision and requir
 })
 
 test('arcade boards separate slope, mode and equipment and include time penalties', () => {
-  assert.deepEqual(eventFor({ slope: 'gorge', run: 'race', ride: 'sled' }), {
-    board: 'gorge-race-sled',
+  assert.deepEqual(eventFor({ slope: 'alphand', run: 'race', ride: 'sled' }), {
+    board: 'alphand-race-sled',
     metric: 'time',
   })
   assert.equal(resultFor({ ...start(), time: 87.1236, next: 10, hits: 8 }), 91124)
   assert.equal(resultFor({ ...start('freeride'), time: 73.47 }), 73470)
-  assert.equal(eventFor({ slope: 'cape', run: 'freestyle', ride: 'skis' }).metric, 'points')
+  assert.equal(eventFor({ slope: 'alphand', run: 'freestyle', ride: 'skis' }).metric, 'points')
   assert.equal(resultFor({ ...start('freestyle'), points: 3940 }), 3940)
-})
-
-test('Cime Caron keeps the short descent’s records separate from the Saint-Martin finish', () => {
-  const old = { board: 'caron-race-board', metric: 'time' }
-  saveBest(old, 'SKI', 130000)
-  const valley = eventFor({ slope: 'caron', run: 'race', ride: 'board' })
-  assert.notEqual(valley.board, old.board)
-  assert.ok(isPersonalBest(valley, 800000))
-  assert.equal(bestFor(old).value, 130000)
 })
 
 test('ghost samples replay the actual line, independent of penalties and collision physics', () => {
@@ -88,7 +79,7 @@ test('reject malformed, implausible and wrong-slope ghosts', () => {
   }
   const ghost = capture(r)
   assert.ok(validTrail(ghost, r.course))
-  assert.ok(!validTrail(ghost, start('freeride', 'cape').course))
+  assert.ok(!validTrail(ghost, { ...start('freeride').course, finish: 999 }))
   for (const bad of [null, {}, { version: 2, frames: ghost.frames }, { version: 1, frames: [] }])
     assert.ok(!validTrail(bad, r.course))
   for (const bad of [

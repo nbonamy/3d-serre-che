@@ -5,7 +5,7 @@ import { createModelBuilder } from '@nbonamy/3d'
 import { recorder } from '../src/arcade.js'
 import { ghostPose, ghostOpacity } from '../src/ghost.js'
 import { rider } from '../src/rider.js'
-import { start, advance, ridingYaw, ridingPitch } from '../src/run.js'
+import { start, advance, ridingYaw, ridingPitch } from './fixture.js'
 
 const flat = { height: () => 0 }
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) < tol, a + ' expected near ' + b)
@@ -30,7 +30,7 @@ test('position-only records follow the snow, lean through bends, jump and disapp
   assert.equal(ghostPose(frames, course, 0.61), null)
 })
 
-test('old World Tour runs use world-space velocity relative to the course bearing', () => {
+test('legacy trails use world-space velocity relative to the course bearing', () => {
   const frames = [
     [0, 0, 0, 0],
     [100, 4, 0, 0],
@@ -122,7 +122,7 @@ for (const ride of ['board', 'skis', 'sled']) {
     const model = b.finish()
     const shadow = new Matrix4()
     const scene = { model, uniforms: { groundTransform: { value: shadow } } }
-    const player = start('freeride', 'ambre', ride)
+    const player = start('freeride', undefined, ride)
     rig.animate(scene, player, 0)
     model.skinning?.update()
     const palette = model.skinning?.version
@@ -153,6 +153,6 @@ for (const ride of ['board', 'skis', 'sled']) {
     if (ride === 'sled') assert.ok(new Set(first.map((p) => p.matrix.elements[14])).size > 35)
     assert.equal(model.geometry.attributes.position.version, version)
     assert.deepEqual(shadow, saved)
-    assert.deepEqual(player, start('freeride', 'ambre', ride))
+    assert.deepEqual(player, start('freeride', undefined, ride))
   })
 }

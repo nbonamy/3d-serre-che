@@ -1,4 +1,4 @@
-import { clamp, chute, glade } from './run.js'
+import { clamp } from './run.js'
 
 const { sin, cos, random, abs } = Math
 const cross = [-0.32, -0.24, -0.19, -0.15, -0.115, -0.09, -0.03, 0.04, 0.08, 0.105, 0.15, 0.205, 0.26, 0.33]
@@ -171,17 +171,12 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
     if (dt < 0 || dt >= 0.2) particles = []
     last = r.time
     const speed = r.speed / 23
-    // Open ridges catch low sunlight. In the lee of the gorge and trees
+    // Open ridges catch low sunlight. In the lee of the trees
     // most of the light in the airborne snow comes from the blue sky.
     const depth = r.course.depth(r.x, r.s)
     const packed = r.ride === 'sled' ? 0 : clamp((0.55 - depth) / 0.47)
-    const shade =
-      r.course.id === 'ambre'
-        ? 0.26 + 0.42 * chute(r.s) + 0.24 * glade(r.s)
-        : r.course.id === 'bell'
-          ? 0.96
-          : 0.26 + depth * 0.45
-    const twilight = night || r.course.id === 'bell'
+    const shade = 0.26 + depth * 0.45
+    const twilight = night
     const force = clamp(
       (r.ride === 'sled' ? 0.23 + 0.21 * r.tuck : 0.14) +
         r.pressure * 0.6 +

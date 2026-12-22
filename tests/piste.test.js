@@ -1,17 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
-import { slopes } from '../src/courses.js'
-import { buildTour, decode } from '../src/tour/course.js'
 import { tour } from '../src/tour/index.js'
 import { pisteAt, pisteLabel } from '../src/tour/piste.js'
 
 const route = (id) => ({ settings: tour[id] })
 const label = (course, s) => pisteLabel(course.settings, pisteAt(course, s))
 
-test('only real mountains identify a piste, including the first and final metres', () => {
-  for (const { modes } of Object.values(slopes)) assert.equal(pisteAt(modes.freeride, 200), undefined)
+test('Luc Alphand identifies a piste, including the first and final metres', () => {
   for (const [id, settings] of Object.entries(tour)) {
     for (const s of [0, ...settings.signs.map(([s]) => s), settings.finish]) {
       const { name, colour } = label(route(id), s)
@@ -28,35 +23,6 @@ test('the current run changes at the junction, ignoring signs for lifts and buil
   assert.equal(label(c, 288).colour, 'red')
   assert.equal(label(c, 1050).name, 'Pylônes')
   assert.equal(label(c, 2420).name, 'Luc Alphand')
-  assert.equal(label(route('whistler'), 5500).name, 'Lower Peak to Creek')
-  assert.equal(label(route('remarkables'), 2000).name, 'Homeward Bound')
-  assert.equal(label(route('hirafu'), 1400).name, 'センター  Center')
-  assert.equal(label(route('hirafu'), 3000).colour, 'green')
-})
-
-test('piste markers distinguish the couloir, single diamonds, blue squares and Swiss numbers', () => {
-  const c = route('corbet')
-  assert.equal(label(c, 275).symbol, 'double')
-  assert.equal(label(c, 455).symbol, 'diamond')
-  assert.equal(label(c, 2420).symbol, 'square')
-  assert.equal(label(route('whistler'), 200).symbol, 'square')
-  const swiss = label(route('zermatt'), 9010)
-  assert.equal(swiss.number, '62')
-  assert.equal(swiss.name, 'Furgg – Furi')
-  assert.equal(swiss.colour, 'black')
-})
-
-test('Caron shows the chosen line at the split, then the same valley pistes on both routes', () => {
-  const data = decode(gunzipSync(readFileSync(new URL('../src/tour/data/caron.bin', import.meta.url))))
-  const c = buildTour(data, 'race', tour.caron)
-  const { split, loop } = c.fork
-  assert.equal(label(c, split - 0.1).name, 'Col de l’Audzin')
-  assert.equal(label(c, split).name, 'Raccourci')
-  assert.equal(label(loop, split).name, 'Cime')
-  assert.equal(label(loop, 1229).colour, 'red')
-  assert.equal(label(loop, 1230).colour, 'black')
-  for (const s of [1000, 1156, 1974, 1975, 5175, 10205, 17395, c.finish]) {
-    assert.deepEqual(label(loop, s + loop.finish - c.finish), label(c, s))
-  }
-  assert.equal(label(loop, 18_499).name, 'Village')
+  const signs = [[0, 'Eftanis', 'blue'], [7, 'Forêt', 'red', null]]
+  assert.equal(pisteAt({ settings: { signs } }, 8), signs[0])
 })

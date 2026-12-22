@@ -1,9 +1,10 @@
 {
-  "name": "3d-snow",
+  "name": "3d-serre-che",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5193",
+    "dev": "vite --host 127.0.0.1 --port 5198 --strictPort",
+    "preview": "vite preview --host 127.0.0.1 --port 4198 --strictPort",
     "build": "vite build",
     "test": "node --test tests/*.test.js",
     "smoke": "node tests/ride.js",

@@ -1,10 +1,10 @@
 import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, slopes, coast, canPop } from '../src/run.js'
+import { start, advance, slopes, coast, canPop } from './fixture.js'
 
 function sample(ride, input, steps) {
-  const r = start('freeride', 'ambre', ride)
+  const r = start('freeride', undefined, ride)
   for (let i = 0; i < steps; i++) advance(r, input)
   return r
 }
@@ -20,7 +20,7 @@ test('skis change edges quickest, a sled takes a wider arc and has a powered tra
 
 for (const ride of ['skis', 'sled']) {
   test(ride + ' can land a spin with a signature trick', () => {
-    const r = start('freestyle', 'ambre', ride)
+    const r = start('freestyle', undefined, ride)
     while (r.time < 8 && !r.landings) {
       const pop = r.s >= 51 && r.s < 55 && canPop(r)
       advance(r, {

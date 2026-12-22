@@ -1,10 +1,10 @@
-import { slopes, dt, clamp, mix, approach, zone, gateRadius } from './courses.js'
+import { dt, clamp, mix, approach, zone, gateRadius } from './courses.js'
 export * from './courses.js'
 
 const { sin, cos, abs } = Math
 
-export function start(mode = 'race', slope = 'ambre', ride = 'board') {
-  const course = typeof slope === 'string' ? slopes[slope].modes[mode] : slope.direct ?? slope
+export function start(mode, slope, ride = 'board') {
+  const course = slope.direct ?? slope
   const { launch, height } = course
   return {
     x: 0,

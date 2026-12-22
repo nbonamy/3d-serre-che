@@ -4,18 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#122339" />
-    <title>Alpenglow</title>
+    <title>Serre Chevalier</title>
     <link rel="icon" href="/peak.svg" />
   </head>
   <body data-state="welcome">
-    <canvas aria-label="Snowboard descent on Col d’Ambre"></canvas>
+    <canvas aria-label="Descent on Luc Alphand"></canvas>
     <div id="loading">
-      <label for="load-progress"><img src="/peak.svg" alt="" /><span>Col d’Ambre</span></label>
+      <label for="load-progress"><img src="/peak.svg" alt="" /><span>Luc Alphand</span></label>
       <progress id="load-progress" value="0" max="1"></progress>
       <button id="cancel-load">Leave room</button>
     </div>
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
-    <a class="back-menu" id="back-menu" href="/">← Back to game selection</a>
     <nav>
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
@@ -32,7 +31,6 @@
       </button>
     </nav>
     <dialog id="slopes" aria-labelledby="slopes-title">
-      <a class="back-menu" href="/">← Back to game selection</a>
       <button id="multiplayer" aria-haspopup="dialog">
         <svg viewBox="0 0 28 20" aria-hidden="true">
           <path fill="#52baff" d="M18 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8m-7 8v-2C12 9 25 9 26 16v2Z"/>
@@ -44,7 +42,7 @@
       <section id="setup">
         <header>
           <img src="/peak.svg" alt="" />
-          <h2 id="slopes-title">Alpenglow</h2>
+          <h2 id="slopes-title">Serre Chevalier</h2>
           <div id="rides" role="group" aria-label="Ride">
             <button data-ride="board">
               <svg viewBox="0 0 32 24">
@@ -69,13 +67,9 @@
           <section role="group" aria-labelledby="terrain-title">
             <header id="terrain-art">
               <h3 id="terrain-title"><span>01</span> Terrain</h3>
-              <a hidden id="credits" href="terrain.html" target="_blank" rel="noopener">Map credits</a>
-              <div role="group" aria-label="Terrain collection">
-                <button data-collection="originals">Originals</button>
-                <button data-collection="world">World Tour</button>
-              </div>
+              <a id="credits" href="serre/credits.html" target="_blank" rel="noopener">Map credits</a>
             </header>
-            <div id="routes"></div>
+            <div id="routes" class="world"></div>
           </section>
           <section role="group" aria-labelledby="mode-title">
             <h3 id="mode-title"><span>02</span> Mode</h3>
@@ -211,7 +205,7 @@
       <div>
         <div class="eyebrow">
           <button id="slope" aria-haspopup="dialog" aria-controls="slopes" title="New run">
-            <img src="/peak.svg" alt="" /><b>Col d’Ambre</b
+            <img src="/peak.svg" alt="" /><b>Luc Alphand</b
             ><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
           </button>
           <span></span>
@@ -219,7 +213,7 @@
           <span></span>
           <div id="conditions"></div>
         </div>
-        <h1>Alpenglow</h1>
+        <h1>Serre Chevalier</h1>
         <div class="hints keys">
           <span><kbd>←</kbd><kbd>→</kbd> <em class="steer">Carve</em></span>
           <span><kbd>Shift</kbd> Tap to switch · Steer to drift</span>

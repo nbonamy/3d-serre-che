@@ -1,4 +1,3 @@
-import { belleville } from './belleville.js'
 
 const roof = [0.092, 0.075, 0.069, 8],
   white = [0.92, 0.96, 1.08, 23],
@@ -8,7 +7,6 @@ const glass = [0.023, 0.074, 0.119, 9],
 
 // Chalet clusters around the base and intermediate stations.
 export function village(b, c, night) {
-  if (c.id === 'caron') return belleville(b, c, night)
   const rand = b.random
   for (const [x, y, r] of c.terrain.village) {
     // A town across a valley only needs roof and window silhouettes.

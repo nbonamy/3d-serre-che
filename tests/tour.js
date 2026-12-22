@@ -25,13 +25,10 @@ const chosen = process.argv.slice(2)
 try {
   await mkdir('.check', { recursive: true })
   await page.goto(url)
-  await page.click('[data-collection="world"]')
   const ids = await page
     .locator('#routes button:visible')
     .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))
   assert.deepEqual(ids, Object.keys(tour))
-  // Keyboard selection of the last mountain should scroll the route
-  // list while the ride controls and the start button stay on screen.
   for (const [width, height] of [
     [844, 390],
     [390, 844],
@@ -48,9 +45,9 @@ try {
         visible: selected.top >= box('#routes').top - 1 && selected.bottom <= box('#routes').bottom + 1,
       }
     })
-    assert.ok(layout.fits && layout.visible, 'World Tour selection clipped at ' + width + '×' + height)
+    assert.ok(layout.fits && layout.visible, 'Luc Alphand selection clipped at ' + width + '×' + height)
   }
-  const credits = await page.request.get(new URL('terrain.html', url).href)
+  const credits = await page.request.get(new URL('serre/credits.html', url).href)
   assert.ok(credits.ok())
   const map = page.locator('#route-map')
   const piste = page.locator('#piste')
@@ -102,7 +99,7 @@ try {
     assert.ok(drawn, id + ' route map missing rider or piste')
     await page.keyboard.up('Space')
     await page.screenshot({ path: '.check/' + (target ? 'live-' : 'local-') + id + '.jpg', quality: 90 })
-    if (id === 'zermatt') {
+    if (id === 'alphand') {
       await page.setViewportSize({ width: 320, height: 568 })
       const label = await piste.boundingBox()
       assert.ok(label.x > 0 && Math.abs(label.x + label.width / 2 - 160) < 1)
@@ -110,7 +107,7 @@ try {
       const clock = await page.locator('time').boundingBox()
       assert.ok(pace.x + pace.width < label.x && label.x + label.width < clock.x)
       assert.ok(await page.locator('#gates').isHidden())
-      assert.equal(await piste.getByRole('img').textContent(), '85')
+      assert.equal(await piste.getByRole('img').textContent(), '')
       await page.setViewportSize(viewport)
     }
     await page.click('#restart')

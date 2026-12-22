@@ -91,7 +91,7 @@ function simulate(r, key) {
 function pose({ course, mode, ride, ...data }) {
   return data
 }
-const schema = pose(start())
+const schema = pose(start('freeride', { height: () => 0, launch: 0 }))
 const fields = Object.keys(schema)
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {

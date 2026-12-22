@@ -8,7 +8,7 @@ import { tour } from '../src/tour/index.js'
 import { grooming } from '../src/tour/grooming.js'
 import { relief } from '../src/tour/terrain.js'
 import { powder, stripVertices, track } from '../src/spray.js'
-import { start } from '../src/run.js'
+import { start } from './fixture.js'
 
 function mountain(id) {
   const raw = readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))
@@ -35,38 +35,6 @@ test('both sides of a fork keep their own grooves and their shared powder edges'
   assert.ok(!piste.contains(22, 160, loop))
 })
 
-test('the two Caron runs share groomed snow through the split and the merge', () => {
-  const c = mountain('caron')
-  const { split, merge, loop } = c.fork
-  const piste = grooming(c, 'sunny')
-  const uv = {
-    setXY(_, u, v) {
-      this.u = u
-      this.v = v
-    },
-  }
-  let overlap = false
-  for (const route of [c, loop]) {
-    const join = merge + route.finish - c.finish
-    let previousU, previousV
-    for (let s = split - 16; s <= join + 100; s += 0.5) {
-      const x = route.centre(s)
-      assert.ok(piste.contains(x, s, route), 'missing corduroy on ' + route.finish + ' at ' + s)
-      const { e, n } = route.world(x, s)
-      piste.map(e, n, c.terrain.sample(e, n, true), uv, 0)
-      // The groomer can drift sideways along the join, never step across it.
-      if (previousU != null) {
-        assert.ok(Math.abs(uv.u - previousU) * 15.36 < 0.4, 'crossed grooves at ' + s)
-        assert.ok(Math.abs(uv.v - previousV) * 38.4 < 1, 'stretched grooves at ' + s)
-      }
-      previousU = uv.u
-      previousV = uv.v
-      if (s > split && s < split + 80 && piste.contains(x + route.width(s) + 2, s, route)) overlap = true
-    }
-  }
-  assert.ok(overlap, 'the second piste should overlap the first shoulder')
-})
-
 test('groomer passes follow the piste through bends, leaving the shoulders in powder', () => {
   const uv = {
     setXY(_, u) {
@@ -74,7 +42,6 @@ test('groomer passes follow the piste through bends, leaving the shoulders in po
     },
   }
   const courses = Object.keys(tour).map(mountain)
-  courses.push(courses.find((c) => c.fork).fork.loop)
   for (const c of courses) {
     const id = c.id
     // Measure each shoulder in isolation, including where two pistes overlap.
@@ -103,7 +70,7 @@ test('groomer passes follow the piste through bends, leaving the shoulders in po
 })
 
 test('the moving terrain keeps the same grooves in place and snowfall covers them', () => {
-  const c = mountain('caron')
+  const c = mountain('alphand')
   const sunny = grooming(c, 'sunny')
   const fog = grooming(c, 'fog')
   assert.ok(fog.surface.relief > 0 && fog.surface.relief < sunny.surface.relief)
@@ -136,7 +103,7 @@ test('the moving terrain keeps the same grooves in place and snowfall covers the
 })
 
 test('corduroy takes a fine, shallow cut per edge and leaves deep powder marks past the piste', () => {
-  const c = mountain('caron')
+  const c = mountain('alphand')
   const piste = grooming(c, 'sunny')
   const rider = { ...start('freeride', c), time: 1, heading: 0, board: 0 }
   const b = createModelBuilder(64)
@@ -180,7 +147,7 @@ test('corduroy takes a fine, shallow cut per edge and leaves deep powder marks p
 })
 
 test('a loaded edge still sprays on corduroy, with less loose snow than on a snowy piste', () => {
-  const c = mountain('caron')
+  const c = mountain('alphand')
   const r = { ...start('freeride', c), time: 0.05, s: 7, x: c.centre(7), pressure: 1, lean: 1 }
   const spray = (weather) =>
     powder(() => 0.4, weather, false, 1, grooming(c, weather))(null, r, 1, 0.05, false)

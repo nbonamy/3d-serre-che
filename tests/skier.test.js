@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Line3, Ray, Vector3 } from 'three'
-import { start, advance, canPop } from '../src/run.js'
+import { start, advance, canPop } from './fixture.js'
 import { skier } from '../src/skier.js'
 
 const point = (matrix, x = 0, y = 0, z = 0) => new Vector3(x, y, z).applyMatrix4(matrix)
 const up = (matrix) => new Vector3(0, 1, 0).transformDirection(matrix)
 const tip = (limb) => point(limb.pole, 0, -1.124)
 const origin = (slope = 0) => {
-  const r = start('freeride', 'ambre', 'skis')
+  const r = start('freeride', undefined, 'skis')
   r.course = { ...r.course, height: (x, s) => -s * slope }
   r.speed = 23
   return r
@@ -182,7 +182,7 @@ test('poles clear sleeves, trousers and boots through a tuck and both edge chang
 test('boots and poles stay attached at full reach through real turns, grabs, landings and switch', () => {
   const draw = skier()
   for (const backwards of [false, true]) {
-    const r = start('freestyle', 'ambre', 'skis')
+    const r = start('freestyle', undefined, 'skis')
     r.backwards = backwards
     let air = false,
       grab = false

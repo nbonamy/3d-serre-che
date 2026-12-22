@@ -19,7 +19,7 @@ async function connect() {
     const url = '/api/client.js' + (attempt ? '?retry=' + attempt : '')
     try {
       const { arcade } = await import(/* @vite-ignore */ url)
-      client = arcade('alpenglow')
+      client = arcade('serre-che')
     } catch (error) {
       attempt++
       throw error

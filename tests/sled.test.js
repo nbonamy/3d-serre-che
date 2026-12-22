@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Matrix4 } from 'three'
 import { createModelBuilder } from '@nbonamy/3d'
-import { start, advance, dt } from '../src/run.js'
+import { start, advance, dt } from './fixture.js'
 import { beltPose, beltLength, sledDrive } from '../src/equipment.js'
 
 test('paddles move toward the tail at ground level and loop continuously around both idlers', () => {
@@ -24,7 +24,7 @@ test('paddles move toward the tail at ground level and loop continuously around 
 })
 
 test('snowmobile track travel follows speed through turns and resets on restart', () => {
-  const r = start('freeride', 'ambre', 'sled')
+  const r = start('freeride', undefined, 'sled')
   let travelled = 0
   for (let i = 0; i < 120; i++) {
     advance(r, { turn: 1, tuck: true })
@@ -32,7 +32,7 @@ test('snowmobile track travel follows speed through turns and resets on restart'
   }
   assert.ok(r.trackTravel > r.s)
   assert.equal(r.trackTravel, travelled)
-  assert.equal(start('freeride', 'ambre', 'sled').trackTravel, 0)
+  assert.equal(start('freeride', undefined, 'sled').trackTravel, 0)
 })
 
 test('the assembled drive keeps contact and exposes both brake lamps only under braking', () => {
@@ -44,7 +44,7 @@ test('the assembled drive keeps contact and exposes both brake lamps only under 
   })
   const model = builder.finish()
   const { position, pigment } = model.geometry.attributes
-  const r = start('freeride', 'ambre', 'sled')
+  const r = start('freeride', undefined, 'sled')
   const base = new Matrix4().makeTranslation(3, 0, -20)
   for (const brake of [false, true, false]) {
     for (let i = 0; i < 36; i++) advance(r, { brake })

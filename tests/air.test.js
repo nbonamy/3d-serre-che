@@ -9,10 +9,10 @@ import {
   trickScore,
   releasePose,
   landingPoints,
-} from '../src/run.js'
+} from './fixture.js'
 
 function takeoff(ride = 'board') {
-  const r = start('freestyle', 'ambre', ride)
+  const r = start('freestyle', undefined, ride)
   while (r.s < 53) advance(r, { tuck: r.s > 38 })
   advance(r, { jump: true })
   while (r.air && !canTrick(r)) advance(r, {})

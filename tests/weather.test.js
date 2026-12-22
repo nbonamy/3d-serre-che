@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start } from '../src/run.js'
+import { start } from './fixture.js'
 import { powder } from '../src/spray.js'
 
 test('snow falls in world space, stays around the rider and freezes on pause', () => {
-  const r = start('freeride', 'cape')
+  const r = start('freeride')
   r.x = -28
   r.s = 1295
   r.y = r.course.height(r.x, r.s)

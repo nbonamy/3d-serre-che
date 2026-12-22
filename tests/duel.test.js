@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Heat, winner, validSetup } from '../src/duel.js'
-import { advance, start } from '../src/run.js'
+import { advance, start } from './fixture.js'
 
-const settings = { slope: 'ambre', ride: 'board', run: 'race', weather: 'sunny', night: false }
+const settings = { slope: 'alphand', ride: 'board', run: 'race', weather: 'sunny', night: false }
 function pair(ride = 'board', mode = 'race') {
   const course = start(mode).course
   return [true, false].map((host) => new Heat(host, start(mode, course, ride)))

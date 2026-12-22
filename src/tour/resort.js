@@ -3,7 +3,6 @@ import { outcrops } from './rocks.js'
 import { forest } from './forest.js'
 import { village } from './village.js'
 import { lifts } from './lifts.js'
-import { landmarks } from './landmarks.js'
 import { markers } from './signs.js'
 
 export function resort(b, course, night, panel, tracks = 1, piste) {
@@ -12,7 +11,6 @@ export function resort(b, course, night, panel, tracks = 1, piste) {
   if (course.fork) outcrops(b, course.fork.loop)
   forest(b, course)
   village(b, course, night)
-  landmarks(b, course, panel, night)
   markers(b, course, panel, night)
   const move = lifts(b, course, panel, night)
   return (model) => {

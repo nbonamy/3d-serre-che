@@ -1,4 +1,4 @@
-"""Bake local metric elevation grids for an Alpenglow World Tour route.
+"""Bake local metric elevation grids for the Luc Alphand descent.
 
 Run from repository root with: python tools/tour/bake.py alphand
 Only the resulting compressed tiles are sent to the browser.
@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import hokkaido, land_cover, otago, swiss, tyrol, whistler, wyoming
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.optimize import isotonic_regression
@@ -98,7 +97,7 @@ def frame(spec, ground):
         blend = sat(np.minimum(t[a:b] - a, b - t[a:b]) / 24)
         z[a:b] += blend * (smooth(fit, 12) - z[a:b])
         road[a:b] = blend
-    # Snow shaped on existing crests (for example the Streif finish jump).
+    # Snow shaped on existing crests.
     for at, rise, scale in spec.get("crests", []):
         lip = sat(1 - np.abs(t - at) / scale) ** 2
         z += rise * lip
@@ -233,32 +232,9 @@ def routes(spec, ground):
     return meta, centre, both, np.vstack([centre, line[start:end]])
 
 
-def source(spec, coord, land):
-    dem = {"otago": otago, "wyoming": wyoming, "canada": whistler, "hokkaido": hokkaido}.get(
-        spec.get("region")
-    )
-    if dem:
-        return dem(coord), lambda x, y, h: (land(x, y) == 10).astype("float32")
-
-    if spec.get("region") == "swiss":
-        ground = swiss(coord)
-        return (
-            ground,
-            lambda x, y, h: (
-                sat((spec["treeline"] - h) / 165)
-                * sat(
-                    0.5
-                    + 0.26 * np.sin(x * 0.038 + y * 0.019)
-                    + 0.22 * np.sin(y * 0.086 - x * 0.02)
-                    + 0.13 * np.cos(x * 0.023 + y * 0.15)
-                )
-            ),
-        )
-    if spec.get("region") == "tyrol":
-        ground, canopy = tyrol(coord)
-    else:
-        ground = ign(coord, spec["bounds"])
-        canopy = ign(coord, spec["bounds"], True)
+def source(spec, coord):
+    ground = ign(coord, spec["bounds"])
+    canopy = ign(coord, spec["bounds"], True)
     return ground, lambda x, y, h: sat((canopy(x, y) - h - 3) / 10)
 
 
@@ -290,12 +266,7 @@ def with_spot_height(base, anchor):
 def bake(name):
     spec = json.loads((Path("public/tour") / f"{name}.json").read_text())
     coord = Coordinates(spec["origin"])
-    land = (
-        land_cover(coord, name + ("-valley" if spec.get("woodland") else ""), spec["cover"])
-        if "cover" in spec
-        else None
-    )
-    ground, trees = source(spec, coord, land)
+    ground, trees = source(spec, coord)
     if "summit_spot" in spec:
         ground = with_spot_height(ground, spec["summit_spot"])
     meta, centre, grade, coverage = routes(spec, ground)
@@ -316,7 +287,7 @@ def bake(name):
         meta["sight"] = spec["sight"]
     if "landmarks" in spec:
         meta["landmarks"] = spec["landmarks"]
-    meta["map"] = winter(name, spec, coord, centre, ground, trees, land)
+    meta["map"] = winter(name, spec, coord, centre, ground, trees, None)
     chunks = []
     levels = [(1, 42), *LEVELS] if "couloir" in spec else LEVELS
     for step, reach in levels:

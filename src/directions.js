@@ -22,7 +22,7 @@ export function directions(c) {
   for (const { at, dir, angle } of bends.sort((a, b) => b.angle - a.angle)) {
     let s = max(24, at - 8)
     const gap = c.settings?.unmarked
-    // The ridge above Corbet’s hides the actual left turn. Mount the
+    // A ridge can hide the actual turn. Mount the
     // chevrons beyond the crossed poles and sight them from the run-in.
     const entry = gap && s >= gap[0] && s < gap[1]
     if (entry) {
@@ -69,7 +69,7 @@ export function wayfinding(b, c, night, fog) {
   const ground = c.ground ?? c.height
   // Give the arrows enough depth separation from the backing at the far
   // end of the Belleville valley, 13 km from the scene origin.
-  const face = c.id === 'caron' ? 0.235 : 0.148
+  const face = 0.148
   const junction = c.fork ?? c.closedLoop
   for (const { s, e, n, y, yaw, dir, h, count, width: w, posts } of directions(c)) {
     // Let the two-way gantry guide the turn on the approach.

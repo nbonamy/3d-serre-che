@@ -8,7 +8,7 @@ export async function connect(code) {
   const { multiplayer } = await import(/* @vite-ignore */ url)
   attempt = 0
   // Use the shared WebSocket relay for the whole run, even on a LAN.
-  const sessions = multiplayer('alpenglow', { direct: false })
+  const sessions = multiplayer('serre-che', { direct: false })
   return code ? sessions.join(code) : sessions.create({ maxPlayers: 2 })
 }
 const settings = ({ slope, ride, run, weather, night }) => ({ slope, ride, run, weather, night })

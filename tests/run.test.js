@@ -15,7 +15,7 @@ import {
   icy,
   canPop,
   canTrick,
-} from '../src/run.js'
+} from './fixture.js'
 
 function ride(input, time = 100) {
   const r = start()
@@ -581,7 +581,7 @@ test('a rotation takes more than half a second and a missed landing keeps moment
 
 test('ordinary hops and absorbed rollers never enable figure keys', () => {
   for (const ride of ['board', 'skis', 'sled']) {
-    const r = start('freestyle', 'ambre', ride)
+    const r = start('freestyle', undefined, ride)
     let peak = 0
     advance(r, { jump: true })
     while (r.s < 78) {

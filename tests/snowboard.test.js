@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Line3, Vector3 } from 'three'
-import { start, advance, canPop } from '../src/run.js'
+import { start, advance, canPop } from './fixture.js'
 import { snowboarder } from '../src/snowboard.js'
 
 const point = (matrix, x = 0, y = 0, z = 0) => new Vector3(x, y, z).applyMatrix4(matrix)
 const up = (matrix) => new Vector3(0, 1, 0).transformDirection(matrix)
 function flat(backwards = false) {
-  const r = start('freeride', 'ambre', 'board')
+  const r = start('freeride', undefined, 'board')
   r.backwards = backwards
   r.speed = 22
   r.vy = r.y = 0
@@ -170,7 +170,7 @@ test('the sleeves sweep clear of the thighs entering and releasing a tuck on a s
 test('boots stay on both bindings through jumps, landings, slides and backwards carves', () => {
   const draw = snowboarder()
   for (const backwards of [false, true]) {
-    const r = start('freestyle', 'ambre', 'board')
+    const r = start('freestyle', undefined, 'board')
     r.backwards = backwards
     let air = false,
       grab = false

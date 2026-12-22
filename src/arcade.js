@@ -1,16 +1,14 @@
 import { score, clamp, mix, ridingPitch, ridingYaw } from './run.js'
 
 export function eventFor({ slope, run, ride }) {
-  // The original Caron board ends at the cable car, well above the valley.
-  const course = slope === 'caron' ? 'caron-v2' : slope
-  return { board: [course, run, ride].join('-'), metric: run === 'freestyle' ? 'points' : 'time' }
+  return { board: [slope, run, ride].join('-'), metric: run === 'freestyle' ? 'points' : 'time' }
 }
 
 export const resultFor = (r) => (r.mode === 'freestyle' ? r.points : Math.round(score(r) * 1000))
 
 // Only named saves qualify. Older, anonymous times had no reliable owner.
 const sessionBests = new Map()
-const bestKey = ({ board }) => 'alpenglow.best.' + board
+const bestKey = ({ board }) => 'serre-che.best.' + board
 export const validName = (name) => typeof name === 'string' && /^[A-Z0-9]{3}$/.test(name)
 
 export function bestFor(event) {

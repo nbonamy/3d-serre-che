@@ -1,5 +1,4 @@
 import { Matrix4 } from 'three'
-import { bigRed, tramStation } from './jackson.js'
 
 const steel = [0.34, 0.4, 0.46, 9],
   dark = [0.035, 0.051, 0.07, 8],
@@ -21,7 +20,7 @@ const carrier = {
 
 function station(b, name, panel, h, chair, night) {
   const size = chair ? 4.7 : 6.25
-  const fascia = name === 'Ace Gondola' ? dark : blue
+  const fascia = blue
   const windows = night ? [1.6, 0.84, 0.32, 29] : glass
   // The return bullwheel sits in the open throat of the terminal.
   for (const k of [-1, 1]) {
@@ -40,7 +39,7 @@ function station(b, name, panel, h, chair, night) {
   b.box(0, 1.24, -3.3, 5.6, 2.73, 5.5, windows)
   b.box(0, 2.89, -3.3, 5.84, 0.5, 5.8, snow)
   // Stations seen broadside from the piste.
-  if (name === 'Peak Express' || name?.startsWith('Creekside Gondola') || name === 'Ace Gondola') {
+  if (name) {
     for (const k of [-1, 1]) {
       b.box(k * (size - 0.5), 1.14, 0, 1.2, 2.7, 9.23, fascia)
       b.box(k * size, h - 0.53, 0, 0.47, 0.46, 10.37, red)
@@ -50,7 +49,7 @@ function station(b, name, panel, h, chair, night) {
       }
       b.group(k * (size + 0.26), h - 0.81, 0, (k * Math.PI) / 2, () => {
         b.box(0, 0, 0, 7.77, 1.91, 0.27, dark)
-        panel(b, name.split(',')[0], 0, 0, 0.151, 7.28, 1.78)
+        panel(b, name, 0, 0, 0.151, 7.28, 1.78)
       })
     }
   }
@@ -201,7 +200,6 @@ export function spans(lift, ground) {
 }
 
 export function lifts(b, course, panel, night) {
-  const jackson = course.id === 'corbet'
   const groups = () => ({ chair: [], cabins: [], tram: [], bars: [], platters: [] })
   const fleet = groups()
   const ropes = []
@@ -212,9 +210,7 @@ export function lifts(b, course, panel, night) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
-        if (p.stop && large && jackson)
-          b.group(0, 0, 0, i === 0 ? Math.PI : 0, () => tramStation(b, panel, p.h - p.z, night))
-        else if (p.stop && surface) {
+        if (p.stop && surface) {
           const h = p.h - p.z
           b.cyl(0, h / 2 - 0.4, 0, 0.46, h + 1, steel, 0.34, null, 8)
           b.cyl(0, h, 0, gauge, 0.39, red, gauge, null, 16)
@@ -249,8 +245,7 @@ export function lifts(b, course, panel, night) {
       b.movable(item, () => {
         if (group === 'bars' || group === 'platters') tow(b, group === 'platters')
         else if (group === 'chair') chair(b, i < 13)
-        else if (large && jackson) bigRed(b, panel)
-        else cabin(b, large, i < 9, large ? red : course.id === 'hirafu' ? dark : blue)
+        else cabin(b, large, i < 9, large ? red : blue)
       })
     }
   }
@@ -262,7 +257,7 @@ export function lifts(b, course, panel, night) {
         let span = 0
         for (let i = 0; i < count; i++) {
           // Cable cars shuttle in opposition. Detachable carriers circulate.
-          const phase = ((jackson ? 0.018 : 0.18) + (t * speed) / length) % 2
+          const phase = (0.18 + (t * speed) / length) % 2
           const d = large
             ? length * (k === 1 ? abs(1 - phase) : 1 - abs(1 - phase))
             : ((i + ((((0.22 + (k * t * speed * count) / length) % 1) + 1) % 1)) * length) / count
