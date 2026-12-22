@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Heat, validSetup } from '../../src/duel.js'
+import { starts } from '../../src/serre/index.js'
+import { openCourse } from '../../src/serre/course.js'
+import { start } from '../../src/run.js'
+import { network, terrain } from './data.js'
+
+const g = network()
+const wire = (v) => JSON.parse(JSON.stringify(v))
+function pair(id) {
+  const course = openCourse(g, terrain, starts[id].departure)
+  const [host, guest] = [true, false].map((flag) => new Heat(flag, start('explore', course, 'skis')))
+  function step(a = {}, b = a, ticks = 1) {
+    for (let i = 0; i < ticks; i += 6) {
+      const t = host.tick + Math.min(ticks - i, 6)
+      host.step(t, () => a)
+      guest.step(t, () => b)
+      host.accept(wire(guest.inputs()))
+      assert.equal(host.peerTick, t)
+      assert.ok(guest.sync(wire(host.snapshot(true))))
+    }
+    for (const [me, seen] of [
+      [host.me, guest.other],
+      [guest.me, host.other],
+    ]) {
+      const { course: _, ...pose } = me
+      const { course: __, ...other } = seen
+      assert.deepEqual(wire(pose), wire(other))
+    }
+  }
+  return { host, guest, step }
+}
+
+test('every explore start supports two lanes on the correct terrain, with signed world positions', () => {
+  const settings = { run: 'explore', weather: 'sunny', night: false, ride: 'skis' }
+  for (const slope of Object.keys(starts)) {
+    assert.ok(validSetup({ ...settings, slope }))
+    assert.ok(!validSetup({ ...settings, slope, run: 'race' }))
+    const { host, guest, step } = pair(slope)
+    assert.equal(host.me.exit, starts[slope].departure)
+    assert.ok(Math.abs(Math.hypot(host.me.x - guest.me.x, host.me.s - guest.me.s) - 1.88) < 0.001)
+    for (const r of [host.me, guest.me]) assert.equal(r.y, terrain.sample(r.x, r.s))
+    step({ turn: -1 }, { turn: 1 }, 24)
+    assert.ok(host.standings().gap > 1)
+    assert.equal(host.standings().gap, guest.standings().gap)
+  }
+  assert.ok(!validSetup({ ...settings, slope: 'alphand' }))
+})
+
+test('the host checks boarding distance, recovery and lift taps survive reconciliation exactly once', () => {
+  const { host, guest, step } = pair('aravet')
+  const lift = g.lifts.get('villeneuve/foret').number
+  step({}, { lift: g.lifts.get('monetier/yret').number })
+  assert.equal(guest.me.leg, 0)
+  step({}, {}, 750)
+  assert.equal(g.boarding(guest.me.x, guest.me.s)?.number, lift)
+  step({}, { lift })
+  assert.equal(guest.me.leg, 1)
+  assert.equal(host.other.exit, 'hub/return')
+  assert.equal(host.me.leg, 0)
+  step({ lift }, { recover: true })
+  assert.equal(guest.me.leg, 2)
+  assert.equal(host.me.exit, 'hub/return')
+  host.step(host.tick + 24, () => ({}))
+  assert.equal(host.opponent().leg, 2)
+  const bad = wire(host.snapshot(true))
+  bad.guest.exit = 'nowhere'
+  assert.equal(guest.sync(bad), false)
+  const input = { from: host.peerTick, keys: [127 | (1 << 8) | (1 << 10) | (63 << 18)] }
+  host.accept(input)
+  assert.equal(host.peerTick, input.from)
+})
+
+test('one skier can order lunch while the other continues, including a full checkpoint at the table', () => {
+  const { host, guest, step } = pair('echaillon')
+  step({ dine: true })
+  assert.equal(guest.me.dining, false)
+  for (let i = 0; !guest.me.course.canDine(guest.me) && i < 320; i++) step({}, {}, 12)
+  assert.ok(guest.me.course.canDine(guest.me))
+  step({}, { dine: true })
+  assert.equal(host.other.dining, true)
+  const time = guest.me.time
+  step({ tuck: true }, {}, 240)
+  assert.equal(guest.me.time, time)
+  assert.ok(host.me.time > time + 1.9)
+  step({}, { dine: true })
+  assert.equal(host.other.dining, false)
+  assert.equal(host.other.line, g.restaurant.exit.id)
+})

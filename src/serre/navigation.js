@@ -19,7 +19,7 @@ export function navigation(canvas, rider, reset) {
   const map = $('#resort-map'), overviewCanvas = map.querySelector('canvas')
   const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
   const title = $('#guide b'), subtitle = $('#guide small'), lunch = $('#restaurant-route')
-  let last, leg, active, target, pinned, leaving, atlas
+  let partner, last, leg, active, target, pinned, leaving, atlas, preview, refreshAt
   let route = [], pins = [], items = [], pistes = false
   overview().then(value => { atlas = value; render() })
 
@@ -53,7 +53,8 @@ export function navigation(canvas, rider, reset) {
       }
     }
   }
-  function draw(r) {
+  function draw(r, other) {
+    partner = other
     update(r)
     const here = r.course.network.locate(r.x, r.s, r.line, r.heading)
     const lift = nearby(), dining = r.course.canDine(r)
@@ -79,12 +80,15 @@ export function navigation(canvas, rider, reset) {
     board.hidden = !lift && !dining
     if (dining) $('#board span').textContent = 'Lunch at L’Échaillon'
     else if (lift) $('#board span').textContent = 'Take ' + lift.name
-    miniMap(canvas, r, route, target)
+    miniMap(canvas, r, route, target, partner)
+    if (partner && map.open && performance.now() >= refreshAt) render(preview)
   }
   function render(item = target) {
     if (!map.open || !atlas) return
+    preview = item
+    refreshAt = performance.now() + 180
     const r = rider()
-    pins = largeMap(overviewCanvas, atlas, r, directions(active, item, active?.id === r.exit && range(r, active) < 17), item, items)
+    pins = largeMap(overviewCanvas, atlas, r, directions(active, item, active?.id === r.exit && range(r, active) < 17), item, items, partner)
   }
   function pin(item) {
     target = item
@@ -176,5 +180,5 @@ export function navigation(canvas, rider, reset) {
     if (e.code === 'KeyL' && e.target !== search) map.close()
     if (e.key === 'Enter' && e.target === search && items.length) pin(items[0])
   }
-  return { draw, nearby, open, isOpen: () => map.open }
+  return { draw, nearby, open, close: () => map.close(), isOpen: () => map.open }
 }

@@ -8,7 +8,7 @@ export function validSetup(s) {
     typeof s.slope === 'string' &&
     Object.hasOwn(destinations, s.slope) &&
     ['board', 'skis', 'sled'].includes(s.ride) &&
-    ['freeride', 'race', 'freestyle'].includes(s.run) &&
+    (destinations[s.slope].departure ? s.run === 'explore' : ['freeride', 'race', 'freestyle'].includes(s.run)) &&
     ['sunny', 'fog', 'snow'].includes(s.weather) &&
     typeof s.night === 'boolean'
   )
@@ -37,8 +37,9 @@ export function winner(me, other) {
 }
 
 // One integer for every physics tick. Eight bits of analog steering,
-// two per rotation axis and six buttons. Single-tick taps survive batching.
-function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, switchStance }) {
+// two per rotation axis and six buttons. The high byte holds a one-based
+// lift number and two one-shot actions in Explore.
+function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, switchStance, lift, recover, dine }) {
   return (
     (127 + Math.round(127 * turn)) |
     ((1 + spin) << 8) |
@@ -48,14 +49,18 @@ function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, sw
     (tuck << 14) |
     (drift << 15) |
     (grab << 16) |
-    (switchStance << 17)
+    (switchStance << 17) |
+    (lift << 18) |
+    (recover << 24) |
+    (dine << 25)
   )
 }
-function validKey(n) {
+function validKey(n, course) {
   return (
     Number.isInteger(n) &&
     n >= 0 &&
-    n < 262144 &&
+    n < (course.network ? 2 ** 26 : 2 ** 18) &&
+    ((n >> 18) & 63) <= (course.network?.lifts.size ?? 0) &&
     (n & 255) < 255 &&
     ((n >> 8) & 3) < 3 &&
     ((n >> 10) & 3) < 3
@@ -72,11 +77,20 @@ function unpack(n) {
     drift: !!(n & 32768),
     grab: !!(n & 65536),
     switchStance: !!(n & 131072),
+    lift: (n >> 18) & 63,
+    recover: !!(n & (1 << 24)),
+    dine: !!(n & (1 << 25)),
   }
 }
 
 function lane(r, left) {
-  r.x = (left ? -1 : 1) * (r.ride === 'sled' ? 1.17 : 0.94)
+  const side = (left ? -1 : 1) * (r.ride === 'sled' ? 1.17 : 0.94)
+  if (r.course.network) {
+    r.lane = side
+    r.course.place(r)
+    return r
+  }
+  r.x = side
   r.y = r.course.height(r.x, 0)
   r.vy = (r.course.height(r.x, dt * r.speed) - r.y) / dt
   return r
@@ -93,6 +107,16 @@ function pose({ course, mode, ride, ...data }) {
 }
 const schema = pose(start('freeride', { height: () => 0, launch: 0 }))
 const fields = Object.keys(schema)
+const openFields = ['leg','travelled','line','label','exit','dining']
+function validLine(data, { edges }) {
+  return Math.abs(data.s) <= 20000 && !data.finished &&
+    Number.isSafeInteger(data.leg) && data.leg >= 0 &&
+    Number.isFinite(data.travelled) && data.travelled >= 0 &&
+    typeof data.dining === 'boolean' &&
+    (data.line === '' || edges.has(data.line)) &&
+    (data.label === '' || !!edges.get(data.label)?.sign) &&
+    edges.has(data.exit)
+}
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {
   if (!data) return data
@@ -101,7 +125,7 @@ function compatiblePose(data) {
 function validPose(data, course) {
   if (
     !data ||
-    data.s < 0 ||
+    (course.network ? !validLine(data, course.network) : data.s < 0) ||
     data.s > course.finish + 500 ||
     Math.abs(data.x) > 20000 ||
     data.glide < 0 ||
@@ -131,6 +155,7 @@ function validPose(data, course) {
 }
 function restore(r, data) {
   for (const k of fields) r[k] = data[k]
+  if (r.course.network) for (const k of openFields) r[k] = data[k]
 }
 
 // Record when each rider first crossed each metre. Interpolating between
@@ -181,6 +206,9 @@ export class Heat {
   // then include the penalties already on each rider's clock.
   standings() {
     const { me, other } = this
+    if (me.course.network) {
+      return { you: me.travelled, rival: other.travelled, gap: Math.hypot(me.x-other.x, me.s-other.s) }
+    }
     if (me.mode === 'freestyle') return freestyleStandings(me, other)
     const mark = Math.min(me.s, other.s, me.course.finish)
     // Subtract the displayed times so rounding cannot change the margin.
@@ -214,7 +242,7 @@ export class Heat {
       from > this.peerTick ||
       !Array.isArray(keys) ||
       keys.length > 240 ||
-      !keys.every(validKey)
+      !keys.every(n => validKey(n, this.me.course))
     )
       return
     const end = Math.min(this.tick, from + keys.length)
@@ -239,7 +267,7 @@ export class Heat {
       this.host ||
       !Number.isSafeInteger(tick) ||
       tick < this.peerTick ||
-      !validKey(key) ||
+      !validKey(key, this.me.course) ||
       !Number.isSafeInteger(ack) ||
       ack < this.ack ||
       ack > this.tick ||
@@ -261,9 +289,9 @@ export class Heat {
     return true
   }
   opponent() {
-    // Extrapolate held controls only. Never repeat a jump or stance switch.
+    // Only repeat the held inputs. A lift or lunch tap lasts one tick.
     const preview = { ...this.other }
-    const held = this.peerKey & ~(8192 | 131072)
+    const held = this.peerKey & ((1 << 17) - 1) & ~8192
     for (let i = 0; i < Math.min(this.tick - this.peerTick, 30); i++) simulate(preview, held)
     return preview
   }

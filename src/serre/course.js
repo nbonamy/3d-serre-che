@@ -30,7 +30,7 @@ export function openCourse(network, grid, departure) {
       return sample(e, n, true)
     },
   }
-  function place(r, edge = start, side = 0) {
+  function place(r, edge = start, side = r.lane ?? 0) {
     const [east, north] = edge.from.point
     const target = edge.at(22)
     const heading = Math.atan2(target.e - east, target.n - north)

@@ -34,7 +34,8 @@
 body:not([data-room]) :is(#room-strip, #leave-lobby, #exit-room, #duel-scores, #cancel-load),
 #change-run,
 [data-room][data-run='freestyle'] time,
-body[data-room] :is(#restart, #multiplayer, #finish-records, .records-tools),
+body[data-room]:not([data-run='explore']) #restart,
+body[data-room] :is(#multiplayer, #finish-records, .records-tools),
 body[data-state='countdown'] main,
 body[data-room='guest'] #slope svg,
 body[data-room] #start:disabled svg,
@@ -455,4 +456,21 @@ body[data-room][data-state='finished'] #result {
   aside #duel-delta {
     justify-content: center;
   }
+}
+
+/* A free ski has no finish or race splits. Blue follows the second rider. */
+[data-room][data-run='explore'] aside #duel-scores {
+  display:block;
+  width:fit-content;
+  max-width:min(330px,90vw);
+  top:calc(94px + env(safe-area-inset-top));
+  border-radius:12px;
+}
+[data-run='explore'] #duel-scores > div:not(:last-child) {display:none}
+[data-run='explore'] #duel-delta {gap:10px;padding:10px 12px}
+[data-run='explore'] #duel-delta::before {content:'';height:10px;width:10px;border-radius:50%;background:#26adff}
+[data-run='explore'] #duel-delta #duel-mark {display:block;text-overflow:ellipsis;overflow:hidden}
+[data-run='explore'] #duel-delta #duel-gap {font-size:14px;color:#99dbff}
+@media (max-width:740px) {
+  [data-room][data-run='explore'] aside #duel-scores {top:calc(82px + env(safe-area-inset-top));left:12px}
 }

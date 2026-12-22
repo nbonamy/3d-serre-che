@@ -1,16 +1,8 @@
 import { dt } from './run.js'
 import { validSetup } from './duel.js'
 
-let attempt = 0
-export async function connect(code) {
-  const url = '/api/multiplayer.js' + (attempt ? '?retry=' + attempt : '')
-  attempt++
-  const { multiplayer } = await import(/* @vite-ignore */ url)
-  attempt = 0
-  // Use the shared WebSocket relay for the whole run, even on a LAN.
-  const sessions = multiplayer('serre-che', { direct: false })
-  return code ? sessions.join(code) : sessions.create({ maxPlayers: 2 })
-}
+export { connect } from './serre/room.js'
+
 const settings = ({ slope, ride, run, weather, night }) => ({ slope, ride, run, weather, night })
 const cadence = Math.round(0.05 / dt)
 

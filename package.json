@@ -6,7 +6,9 @@
     "dev": "vite --host 127.0.0.1 --port 5198 --strictPort",
     "preview": "vite preview --host 127.0.0.1 --port 4198 --strictPort",
     "build": "vite build",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test 'tests/**/*.test.js'",
+    "loop": "node tests/loop.js",
+    "validate": "node tools/serre/validate.js",
     "smoke": "node tests/ride.js",
     "arcade:test": "node tests/records.js",
     "multiplayer:test": "node tests/multiplayer.js",
@@ -20,6 +22,7 @@
   },
   "devDependencies": {
     "playwright": "1.66.0",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "ws": "8.23.4"
   }
 }

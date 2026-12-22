@@ -95,6 +95,7 @@ function change(next) {
     audio.silence()
     lunch(false)
     lookout.close()
+    guide.close()
   }
   if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
   else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
@@ -164,7 +165,7 @@ function mute() {
 function updateStats() {
   lunch(r.dining, current.night)
   if (r.dining) return
-  if (r.course.network) guide.draw(r)
+  if (r.course.network) guide.draw(r, match?.heat?.other)
   else drawRoute(r)
   showPiste(r)
   const clear = canTrick(r)
@@ -222,7 +223,7 @@ function updateStats() {
   const duration = linked ? 2.4 : lost && value ? 2.2 : perfect ? 1.95 : banked ? 1.67 : 1.05
   callout.style.opacity = airtime ? 1 : clamp((duration - age) * 4)
   callout.style.transform = 'translateY(' + (airtime ? 0 : -6 * clamp(age)) + 'px)'
-  $('strong').textContent = Math.round(r.speed * 3.6)
+  $('#pace strong').textContent = Math.round(r.speed * 3.6)
   $('time').textContent = r.course.network ? distance(Math.round(r.y)) : park ? points(r.points) : clock(score(r))
   const status = $('#gates')
   const penalty = $('#penalty')
@@ -510,6 +511,15 @@ function deduction(rider, net) {
 
 function updateScores(heat) {
   const { you, rival, gap, mark } = heat.standings()
+  if (heat.me.course.network) {
+    const other = heat.other
+    const name = other.dining ? 'L’Échaillon' : other.course.piste(other)?.[1] ?? 'Off piste'
+    const separation = gap > 1000 ? (gap / 1000).toFixed(1) + ' km' : distance(Math.round(gap))
+    $('#duel-mark').textContent = name
+    $('#duel-gap').textContent = separation
+    $('#duel-gap').dataset.lead = 'Partner'
+    return
+  }
   const freestyle = heat.me.mode === 'freestyle'
   const finished = heat.me.finished && heat.other.finished
   const digits = finished ? 3 : 2
@@ -726,7 +736,7 @@ function readControls() {
     turn: pointer?.turn ?? heldSpin,
     spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
     flip: heldFlip || pointer?.flip || 0,
-    brake: (back || !!pointer?.brake || lookout.isOpen()) && !r.air,
+    brake: (back || !!pointer?.brake || lookout.isOpen() || guide.isOpen()) && !r.air,
     jump,
     lift,
     dine,

@@ -18,7 +18,7 @@ function marker(ctx, u, v, selected, size) {
   ctx.fill()
   ctx.stroke()
 }
-function player(ctx, u, v, angle, scale) {
+function player(ctx, u, v, angle, scale, color = '#ff5924') {
   ctx.save()
   ctx.translate(u, v)
   ctx.rotate(angle)
@@ -29,7 +29,12 @@ function player(ctx, u, v, angle, scale) {
   ctx.lineTo(0, 12)
   ctx.lineTo(-17, 18)
   ctx.closePath()
-  ctx.fillStyle = '#ff5924'
+  ctx.fillStyle = color
+  if (color === '#26adff') {
+    ctx.strokeStyle = '#102644'
+    ctx.lineWidth = 6
+    ctx.stroke()
+  }
   ctx.strokeStyle = 'white'
   ctx.lineWidth = 3
   ctx.fill()
@@ -38,7 +43,7 @@ function player(ctx, u, v, angle, scale) {
 }
 
 // The live map turns with the skier and only spends time drawing nearby lines.
-export function miniMap(canvas, r, route, target) {
+export function miniMap(canvas, r, route, target, partner) {
   const { network } = r.course
   const ctx = canvas.getContext('2d')
   const w = canvas.width, h = canvas.height
@@ -75,13 +80,22 @@ export function miniMap(canvas, r, route, target) {
     if (range(r.x, r.s, lift.from.point) < 510)
       marker(ctx, ...pixel(lift.from.point), lift === target, 8)
   }
+  if (partner) {
+    // Keep an off-map partner on the rim, pointing toward their position.
+    const [x, y] = pixel([partner.x, partner.s])
+    const dx = x - w / 2, dy = y - h / 2
+    const radius = Math.hypot(dx, dy)
+    if (radius > 150) {
+      player(ctx, w / 2 + 150 * dx / radius, h / 2 + 150 * dy / radius, Math.atan2(dx, -dy), 0.82, '#26adff')
+    } else player(ctx, x, y, partner.heading - r.heading, 0.94, '#26adff')
+  }
   player(ctx, w / 2, h * 0.7, 0, 1)
   ctx.restore()
 }
 
 // The pause map uses exactly the same projection as the start screen.
 // Pins on this map point to boarding areas, not lift exits.
-export function largeMap(canvas, atlas, r, route, target, items) {
+export function largeMap(canvas, atlas, r, route, target, items, partner) {
   const w = canvas.clientWidth, h = canvas.clientHeight
   const ctx = canvas.getContext('2d')
   function pixel([e, n]) {
@@ -111,8 +125,12 @@ export function largeMap(canvas, atlas, r, route, target, items) {
   ctx.strokeText(target.name, dx, v + 5)
   ctx.fillStyle = 'white'
   ctx.fillText(target.name, dx, v + 5)
-  const [x, y] = pixel([r.x, r.s])
-  const [a, b] = pixel([r.x + 5 * Math.sin(r.heading), r.s + 5 * Math.cos(r.heading)])
-  player(ctx, x, y, Math.atan2(a - x, y - b), 0.63)
+  function show(rider, color) {
+    const [x, y] = pixel([rider.x, rider.s])
+    const [a, b] = pixel([rider.x + 5 * Math.sin(rider.heading), rider.s + 5 * Math.cos(rider.heading)])
+    player(ctx, x, y, Math.atan2(a - x, y - b), 0.63, color)
+  }
+  if (partner) show(partner, '#26adff')
+  show(r)
   return pins
 }
