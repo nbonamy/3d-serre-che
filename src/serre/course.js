@@ -45,16 +45,35 @@ export function openCourse(network, grid, departure) {
     if (!at || at.distance > at.edge.width / 2 + 5) r.label = ''
     else if (at.edge.sign) r.label = r.line
   }
+  function canDine(r) {
+    const door = network.restaurant?.from.point
+    return !!door && !r.air && r.line !== network.restaurant.exit.id && Math.hypot(r.x - door[0], r.s - door[1]) <= 23
+  }
+  function lunch(r) {
+    if (!r.dining) {
+      if (!canDine(r)) return
+      r.dining = true
+      r.speed = 0
+      return
+    }
+    const { exit, label } = r
+    Object.assign(r, { dining: false, speed: r.course.launch, turn: 0, lean: 0, yawRate: 0, slip: 0, backwards: false })
+    place(r, network.restaurant.exit)
+    // Keep recovery at the last lift and the HUD on the last named piste.
+    Object.assign(r, { exit, label })
+  }
   function approachStation(r, input) {
     // Ease to a standstill inside a loading pen. Holding tuck or steering
     // through allows a skier to continue past without taking the lift.
     if (!r.air && !input.tuck && !input.turn) {
-      const lift = network.boarding(r.x, r.s)
+      const lunch = canDine(r)
+      const lift = lunch ? network.restaurant : network.boarding(r.x, r.s)
       if (lift) {
         const [e, n] = lift.from.point
         const d = Math.hypot(e - r.x, n - r.s)
         const toward = (e - r.x) * Math.sin(r.heading) + (n - r.s) * Math.cos(r.heading)
-        if (toward > 0) r.speed = Math.min(r.speed, Math.max(0, d - 6) * 1.24)
+        if (lunch) r.speed = Math.min(r.speed, Math.max(0, toward - 4.5) * 1.34)
+        else if (toward > 0) r.speed = Math.min(r.speed, Math.max(0, d - 6) * 1.24)
       }
     }
   }
@@ -67,7 +86,7 @@ export function openCourse(network, grid, departure) {
     return at ? 0.08 + 0.83 * clamp((at.distance - at.edge.width * 0.41) / 10) : 1
   }
   return {
-    id: 'serre', network, terrain, departure, place, follow, boarding, approachStation, depth,
+    id: 'serre', network, terrain, departure, place, follow, boarding, approachStation, canDine, lunch, depth,
     settings: { signs, resort: 'Serre Chevalier', country: 'France' },
     piste: r => edges.get(r.label)?.sign,
     ground: sample, height: sample, world: (e, n) => ({ e, n, bearing: 0, axis: 0 }),

@@ -74,7 +74,7 @@ export function start(mode, slope, ride = 'board') {
     ice: false,
   }
   if (course.network) {
-    Object.assign(rider, { leg: 0, travelled: 0 })
+    Object.assign(rider, { leg: 0, travelled: 0, dining: false })
     course.place(rider)
   }
   return rider
@@ -630,6 +630,8 @@ function crossGates(r, s, x) {
 export function advance(r, input) {
   if (r.finished) return
   const { s, x, course } = r
+  if (course.network && input.dine && (r.dining || course.canDine(r))) return course.lunch(r)
+  if (r.dining) return
   if (course.network && (input.lift || input.recover)) {
     const exit = input.recover ? course.network.edges.get(r.exit) : course.boarding(r, input.lift)
     if (exit) {

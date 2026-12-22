@@ -28,6 +28,7 @@ function add(lift) {
 }
 for (const id of featured.keys()) add(graph.lifts.get(id))
 entry('aravet', 'Plan de l’Aravet', 'villeneuve', graph.edges.get('hub/queue'))
+entry('echaillon', 'L’Échaillon · Fangeas', 'villeneuve', graph.edges.get('villeneuve/restaurant-approach'))
 const others = [...graph.lifts.values()].filter(l => !featured.has(l.id))
 others.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 for (const lift of others) add(lift)

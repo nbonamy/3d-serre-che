@@ -29,6 +29,7 @@ import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
+import { lunchTable } from './serre/lunch.js'
 import { navigation } from './serre/navigation.js'
 import { routeMap } from './route-map.js'
 import { pisteDisplay } from './tour/piste.js'
@@ -52,6 +53,7 @@ let r,
   soloShift,
   switchStance = false,
   lift = 0,
+  dine = false,
   recover = false,
   jump = false,
   accumulator = 0,
@@ -76,6 +78,7 @@ const guide = navigation($('#route-map'), () => r, () => {
   if (!match) accumulator = 0
   last = performance.now()
 })
+const lunch = lunchTable(() => { dine = true }, audio.serve)
 const showPiste = pisteDisplay($('#piste'))
 const runCaption = $('#run-caption')
 const runStat = $('#run-stat')
@@ -85,7 +88,10 @@ function change(next) {
   state = body.dataset.state = next
   clearControls()
   if (r) $('#distance').textContent = distance(r.course.network ? Math.round(r.travelled) : r.course.finish)
-  if (!active()) audio.silence()
+  if (!active()) {
+    audio.silence()
+    lunch(false)
+  }
   if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
   else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
   if (match && !active()) return matchOverlay()
@@ -124,6 +130,7 @@ function clearControls() {
   switchStance = false
   jump = false
   lift = 0
+  dine = false
   recover = false
   grab = false
 }
@@ -151,6 +158,8 @@ function mute() {
   $('#audio').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
 }
 function updateStats() {
+  lunch(r.dining, current.night)
+  if (r.dining) return
   if (r.course.network) guide.draw(r)
   else drawRoute(r)
   showPiste(r)
@@ -256,7 +265,11 @@ function restart() {
   else ride(true)
 }
 function board() {
-  if (active() && r.course.network) lift = guide.nearby()?.number ?? 0
+  if (!active() || !r.course.network) return
+  if (r.course.canDine(r)) {
+    clearControls()
+    dine = true
+  } else lift = guide.nearby()?.number ?? 0
 }
 $('#restart').onclick = restart
 $('#board').onclick = board
@@ -307,7 +320,7 @@ addEventListener('pointerdown', () => {
 })
 addEventListener('keydown', (e) => {
   if (!e.repeat) soloShift = null
-  if (guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (r?.dining && active() || guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
@@ -358,10 +371,10 @@ addEventListener('keyup', (e) => {
 })
 addEventListener('blur', () => {
   if (match) clearControls()
-  else if (active()) change('paused')
+  else if (active() && !r.dining) change('paused')
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (active() || state === 'countdown')) pause()
+  if (document.hidden && !r?.dining && (active() || state === 'countdown')) pause()
 })
 const canvas = $('canvas')
 canvas.onpointerdown = (e) => {
@@ -710,6 +723,7 @@ function readControls() {
     brake: (back || !!pointer?.brake) && !r.air,
     jump,
     lift,
+    dine,
     recover,
     switchStance,
     tuck: preload != null,
@@ -726,6 +740,7 @@ function afterTick() {
   switchStance = false
   jump = false
   lift = 0
+  dine = false
   recover = false
 }
 function run() {
@@ -756,7 +771,8 @@ function run() {
       }
     }
     if (active()) {
-      audio.update(r, brake, before !== r.hits)
+      if (r.dining) audio.silence()
+      else audio.update(r, brake, before !== r.hits)
       updateStats()
       if (r.finished) change('finished')
     } else if (state === 'finished' && !match) {

@@ -1,9 +1,10 @@
+import { echaillon } from './echaillon.js'
 import { decorate as briancon } from './sectors/briancon/decor.js'
 import { decorate as chantemerle } from './sectors/chantemerle/decor.js'
 import { decorate as villeneuve } from './sectors/villeneuve/decor.js'
 import { decorate as monetier } from './sectors/monetier/decor.js'
 
-const sectors = { briancon, chantemerle, villeneuve, monetier }
+const sectors = { resort: echaillon, briancon, chantemerle, villeneuve, monetier }
 const fir = [0.17, 0.09, 0.048, 8]
 const stone = [0.47, 0.37, 0.29, 8]
 const slate = [0.066, 0.086, 0.12, 8]

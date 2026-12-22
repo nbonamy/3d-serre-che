@@ -1,0 +1,99 @@
+body:has(#lunch[open]) :is(aside, nav, #jump, #grab, #spin) {visibility:hidden}
+#lunch {
+  margin:0;
+  width:100%;
+  height:100dvh;
+  max-width:none;
+  max-height:none;
+  padding:0;
+  border:0;
+  color:white;
+  background:linear-gradient(#0d183c22, transparent 22%, transparent 76%, #030c1ad4);
+  overflow:hidden;
+}
+#lunch[open] {display:block}
+#lunch::backdrop {background:transparent}
+#lunch button {border-radius:24px;padding:12px 19px;font-weight:760;font-size:15px;background:#0e2036ef}
+#lunch #leave-table {background:#e94710}
+#lunch kbd {font:inherit;margin-right:10px;opacity:.73}
+#lunch footer {
+  position:absolute;
+  right:max(22px,env(safe-area-inset-right));
+  bottom:calc(22px + env(safe-area-inset-bottom));
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+#lunch header {
+  position:absolute;
+  top:calc(24px + env(safe-area-inset-top));
+  right:max(25px,env(safe-area-inset-right));
+  text-align:right;
+  text-shadow:0 2px 6px #03142b,0 1px 22px #142b4880;
+}
+#lunch-title {font:var(--display);font-size:clamp(34px,6.1dvh,68px);text-transform:uppercase;line-height:1}
+#dish-name {font-size:17px;font-weight:680;line-height:1.75}
+#ardoise {
+  width:min(38vw,55dvh);
+  position:absolute;
+  top:46%;
+  left:3.3vw;
+  transform:translateY(-50%) rotate(-1.5deg);
+  aspect-ratio:2/3;
+  background:url('/serre/ardoise.webp') center / 100% 100% no-repeat;
+  filter:drop-shadow(3px 10px 24px #04091677);
+}
+#ardoise button {
+  position:absolute;
+  left:5%;
+  width:90%;
+  height:9.94%;
+  border-radius:4px;
+  padding:0;
+  background:transparent;
+}
+#ardoise button:is(:hover,:focus-visible,[aria-pressed=true]) {
+  outline:none;
+  background:#ffbe4f30;
+  transform:none;
+  box-shadow:inset 4px 0 #ffc560;
+}
+#dish {
+  position:absolute;
+  left:50%;
+  top:67.5%;
+  transform:translate(-50%, -50%);
+  aspect-ratio:3/2;
+  width:min(46dvh,78vw);
+  background-image:url('/serre/plates.webp');
+  background-size:200% 300%;
+  background-repeat:no-repeat;
+  filter:drop-shadow(5px 9px 5px #24110875);
+}
+#lunch.evening #dish {filter:brightness(.7) sepia(.14) drop-shadow(4px 8px 4px #22110577)}
+#menu-links {position:absolute;bottom:calc(23px + env(safe-area-inset-bottom));left:3.4vw}
+#menu-links a {color:white;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:600;margin-right:15px}
+#restaurant-route {background:#2b4667;text-align:left;border-radius:10px;padding:11px 14px;display:flex;align-items:center;gap:8px}
+#restaurant-route svg {color:#ffa270;flex-shrink:0}
+#restaurant-route small {font-size:12px;opacity:.82;margin-left:auto}
+#restaurant-route[aria-pressed=true] {background:#cc4312}
+@media (max-aspect-ratio: 1/1) {
+  #lunch.choosing {background:#06122380}
+  #lunch.choosing :is(header,#dish) {display:none}
+  #ardoise {left:50%;top:43%;width:min(88vw,52dvh);transform:translate(-50%,-50%)}
+  #lunch footer {right:auto;width:100%;justify-content:center;bottom:calc(12px + env(safe-area-inset-bottom))}
+  #lunch kbd {display:none}
+  #menu-links {text-align:center;left:0;width:100%;bottom:calc(73px + env(safe-area-inset-bottom))}
+  #dish {top:64%;width:min(36dvh,76vw)}
+}
+@media (max-height:520px) {
+  #ardoise {width:min(40vw,58dvh)}
+  #lunch footer {bottom:calc(10px + env(safe-area-inset-bottom));gap:5px}
+  #lunch button {font-size:13px;padding:9px 13px}
+  #lunch kbd {display:none}
+  #lunch header {top:10px}
+  #lunch-title {font-size:26px}
+  #dish-name {font-size:14px}
+  #menu-links {bottom:calc(5px + env(safe-area-inset-bottom))}
+  #menu-links a {font-size:11px}
+}

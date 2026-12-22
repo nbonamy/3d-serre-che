@@ -18,7 +18,7 @@ function arrow(angle) {
 export function navigation(canvas, rider, reset) {
   const map = $('#resort-map'), overviewCanvas = map.querySelector('canvas')
   const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
-  const title = $('#guide b'), subtitle = $('#guide small')
+  const title = $('#guide b'), subtitle = $('#guide small'), lunch = $('#restaurant-route')
   let last, leg, active, target, pinned, leaving, atlas
   let route = [], pins = [], items = [], pistes = false
   overview().then(value => { atlas = value; render() })
@@ -35,13 +35,14 @@ export function navigation(canvas, rider, reset) {
       last = r
       leg = r.leg
       active = null
-      if (!pinned) target = hint(network, network.edges.get(r.exit))
+      if (!pinned) target = edge?.to === network.restaurant?.from ? network.restaurant : hint(network, network.edges.get(r.exit))
     }
     const atExit = !!(pinned && edge?.id === r.exit && range(r, edge) < 17)
     if (active !== edge || leaving !== atExit) {
       active = edge
       leaving = atExit
-      if (pinned && edge?.piste === target.id) {
+      if (network.restaurant && edge?.to === network.restaurant.from && !pinned) target = network.restaurant
+      if ((target === network.restaurant && edge === network.restaurant.exit) || (pinned && edge?.piste === target.id)) {
         pinned = false
         target = hint(network, edge)
       }
@@ -55,7 +56,7 @@ export function navigation(canvas, rider, reset) {
   function draw(r) {
     update(r)
     const here = r.course.network.locate(r.x, r.s, r.line, r.heading)
-    const lift = nearby()
+    const lift = nearby(), dining = r.course.canDine(r)
     const first = lift || route.find(e => !e.segments) || target
     const along = here?.edge === route[0] ? here.s : 0
     const turn = nextTurn(route, along, target)
@@ -75,8 +76,9 @@ export function navigation(canvas, rider, reset) {
       : showTurn ? turn.arrow + ' ' + turn.name + ' · ' + distance(turn.distance)
         : direction + ' ' + first.name + ' · ' + distance(d)
     subtitle.textContent = (showTurn || branch || first !== target ? target.name + ' · ' : '') + 'Lift map'
-    board.hidden = !lift
-    if (lift) $('#board span').textContent = 'Take ' + lift.name
+    board.hidden = !lift && !dining
+    if (dining) $('#board span').textContent = 'Lunch at L’Échaillon'
+    else if (lift) $('#board span').textContent = 'Take ' + lift.name
     miniMap(canvas, r, route, target)
   }
   function render(item = target) {
@@ -94,6 +96,7 @@ export function navigation(canvas, rider, reset) {
     const r = rider()
     const { network } = r.course
     list.replaceChildren()
+    lunch.setAttribute('aria-pressed', String(network.restaurant === target))
     const choices = pistes ? pisteGoals(network) : [...network.lifts.values()]
     const needle = plain(search.value)
     items = choices.filter(item => {
@@ -163,6 +166,9 @@ export function navigation(canvas, rider, reset) {
   list.onpointerleave = () => render()
   map.onclose = reset
   search.oninput = results
+  lunch.onclick = () => pin(rider().course.network.restaurant)
+  lunch.onfocus = lunch.onpointerenter = () => render(rider().course.network.restaurant)
+  lunch.onpointerleave = () => render()
   $('#map-close').onclick = () => map.close()
   $('#show-lifts').onclick = () => filter(false)
   $('#show-pistes').onclick = () => filter(true)

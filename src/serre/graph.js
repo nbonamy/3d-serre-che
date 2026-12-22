@@ -180,6 +180,12 @@ export function buildNetwork(catalog, survey, sample, packs) {
       to.arrivals.push(lift)
     }
   }
+  const exit = edges.get('villeneuve/restaurant-return')
+  const restaurant = exit && {
+    id: 'villeneuve/restaurant', name: 'L’Échaillon', type: 'restaurant', from: exit.from, exit,
+    at: [-420, 1200], front: 209, clearance: 27, model: 'echaillon', owner: 'resort',
+  }
+  if (restaurant) features.push(restaurant)
   function boarding(e, n, preferred) {
     let nearest = null, best = Infinity
     for (const l of lifts.values()) {
@@ -195,7 +201,7 @@ export function buildNetwork(catalog, survey, sample, packs) {
     return nearest
   }
   return {
-    catalog, nodes, edges, lifts, landmarks, features, villages, sites: [...landmarks, ...features],
+    catalog, nodes, edges, lifts, restaurant, landmarks, features, villages, sites: [...landmarks, ...features],
     locate: spatialIndex(edges), boarding,
   }
 }

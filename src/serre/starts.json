@@ -5,6 +5,7 @@
   {"id":"yret","name":"Yret","resort":"Monêtier","altitude":2770,"departure":"monetier/yret-crest","piste":"Rouge Yret","at":[8122,1967],"lift":"monetier/yret","type":"chair_lift"},
   {"id":"oree","name":"Orée du Bois","resort":"Chantemerle","altitude":2293,"departure":"hub/draye-east","piste":"Draye","at":[4567,4419],"lift":"chantemerle/oree-du-bois","type":"chair_lift"},
   {"id":"aravet","name":"Plan de l’Aravet","resort":"Villeneuve","altitude":1985,"departure":"hub/queue","at":[4836,5761]},
+  {"id":"echaillon","name":"L’Échaillon · Fangeas","resort":"Villeneuve","altitude":2183,"departure":"villeneuve/restaurant-approach","at":[5232,4421]},
   {"id":"villeneuve-aiche","name":"Aïche","resort":"Villeneuve","altitude":1419,"departure":"villeneuve/aiche-exit","at":[5683,8107],"lift":"villeneuve/aiche","type":"platter"},
   {"id":"chantemerle-aiguillette","name":"Aiguillette","resort":"Chantemerle","altitude":2236,"departure":"chantemerle/aiguillette","piste":"Aiguillette","at":[3456,5150],"lift":"chantemerle/aiguillette","type":"chair_lift"},
   {"id":"villeneuve-alpage","name":"Alpage","resort":"Villeneuve","altitude":2319,"departure":"villeneuve/fangeas-park","piste":"Fangeas","at":[4984,4008],"lift":"villeneuve/alpage","type":"drag_lift"},

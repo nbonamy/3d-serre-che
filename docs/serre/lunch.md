@@ -1,0 +1,37 @@
+# Lunch at L’Échaillon
+
+On the start map, search for `Echaillon` and choose **L’Échaillon · Fangeas**. The short approach starts at the bend in the forest. Coast into the entrance or use the arrow keys to turn. From elsewhere in the ski area, open the lift map with **L** and select **L’Échaillon**. From the top of Casse du Bœuf take Fangeas, then the right branch.
+
+Press **E** or tap **Lunch at L’Échaillon** by the ski rack. Click a line on the chalkboard or press **1–6** to order. **M** opens the menu again. **E**, **Esc** or **Back to the snow** returns to the trail toward Clot Gauthier. The same skier keeps their ski time, distance, peak speed and last lift.
+
+## Location and imagery
+
+The [restaurant](https://lechaillon2200.com/) describes the Fangeas approach. [Its winter entrance](https://lechaillon2200.com/wp-content/uploads/2025/01/7.jpg), [deck](https://lechaillon2200.com/wp-content/uploads/2025/01/1.jpg) and [flags](https://lechaillon2200.com/wp-content/uploads/2025/01/IMG_3224.jpg) inform the timber chalet, chimney, railings and ski racks. Two adjacent IGN BD TOPO footprints, `BATIMENT0000000332441435` and `BATIMENT0000002336781565`, locate the building and terrace by the woods near [−420, 1200]. The chalet uses the traditional 2,200 m name. The HUD reads measured terrain, roughly 2,140 m at the entrance. The connector follows OpenSkiMap `dcd2013` (OSM ways 656760465 and 568581334), with an adapted short turn to the terrace.
+
+The game has an original illustrated selection from the [restaurant menu](https://lechaillon2200.com/index.php/menu/). The [archived photo](https://menu02.restaurantguru.com/m8/menu-LEchaillon.jpg) shows an older apéro board listed in the [Restaurant Guru gallery](https://fr.restaurantguru.com/LEchaillon-La-Salle-les-Alpes/menu). Both open only on request. The game itself works without these sites.
+
+## Art
+
+The built-in ImageGen tool generated the [menu board](../../public/serre/ardoise.webp) and [six plates](../../public/serre/plates.webp). The deck, chalet, furniture, table setting and view use the game’s 3D world.
+
+<details>
+<summary>Art prompts</summary>
+
+Use case: original game prop and in-game menu. Create a single isolated photoreal chalkboard with a thin weathered ivory painted wood frame, front view straight-on, rectangular portrait 2:3 aspect ratio, fully inside the image. Transparent background, no stand, no legs, no scene, no other objects. A French Alpine ski chalet’s lunchtime chalkboard, brushed blue black slate, chalk dust, patina. Beautiful, confident, highly legible handwritten French chalk lettering like a skilled restaurant sign painter, balanced, warm and inviting. Draw a delicate white snow-capped alpine ridge in chalk across the top. Below it a prominent sign written exactly “L’Échaillon” in graceful ivory hand lettering, and “2 200 m” in smaller light blue chalk between two fine ornaments. Menu follows with the following lines accurately spelled, no extraneous words, no prices. Chalk lettering in white, ample and legible, with a few ochre or powder-blue accent strokes, thin hand-drawn chalk dividers, and small delicious illustrated colored chalk sketches of a cast iron pan of golden cheese, a plate of noodles with mushrooms, and a blueberry tart next to the relevant items. Center everything on the slate, generous spacing. Text from top to bottom “L’Échaillon” / “2 200 m” / “À table !” / “Tartiflette” / “Linguines aux morilles” / “Salade de l’Échaillon” / “Tarte aux myrtilles” / “Bon appétit !”. No UI, no logo, no people, no watermark.
+
+Edit my game prop, this original illustrated French chalet chalkboard, to add the two house steak dishes. Keep a single photoreal straight-on vertical slate chalkboard 2:3 with its weathered narrow ivory wooden frame and the lovely chalk illustrations, same heading “L’Échaillon” and “2 200 m”, preserve the Alpine ridgeline sketch, dark slate texture, blue and gold accents and expressive white French chalk hand lettering. Remove the “À table !” subtitle and make the header take only the top 23%, to allow six evenly spaced menu rows, each 11.5% of the height, and an 8% bottom flourish. Put six different menu items, each on one separate horizontal line in this exact order. 1 “Tartiflette” with the golden pan on the right, 2 “Tartare de bœuf” with a small colored chalk illustration of a round red tartare with egg yolk on a plate on the left, 3 “Pièce du boucher au poivre” with a small juicy grilled steak and fries on the right, 4 “Linguines aux morilles” with a plate of noodles on the left, 5 “Salade de l’Échaillon” with a salad on the right, 6 “Tarte aux myrtilles” with the blueberry tart on the left. End with the warm yellow “Bon appétit !” in the bottom margin. All text visible and extremely legible. No numbers, no prices, no extraneous words. No outer background or stand, no perspective distortion. All four edges of the physical wood frame visible.
+
+Use case: original transparent texture atlas for a French Alps skiing game. Six ultra-photorealistic isolated dishes from an alpine restaurant on identical round cream-white ceramic plates. Use a square canvas with a precise regular contact sheet of 2 columns by 3 rows. ALL plates are fully contained in their individual cells, same size, centered at x=25%,75% and y=16.67%,50%,83.33%. Each circular plate is seen from a seated diner's slight top-down angle, camera about 36 degrees above the horizontal, so each plate is an ellipse about 43% of image width and 26% of image height. The six identical-rimmed plates are separate individual 3D objects, on a totally TRANSPARENT background. DO NOT include any background, tabletop, props, cutlery, letters, grid, text or humans. No overlap whatsoever. High-end French rustic food photography, appetizing and realistic. Sunlight from upper left.
+TOP LEFT: golden bubbling tartiflette with caramelised slices of melted reblochon over sliced potatoes and bacon lardons in a shallow round little brown two-handled ceramic ramekin on a white plate.
+TOP RIGHT: French raw steak tartare, finely hand chopped ruby red beef with parsley shaped as a neat cylinder with a golden egg yolk on top, plus a side of golden french fries and a little butter lettuce and cherry tomato salad on the same white plate.
+MIDDLE LEFT: delicious medium-rare grilled beef steak with dark sear lines and creamy peppercorn sauce, cut diagonally into three thick juicy pink-centered slices, with golden fries and a bit of bright green salad on the same white plate.
+MIDDLE RIGHT: nest of golden linguine pasta with creamy sauce, parsley and distinctive little dark brown whole morel mushrooms in a white shallow plate.
+BOTTOM LEFT: alpine lentil salad with curls of smoked trout, lettuce, crunchy vegetables, chive cream and croutons on a white plate.
+BOTTOM RIGHT: a small dark blueberry tart with pastry crust, a little fresh whipped cream and a sprig of mint on a white plate.
+All six place settings have the same size, viewing angle, center spacing and studio lighting. Each plate completely visible with a transparent gap around it on all four sides. High detail, 1:1 square format, two columns by three rows.
+
+</details>
+
+## Check
+
+Run `node --test tests/serre/lunch.test.js` for the ski route and `node tests/lunch.js` for the keyboard and touch targets. The latter saves desktop and mobile images in `.check/lunch/`. Append `--basic` for basic rendering.

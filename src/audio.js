@@ -137,6 +137,11 @@ export function sound() {
   return {
     wake,
     update,
+    serve() {
+      if (!ctx) return
+      tone(1046.5, 0)
+      tone(1568, 0.075)
+    },
     silence() {
       if (ctx) {
         motor?.(0, 0, false)

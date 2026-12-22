@@ -1,3 +1,4 @@
+import { tableView } from './serre/echaillon.js'
 import { wayfinding } from './directions.js'
 import { track, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
@@ -185,6 +186,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   const { camera } = scene
   let lastS = 0,
     lastLeg = 0,
+    atTable = false,
     pan = 0,
     tilt = 0,
     lift = 0,
@@ -206,7 +208,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   let showingGhost = false
   function draw(r, t, delta, brake, ghost, other) {
     const station = r.travelled ?? r.s
-    const reset = !r.time || station < lastS || r.leg !== lastLeg
+    const reset = !r.time || station < lastS || r.leg !== lastLeg || !!r.dining !== atTable
+    atTable = !!r.dining
     if (reset) {
       pan = tilt = lift = rush = 0
       if (lastS > 0) scene.reset()
@@ -246,7 +249,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     lastLeg = r.leg
     const spread = player.animate(scene, pose, t)
     trace(scene, r, spread)
-    spray(scene, r, t, delta, brake, spread, extra)
+    if (atTable) scene.setSprites([])
+    else spray(scene, r, t, delta, brake, spread, extra)
     scene.setShadowCenter?.(east + 10 * Math.sin(bearing), r.y - 3, -north - 10 * Math.cos(bearing))
     // At cruising speed bring the foreground snow closer. Ease back to
     // the higher sightline for fast runs without a zoom on the first frame.
@@ -310,6 +314,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       'YXZ',
     )
     camera.fov = 52 + speed * 6 + rush * 0.75 + portrait * 11
+    if (atTable) tableView(course, camera)
     camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) {
       // Follow the rider's gaze and aim down the approaching pitch.
