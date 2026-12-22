@@ -2,6 +2,7 @@ import { clamp, dt } from '../courses.js'
 import { textureAxis } from './landscape.js'
 import { skyline } from './peaks.js'
 import { depart, recordSnow } from './ski-day.js'
+import { travelMap } from './teleport.js'
 
 // Open skiing uses world coordinates directly. The graph supplies surface,
 // navigation and names. It never writes the skier's velocity at a junction.
@@ -33,16 +34,17 @@ export function openCourse(network, grid, departure) {
       return sample(e, n, true)
     },
   }
-  function place(r, edge = start, liftNumber = 0) {
+  let travel
+  function place(r, edge = start, liftNumber = 0, offset = 0) {
     const side = r.lane ?? 0
-    const [east, north] = edge.from.point
-    const target = edge.at(22)
+    const { e: east, n: north } = edge.at(offset)
+    const target = edge.at(offset + 22)
     const heading = Math.atan2(target.e - east, target.n - north)
     const x = east + side * Math.cos(heading), s = north - side * Math.sin(heading)
     const y = sample(x, s)
     const step = dt * r.speed
     const vy = (sample(x + step * Math.sin(heading), s + step * Math.cos(heading)) - y) / dt
-    Object.assign(r, { x, s, y, vy, board: heading, heading, line: edge.id, label: edge.sign ? edge.id : '', exit: edge.id })
+    Object.assign(r, { x, s, y, vy, board: heading, heading, line: edge.id, label: edge.sign ? edge.id : '', exit: edge.id, exitAt: offset })
     depart(r, lines[liftNumber - 1])
   }
   function follow(r) {
@@ -63,11 +65,11 @@ export function openCourse(network, grid, departure) {
       r.speed = 0
       return
     }
-    const { exit, label } = r
+    const { exit, exitAt, label } = r
     Object.assign(r, { dining: false, speed: r.course.launch, turn: 0, lean: 0, yawRate: 0, slip: 0, backwards: false })
     place(r, network.restaurant.exit)
-    // Keep recovery at the last lift and the HUD on the last named piste.
-    Object.assign(r, { exit, label })
+    // Keep recovery at the last start and the HUD on the last named piste.
+    Object.assign(r, { exit, exitAt, label })
   }
   function approachStation(r, input) {
     // Ease to a standstill inside a loading pen. Holding tuck or steering
@@ -94,6 +96,7 @@ export function openCourse(network, grid, departure) {
   }
   return {
     id: 'serre', network, terrain, departure, place, follow, boarding, approachStation, canDine, lunch, depth,
+    get travel() { return travel ??= travelMap(network, sample) },
     settings: { signs, resort: 'Serre Chevalier', country: 'France' },
     piste: r => edges.get(r.label)?.sign,
     ground: sample, height: sample, world: (e, n) => ({ e, n, bearing: 0, axis: 0 }),

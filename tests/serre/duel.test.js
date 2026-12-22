@@ -88,3 +88,24 @@ test('one skier can order lunch while the other continues, including a full chec
   assert.equal(host.other.dining, false)
   assert.equal(host.other.line, g.restaurant.exit.id)
 })
+
+test('both riders can teleport separately without credit, prediction repeats or out-of-range moves', () => {
+  const { host, guest, step } = pair('serre')
+  const travel = host.me.course.travel
+  const piste = travel.pistes.find(item => item.id === 'villeneuve/foret')
+  step({ teleport: travel.restaurant.teleport }, { teleport: piste.teleport })
+  assert.equal(host.other.line, 'hub/foret-high')
+  assert.equal(host.me.line, 'villeneuve/restaurant-approach')
+  assert.ok(host.me.course.canDine(host.me))
+  assert.equal(guest.me.travelled, 0)
+  assert.equal(guest.other.travelled, 0)
+  host.step(host.tick + 15, () => ({}))
+  assert.equal(host.opponent().leg, 1)
+  assert.ok(host.opponent().travelled > 0)
+  const before = host.peerTick
+  host.accept({ from: before, keys: [2 ** 26 + 999999] })
+  assert.equal(host.peerTick, before)
+  const bad = wire(host.snapshot(true))
+  bad.guest.exitAt = 99999
+  assert.equal(guest.sync(bad), false)
+})

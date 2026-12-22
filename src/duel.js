@@ -38,8 +38,11 @@ export function winner(me, other) {
 
 // One integer for every physics tick. Eight bits of analog steering,
 // two per rotation axis and six buttons. The high byte holds a one-based
-// lift number and two one-shot actions in Explore.
-function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, switchStance, lift, recover, dine }) {
+// lift number and two one-shot actions in Explore. A map move uses
+// its own range since it replaces all other controls for that tick.
+const travelKey = 2 ** 26
+function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, switchStance, lift, recover, dine, teleport }) {
+  if (teleport) return travelKey + teleport
   return (
     (127 + Math.round(127 * turn)) |
     ((1 + spin) << 8) |
@@ -56,10 +59,10 @@ function pack({ turn = 0, spin = 0, flip = 0, brake, jump, tuck, drift, grab, sw
   )
 }
 function validKey(n, course) {
+  if (!Number.isInteger(n) || n < 0) return false
+  if (n >= travelKey) return !!course.network && !!course.travel.destination(n - travelKey)
   return (
-    Number.isInteger(n) &&
-    n >= 0 &&
-    n < (course.network ? 2 ** 26 : 2 ** 18) &&
+    (course.network || n < 2 ** 18) &&
     ((n >> 18) & 63) <= (course.network?.lifts.size ?? 0) &&
     (n & 255) < 255 &&
     ((n >> 8) & 3) < 3 &&
@@ -67,6 +70,7 @@ function validKey(n, course) {
   )
 }
 function unpack(n) {
+  if (n >= travelKey) return { teleport: n - travelKey }
   return {
     turn: ((n & 255) - 127) / 127,
     spin: ((n >> 8) & 3) - 1,
@@ -107,7 +111,7 @@ function pose({ course, mode, ride, ...data }) {
 }
 const schema = pose(start('freeride', { height: () => 0, launch: 0 }))
 const fields = Object.keys(schema)
-const openFields = ['leg','travelled','line','label','exit','dining']
+const openFields = ['leg','travelled','line','label','exit','exitAt','dining']
 function validLine(data, { edges }) {
   return Math.abs(data.s) <= 20000 && !data.finished &&
     Number.isSafeInteger(data.leg) && data.leg >= 0 &&
@@ -115,12 +119,12 @@ function validLine(data, { edges }) {
     typeof data.dining === 'boolean' &&
     (data.line === '' || edges.has(data.line)) &&
     (data.label === '' || !!edges.get(data.label)?.sign) &&
-    edges.has(data.exit)
+    Number.isInteger(data.exitAt) && data.exitAt >= 0 && data.exitAt < edges.get(data.exit)?.length
 }
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {
   if (!data) return data
-  return { glide: 0, pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, ...data }
+  return { glide: 0, pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, exitAt: 0, ...data }
 }
 function validPose(data, course) {
   if (
@@ -291,7 +295,7 @@ export class Heat {
   opponent() {
     // Only repeat the held inputs. A lift or lunch tap lasts one tick.
     const preview = { ...this.other }
-    const held = this.peerKey & ((1 << 17) - 1) & ~8192
+    const held = this.peerKey >= travelKey ? pack({}) : this.peerKey & ((1 << 17) - 1) & ~8192
     for (let i = 0; i < Math.min(this.tick - this.peerTick, 30); i++) simulate(preview, held)
     return preview
   }
