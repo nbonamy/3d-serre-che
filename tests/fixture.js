@@ -1,5 +1,5 @@
 // Repeatable short test surface for gate, jump, stance, collision and replay physics.
-import { start as begin, clamp, zone } from '../src/run.js'
+import { start as begin, clamp, zone, dt } from '../src/run.js'
 export * from '../src/run.js'
 
 export const finish = 1020
@@ -198,4 +198,18 @@ for (const mode of modes) {
 export const slopes = { fixture: { modes: courses } }
 export function start(mode = 'race', course, ride) {
   return begin(mode, !course || course === 'fixture' ? courses[mode] : course, ride)
+}
+
+// Isolate edge response and long aerial sequences from bumps, jumps and banks.
+export const flat = {
+  ...courses.freestyle,
+  centre: () => 0,
+  width: () => 300,
+  height: () => 0,
+  icy: () => false,
+  jumps: [],
+}
+export function launch(r) {
+  // Start just past takeoff with 3.1 seconds to touchdown.
+  return Object.assign(r, { air: dt, y: 3, vy: 23.6 })
 }

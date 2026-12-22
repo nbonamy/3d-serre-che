@@ -70,6 +70,15 @@ test('ghost samples replay the actual line, independent of penalties and collisi
   assert.deepEqual(sample(ghost.frames, 350).slice(0, 4), sample(legacy.frames, 350))
 })
 
+test('a replay records clearance above the snow without sinking into it at touchdown', () => {
+  const r = start('freestyle')
+  const capture = recorder()
+  Object.assign(r, { air: 0.1, time: 0.1, y: r.course.height(0, 0) + 1.25 })
+  assert.equal(capture(r).frames.at(-1)[3], 1.25)
+  Object.assign(r, { time: 0.2, y: r.course.height(0, 0) - 0.02 })
+  assert.equal(capture(r).frames.at(-1)[3], 0)
+})
+
 test('reject malformed, implausible and wrong-slope ghosts', () => {
   const r = start('freeride')
   const capture = recorder()

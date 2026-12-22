@@ -79,10 +79,16 @@ export function edgeMotion() {
     const pivot = r.pivot ? sin(Math.PI * r.pivot) : 0
     const turn = r.turn * facing
     const pressure = max(r.pressure, 0.72 * pivot) * (0.48 + 0.52 * speed)
-    const intent =
-      clamp(0.65 * r.lean * facing + 0.35 * turn, -1, 1) * (0.44 + 0.56 * speed) * (1 - 0.69 * flight)
+    const lean = r.lean * facing
+    const intensity = (0.44 + 0.56 * speed) * (1 - 0.69 * flight)
+    const intent = clamp(0.65 * lean + 0.35 * turn, -1, 1) * intensity
     edge = approach(edge, intent, 27, delta)
-    shift = approach(shift, intent, 13, delta)
+    // Let quick ski corrections happen under the body. Move the hips
+    // across only as lateral force builds, independently of the key press.
+    shift =
+      r.ride === 'skis'
+        ? approach(shift, lean * (0.36 + 0.64 * abs(lean)) * intensity, 10, delta)
+        : approach(shift, intent, 13, delta)
     load = approach(load, pressure, pressure > load ? 10 : 7, delta)
     chest = approach(chest, shift, 7, delta)
     shock = approach(shock, impact, impact > shock ? 34 : 9, delta)

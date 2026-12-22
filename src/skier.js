@@ -3,6 +3,7 @@ import { edgeMotion, fitLegs, forearm, pose, rigidJoints, segment, upperArm, v }
 
 const { abs, sin, cos, sqrt } = Math
 const poleLength = 1.124
+const swingTime = 0.46
 
 // A wrist flick swings the basket across the slope. Project the pole onto
 // the local snow plane so it can touch down without shortening the shaft.
@@ -57,7 +58,9 @@ export function skier(joints = rigidJoints) {
       lead = 0
       plantAt = -10
     }
-    if (!r.air && abs(turn) > 0.22 && Math.sign(turn) !== lead) {
+    // Plant on a committed edge. Never cut the other pole's swing
+    // short when the skier makes several corrections in quick succession.
+    if (!r.air && t - plantAt >= swingTime && shift * turn > 0.26 && Math.sign(turn) !== lead) {
       lead = Math.sign(turn)
       plantAt = t
     }
@@ -127,7 +130,7 @@ export function skier(joints = rigidJoints) {
     const head = pose(
       v(0, 0.601, -0.055).applyMatrix4(torso),
       -0.077 - 0.135 * tuckIn + 0.32 * pitch,
-      yaw + counter - 0.24 * turn - 1.95 * switchSide,
+      yaw + counter - 0.24 * edge - 1.95 * switchSide,
       -0.085 * chest - 0.3 * grab,
     )
     joints.place?.(pelvis, torso, head)
@@ -136,7 +139,7 @@ export function skier(joints = rigidJoints) {
       l.hip.add(center)
       l.knee = joints.leg(l, v(k * 0.09 + edge * 0.15, 0, -1).transformDirection(surface))
       const inside = k * shift
-      const plant = k === lead ? zone(t - plantAt, 0, 0.46, 0.2) * (1 - tuck) * (1 - flight) * speed : 0
+      const plant = k === lead ? zone(t - plantAt, 0, swingTime, 0.2) * (1 - tuck) * (1 - flight) * speed : 0
       const out = right.clone().multiplyScalar(k)
       const shoulder = v(k * 0.203, 0.387, 0).applyMatrix4(torso)
       const hand = shoulder

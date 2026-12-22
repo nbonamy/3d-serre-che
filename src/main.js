@@ -14,6 +14,7 @@ import {
   canPop,
   canTrick,
   airLabel,
+  hasRotation,
   releasePose,
   trickScore,
   multiplier,
@@ -179,7 +180,7 @@ function updateStats() {
   spinButton.hidden = !clear && spinFinger == null
   const stance = gasOff ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
-  const rotating = r.air && (r.spinInput || r.flipInput || Math.abs(r.spin) + Math.abs(r.flip) > 0.01)
+  const rotating = r.air && (r.spinInput || r.flipInput || hasRotation(r))
   $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
   if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = tuckLabel
@@ -194,8 +195,8 @@ function updateStats() {
   const perfect = banked && !combo && r.award.perfect === true
   const lost = park && !r.air && r.loss?.name === r.move
   if (airtime) move.textContent = airLabel(r) + (rotating ? '' : ' · ' + r.air.toFixed(1) + 's')
-  else if (combo) move.textContent = 'Combo ×' + r.award.multiplier
   else move.textContent = r.move + (r.chain > 1 && !park ? ' ×' + r.chain : '')
+  if (combo) $('#combo').textContent = 'Combo ×' + r.award.multiplier
   const pose = airtime && releasePose(r)
   const pending = park && airtime ? trickScore(r, pose) : null
   let value = ''

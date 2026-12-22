@@ -306,33 +306,53 @@ async function park(page) {
     })
   }
   const release = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await hold('#jump')
-  for (let i = 0; i < 620; i++) {
-    await tick()
-    if (
-      (await page.textContent('#jump')) === 'Release' &&
-      (await page.evaluate(() => window.readLine().s)) > 210
-    )
-      break
+  async function spin(after, grab = false) {
+    await hold('#jump')
+    for (let i = 0; i < 620; i++) {
+      await tick()
+      if (
+        (await page.textContent('#jump')) === 'Release' &&
+        (await page.evaluate(() => window.readLine().s)) > after
+      ) break
+    }
+    assert.equal(await page.textContent('#jump'), 'Release')
+    await release()
+    for (let i = 0; i < 40 && (await page.isHidden('#spin')); i++) await tick()
+    assert.ok(await page.isVisible('#spin'))
+    await hold('#spin')
+    if (grab) await page.keyboard.down('g')
+    for (let i = 0; i < 25; i++) {
+      await tick()
+      if (parseInt(await page.textContent('#move')) >= 160) break
+    }
+    await release()
+    if (grab) await page.keyboard.up('g')
+    for (let i = 0; i < 50 && (await page.evaluate(() => window.readLine().air)) > 0; i++) await tick()
   }
-  assert.equal(await page.textContent('#jump'), 'Release')
-  await release()
-  for (let i = 0; i < 40 && (await page.isHidden('#spin')); i++) await tick()
-  assert.ok(await page.isVisible('#spin'))
-  await hold('#spin')
-  for (let i = 0; i < 25; i++) {
-    await tick()
-    if (parseInt(await page.textContent('#move')) >= 160) break
-  }
-  await release()
-  for (let i = 0; i < 50 && (await page.evaluate(() => window.readLine().air)) > 0; i++) await tick()
+  await spin(210)
   await shot(page, 'park')
   assert.match(await page.textContent('#move'), /180/)
   assert.notEqual(await page.textContent('time'), '0 pts')
   assert.ok(await page.isHidden('#grab'))
   assert.ok(await page.isHidden('#spin'))
+  const score = async (id) => parseInt((await page.textContent(id)).replaceAll(',', ''))
+  const first = await score('time')
+  await spin(420, true)
+  const trick = 'Switch 180 + Mute grab'
+  assert.equal(await page.textContent('#move'), trick)
+  const firstAward = await score('#award')
+  // Both awards round independently. Undo the first rounding on a perfect landing.
+  const base = (await page.isVisible('#perfect')) ? Math.round(firstAward / 1.5) * 1.5 : firstAward
+  for (let i = 0; i < 26; i++) await tick()
+  assert.ok(await page.isVisible('#combo'))
+  assert.equal(await page.textContent('#combo'), 'Combo ×1.25')
+  assert.equal(await page.textContent('#move'), trick)
+  const finalAward = await score('#award')
+  assert.equal(finalAward, Math.round(base * 1.25))
+  assert.equal(await score('time'), first + finalAward)
+  await shot(page, 'combo')
   await cdp.detach()
-  console.log('Freestyle touch takeoff, rotation, landing and score on Luc Alphand passed')
+  console.log('Freestyle touch takeoff, rotation, grab and combo scoring on Luc Alphand passed')
 }
 
 let page

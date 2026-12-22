@@ -124,7 +124,21 @@ function validLine(data, { edges }) {
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {
   if (!data) return data
-  return { glide: 0, pendingBoost: 0, pendingGates: 0, splitPenalty: 0, pivot: 0, atRisk: 0, loss: null, exitAt: 0, ...data }
+  return {
+    glide: 0,
+    pendingBoost: 0,
+    pendingGates: 0,
+    splitPenalty: 0,
+    pivot: 0,
+    atRisk: 0,
+    loss: null,
+    spinStops: [],
+    flipStops: [],
+    grabHold: data.grabbing ? data.grabTime : 0,
+    grabCount: data.grabTime > 0 ? 1 : 0,
+    exitAt: 0,
+    ...data,
+  }
 }
 function validPose(data, course) {
   if (
@@ -148,6 +162,14 @@ function validPose(data, course) {
     return false
   return fields.every((k) => {
     const v = data[k]
+    if (k === 'spinStops' || k === 'flipStops') {
+      const units = k === 'spinStops' ? 2 : 1
+      return (
+        Array.isArray(v) &&
+        v.length <= 32 &&
+        v.every((n) => Number.isFinite(n) && Math.abs(n) <= 32 && Number.isInteger(n * units))
+      )
+    }
     if (schema[k] === null)
       return (
         v === null ||

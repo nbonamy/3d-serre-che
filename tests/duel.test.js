@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Heat, winner, validSetup } from '../src/duel.js'
-import { advance, start } from './fixture.js'
+import { advance, start, flat, launch } from './fixture.js'
 
 const settings = { slope: 'alphand', ride: 'board', run: 'race', weather: 'sunny', night: false }
 function pair(ride = 'board', mode = 'race') {
@@ -255,6 +255,56 @@ test('a perfect guest landing counts once on both scoreboards after a checkpoint
   assert.deepEqual(host.other.award, award)
   assert.ok(guest.sync(copy(host.snapshot(true))))
   assert.equal(guest.me.points, points)
+})
+
+test('a guest keeps both halves of a reversal across mid-jump checkpoints', () => {
+  const [host, guest] = [true, false].map((lead) => new Heat(lead, start('freestyle', flat)))
+  for (const heat of [host, guest]) {
+    launch(heat.me)
+    launch(heat.other)
+  }
+  let midair
+  for (let tick = 6; tick < 1400 && !guest.me.award; tick += 6) {
+    host.step(tick, straight)
+    guest.step(tick, () => {
+      const { air } = guest.me
+      return { spin: air < 0.3 ? 0 : air < 1.2 ? 1 : air < 1.3 ? 0 : air < 2.2 ? -1 : 0 }
+    })
+    host.accept(guest.inputs())
+    const snapshot = host.snapshot(true)
+    if (guest.me.air > 1.35 && !midair) midair = snapshot
+    assert.ok(guest.sync(copy(snapshot)))
+  }
+  assert.deepEqual(midair.guest.spinStops, [1])
+  assert.equal(guest.me.move, '360 + 360')
+  assert.equal(guest.me.landings, 1)
+  assert.equal(guest.me.points, host.other.points)
+  assert.ok(guest.me.points > 1200)
+  const packet = copy(host.snapshot(true))
+  for (const invalid of [null, 2, [0.25], ['1'], [Infinity], Array(100).fill(1)]) {
+    packet.guest.spinStops = invalid
+    assert.equal(guest.sync(packet), false)
+  }
+  delete packet.guest.spinStops
+  packet.guest.flipStops = [0.5]
+  assert.equal(guest.sync(packet), false)
+  delete packet.guest.flipStops
+  assert.ok(guest.sync(packet))
+  assert.deepEqual(guest.me, host.other)
+})
+
+test('a grab held across an older checkpoint still counts once', () => {
+  const [host, guest] = pair('skis', 'freestyle')
+  const packet = copy(host.snapshot(true))
+  const rider = packet.guest
+  Object.assign(rider, { air: 0.4, y: rider.y + 4, grabbing: true, grabTime: 0.2 })
+  delete rider.grabHold
+  delete rider.grabCount
+  assert.ok(guest.sync(packet))
+  assert.equal(guest.me.grabHold, rider.grabTime)
+  guest.step(18, () => ({ grab: true }))
+  assert.equal(guest.me.grabCount, 1)
+  assert.ok(guest.me.grabTime > 0.34)
 })
 
 test('before either rider finishes, only landed points count in freestyle', () => {

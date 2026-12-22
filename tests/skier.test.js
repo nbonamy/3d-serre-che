@@ -227,6 +227,35 @@ test('a paused frame freezes the swing and a restart returns to the neutral stan
   assert.deepEqual(draw(start, 0), skier()(start, 0))
 })
 
+test('rapid corrections roll the skis under quiet hips without snapping a pole back', () => {
+  for (const fps of [30, 60, 120]) {
+    const r = origin(0.24)
+    r.vy = -0.24 * r.speed
+    r.course = { ...r.course, centre: () => 0, width: () => 300, jumps: [], hazards: [], depth: () => 0 }
+    const draw = skier()
+    const local = (p) => p.sub(new Vector3(r.x, r.y, -r.s)).applyAxisAngle(new Vector3(0, 1, 0), r.heading)
+    let previous,
+      swing = 0,
+      edge = 0
+    const hips = []
+    for (let i = 0; i < 360; i++) {
+      advance(r, { turn: Math.floor(i / 24) % 2 ? 1 : -1 })
+      if ((i + 1) % (120 / fps)) continue
+      const { pelvis, limbs } = draw(r, r.time)
+      const poles = limbs.map((limb) => local(tip(limb)))
+      if (previous) poles.forEach((p, k) => (swing = Math.max(swing, p.distanceTo(previous[k]) * fps)))
+      previous = poles
+      if (i > 120) {
+        hips.push(local(point(pelvis)).x)
+        edge = Math.max(edge, Math.abs(up(limbs[0].ski).x))
+      }
+    }
+    assert.ok(swing < 16, 'pole tip jumped at ' + swing + ' m/s')
+    assert.ok(Math.max(...hips) - Math.min(...hips) < 0.17, 'stay centred on quick taps')
+    assert.ok(edge > 0.15, 'retain edge response')
+  }
+})
+
 test('a direct edge change springs up through neutral and compresses on the new outside ski', () => {
   const move = skier()
   const r = origin()

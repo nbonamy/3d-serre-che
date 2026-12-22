@@ -11,8 +11,13 @@ const skier = () => start('explore', course, 'skis')
 test('a skier can turn through south in this world without snapping onto a route', () => {
   const r = skier()
   const at = r.s
-  for (let i = 0; i < 260; i++) advance(r, { turn: 1 })
-  assert.ok(r.heading > Math.PI && r.s < at + 5)
+  let previous = at
+  for (let i = 0; i * dt < 3 && r.heading <= Math.PI; i++) {
+    previous = r.s
+    advance(r, { turn: 1 })
+  }
+  assert.ok(r.heading > Math.PI)
+  assert.ok(r.s < previous && r.s < at + 5)
   assert.ok(!r.finished)
   assert.equal(r.course, course)
 })
