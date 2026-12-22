@@ -1,4 +1,14 @@
 {
-  "landmarks": [],
-  "villages": []
+  "landmarks": [
+    {"name":"Pic de l’Yret","type":"summit","at":[-4755,2610]},
+    {"name":"Le Flocon","type":"hut","at":[-3944,4316]},
+    {"name":"Le Peyra Juana","type":"hut","at":[-2831,5746]},
+    {"name":"Halte de Pré Chabert","type":"hut","at":[-3234,6746]},
+    {"name":"Le Monêtier-les-Bains","type":"village","at":[-3223,6968]}
+  ],
+  "villages": [
+    [-3782,6781,42],
+    [-3220,7046,100],
+    [-2793,6699,55]
+  ]
 }
