@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { tour } from '../src/tour/index.js'
+import { destinations, tour } from '../src/tour/index.js'
 
 const target = process.env.SITE
 const server = target ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -24,8 +24,41 @@ page.on('response', (r) => {
 const chosen = process.argv.slice(2)
 try {
   await mkdir('.check', { recursive: true })
-  await page.goto(url)
+  // A shared track opens in the picker, even at the bottom of the scrolling list.
+  await page.setViewportSize({ width: 844, height: 390 })
+  for (const id of [...Object.keys(destinations), 'unknown', 'constructor']) {
+    await page.goto(new URL('?track=' + id, url).href)
+    await page.waitForSelector('#slopes[open]')
+    await page.evaluate(() => document.fonts.ready)
+    const expected = Object.hasOwn(destinations, id) ? id : 'ambre'
+    const selected = page.locator('#routes [aria-pressed=true]')
+    assert.equal(await selected.getAttribute('data-slope'), expected)
+    assert.equal(
+      await page.getAttribute('[data-collection][aria-pressed=true]', 'data-collection'),
+      tour[expected] ? 'world' : 'originals',
+    )
+    assert.equal(await page.getAttribute('body', 'data-state'), 'welcome')
+    const box = await selected.boundingBox()
+    const list = await page.locator('#routes').boundingBox()
+    assert.ok(box.y >= list.y && box.y + box.height <= list.y + list.height, id + ' is clipped')
+  }
+  await page.goto(new URL('?track=cape&source=test#local', url).href)
   await page.click('[data-collection="world"]')
+  await page.click('[data-slope="caron"]')
+  const shared = new URL('?track=caron', url).href
+  assert.equal(await page.locator('#track-link').evaluate((a) => a.href), shared)
+  assert.equal(page.url(), new URL('?track=caron&source=test#local', url).href)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: (text) => (window.copied = text) },
+    })
+  })
+  await page.click('#track-link')
+  assert.equal(await page.evaluate(() => window.copied), shared)
+  assert.equal(await page.getAttribute('body', 'data-state'), 'welcome')
+  assert.equal(await page.textContent('#track-link span'), 'Copied')
+  await page.goto(shared)
+  assert.equal(await page.getAttribute('[data-slope=caron]', 'aria-pressed'), 'true')
   const ids = await page
     .locator('#routes button:visible')
     .evaluateAll((nodes) => nodes.map((b) => b.dataset.slope))
@@ -121,6 +154,13 @@ try {
     await page.click('#slope')
     await page.waitForSelector('#slopes[open]')
     assert.equal(await route.getAttribute('aria-pressed'), 'true')
+    if (id === 'caron') {
+      await page.click('[data-collection=originals]')
+      await page.keyboard.press('Escape')
+      await page.waitForURL(shared)
+      assert.equal(await page.getAttribute('body', 'data-state'), 'paused')
+      await page.click('#slope')
+    }
     console.log(
       id,
       await page.getAttribute('body', 'data-mode'),

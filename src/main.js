@@ -369,8 +369,16 @@ canvas.onlostpointercapture = (e) => {
 let load
 const loading = $('#load-progress')
 const picker = $('#slopes')
+const trackLink = $('#track-link')
+const track = new URLSearchParams(location.search).get('track')
 const distance = (m) => m.toLocaleString('en-US') + ' m'
-let current = { ride: 'board', slope: 'ambre', run: 'freeride', weather: 'sunny', night: false }
+let current = {
+  ride: 'board',
+  slope: Object.hasOwn(destinations, track) ? track : 'ambre',
+  run: 'freeride',
+  weather: 'sunny',
+  night: false,
+}
 let pending
 if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
   for (const link of document.querySelectorAll('.back-menu')) link.href = 'http://127.0.0.1:8787/'
@@ -408,6 +416,43 @@ $('#close').onclick = () => picker.close()
 picker.oncancel = (e) => {
   if (match || !draw) e.preventDefault()
 }
+picker.onclose = () => {
+  if (state === 'paused' || state === 'finished') showTrack(current.slope)
+}
+let copyTimer
+function showCopied(copied) {
+  clearTimeout(copyTimer)
+  trackLink.classList.toggle('copied', copied)
+  trackLink.querySelector('span').textContent = copied ? 'Copied' : 'Copy link'
+  if (copied) copyTimer = setTimeout(() => showCopied(false), 1800)
+}
+function showTrack(slope) {
+  const href = '?track=' + slope
+  if (trackLink.getAttribute('href') === href) return
+  showCopied(false)
+  // Keep the address bar in sync without adding a history entry per click.
+  // Only the track goes in the shared link.
+  const url = new URL(location.href)
+  const previous = url.searchParams.get('track')
+  if (previous !== slope && (previous !== null || trackLink.hasAttribute('href'))) {
+    url.searchParams.set('track', slope)
+    history.replaceState(history.state, '', url)
+  }
+  trackLink.href = href
+  document.title = 'Alpenglow · ' + destinations[slope].name
+}
+trackLink.onclick = async (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  const href = trackLink.href
+  const name = destinations[pending.slope].name
+  try {
+    await navigator.clipboard.writeText(href)
+    if (href === trackLink.href) showCopied(true)
+  } catch {
+    window.prompt('Copy link to ' + name, href)
+  }
+}
 for (const slope of Object.values(destinations)) {
   const button = document.createElement('button')
   button.dataset.slope = slope.id
@@ -433,6 +478,7 @@ for (const tab of picker.querySelectorAll('[data-collection]')) {
 const lastRoute = { originals: 'ambre', world: Object.keys(tour)[0] }
 function refresh() {
   const { slope, run, weather, night, ride } = pending
+  showTrack(slope)
   const collection = tour[slope] ? 'world' : 'originals'
   lastRoute[collection] = slope
   for (const button of picker.querySelectorAll('[data-collection]')) {
@@ -684,7 +730,6 @@ async function loadRun(session) {
     body.dataset.night = String(night)
     $('#conditions').textContent =
       mode + ' · ' + (night ? 'Night' + (weather === 'sunny' ? '' : ' · ' + weather) : weather)
-    document.title = 'Alpenglow · ' + slope.name
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
       freeride:
@@ -790,4 +835,6 @@ function run() {
 }
 
 setup()
+// The final font can wrap a resort name onto another line on small screens.
+document.fonts.ready.then(revealRoute)
 run()
