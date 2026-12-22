@@ -1,3 +1,4 @@
+import { records as client } from './serre/records.js'
 import { eventFor, saveBest, validName, validTrail } from './arcade.js'
 import { destinations, courseFor } from './tour/index.js'
 
@@ -9,25 +10,6 @@ const initials = $('#initials')
 const status = $('#board-status')
 const scores = $('#scores')
 const remove = $('#remove-ghost')
-let client,
-  attempt = 0
-
-// The shared module owns browser identity and sessions. A failed dynamic
-// import can be cached by the browser, so retry it under a fresh URL.
-async function connect() {
-  if (!client) {
-    const url = '/api/client.js' + (attempt ? '?retry=' + attempt : '')
-    try {
-      const { arcade } = await import(/* @vite-ignore */ url)
-      client = arcade('serre-che')
-    } catch (error) {
-      attempt++
-      throw error
-    }
-  }
-  return client
-}
-
 function format(value, metric) {
   if (metric === 'points') return value.toLocaleString('en-US') + ' pts'
   const seconds = String(Math.floor(value / 1000) % 60).padStart(2, '0')
@@ -48,23 +30,14 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     ' · ',
   )
   $('#submission').hidden = !finish
-  initials.value = finish?.name || (validName(client?.name) ? client.name : '')
-  let edited = false
+  initials.value = finish?.name || (validName(client.name) ? client.name : '')
   function updateSubmit() {
     submit.disabled = !!finish?.saving || !validName(initials.value)
   }
   initials.oninput = () => {
-    edited = true
     initials.value = initials.value.replace(/[^a-z0-9]/gi, '').toUpperCase()
     updateSubmit()
   }
-  function prefill(api) {
-    if (!active() || !finish || edited || initials.value || !validName(api.name)) return
-    initials.value = api.name
-    updateSubmit()
-    if (document.activeElement === initials) initials.select()
-  }
-
   function selection(ghost) {
     settings.ghost = ghost
     remove.hidden = !ghost
@@ -99,18 +72,12 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
           : 'Save run'
     const result = format(finish.value, event.metric)
     $('#record-value').textContent = result
-    const rank = receipt?.rank
-      ? '#' + receipt.rank + ' all-time'
-      : receipt?.personalRank
-        ? '#' + receipt.personalRank + ' in Mine'
-        : 'Outside your top 20'
-    const resultLabel = award ? 'result' : 'result (' + result + ')'
+    const rank = receipt?.rank ? '#' + receipt.rank + ' on this browser' : 'Outside the local top 20'
     $('#save-status').textContent = receipt
       ? [finish.name, result, rank].join(' · ')
-      : (finish.error ? 'Couldn’t upload. ' : '') +
-        'Your initials, ' +
-        resultLabel +
-        ' and replay will be public.'
+      : finish.error
+        ? 'Couldn’t save here. Check browser storage and retry.'
+        : 'Save your initials, result and replay on this browser.'
   }
 
   form.onsubmit = async (e) => {
@@ -119,14 +86,12 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     finish.saving = true
     finish.error = false
     finish.name = initials.value
-    saveBest(event, finish.name, finish.value)
-    refresh()
     showSave()
     try {
       finish.runId ??= crypto.randomUUID()
-      const api = await connect()
       const { name, value, ghost, runId } = finish
-      finish.receipt = await api.save({ ...event, name, value, ghost, runId })
+      finish.receipt = await client.save({ ...event, name, value, ghost, runId })
+      saveBest(event, name, value)
     } catch {
       finish.error = true
     }
@@ -184,16 +149,13 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     scores.replaceChildren()
     status.textContent = 'Loading records…'
     try {
-      const api = await connect()
-      if (!active() || token !== request) return
-      prefill(api)
-      const result = await api.list({ ...event, scope, limit: scope === 'mine' ? 20 : 10 })
+      const result = await client.list({ ...event, scope, limit: scope === 'mine' ? 20 : 10 })
       if (!active() || token !== request) return
       scores.replaceChildren(...result.scores.map(row))
       status.textContent = result.scores.length
         ? ''
         : scope === 'mine'
-          ? 'No saved runs on this browser.'
+          ? 'No runs with your last initials.'
           : 'No records yet.'
     } catch {
       if (!active() || token !== request) return
@@ -216,11 +178,7 @@ export function openRecords(settings, finish, refresh, celebrate = false) {
     initials.focus()
     initials.select()
   }
-  if (celebrate)
-    connect()
-      .then(prefill)
-      .catch(() => {}) // Keep offline entry available.
-  else list()
+  if (!celebrate) list()
 }
 
 // A carve held across the finish line mustn't type over the saved initials.
