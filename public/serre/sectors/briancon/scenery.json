@@ -1,4 +1,9 @@
 {
-  "landmarks": [],
-  "villages": []
+  "landmarks": [
+    {"name":"Chalet de Serre Blanc","type":"hut","at":[2389.9,-1328.7]},
+    {"name":"Croix de la Nore","type":"picnic","at":[2680,-1348]},
+    {"name":"Le Spot de Pralong","type":"hut","at":[5133,-1525]},
+    {"name":"Briançon","type":"village","at":[6365,-1528]}
+  ],
+  "villages": [[6460,-1605,105]]
 }
