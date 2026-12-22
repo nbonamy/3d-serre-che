@@ -1,0 +1,73 @@
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { build, preview } from 'vite'
+import { driverBuild } from '../driving.js'
+
+export async function browserRide(outDir) {
+  await mkdir(outDir, { recursive: true })
+  await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
+  const server = await preview({
+    build: { outDir: outDir + '/build' },
+    preview: { host: '127.0.0.1', port: 0 },
+  })
+  const url = server.resolvedUrls.local[0]
+  const browser = await chromium.launch({
+    args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } })
+  const errors = new Set()
+  page.on('pageerror', (e) => errors.add(String(e)))
+  page.on('console', (m) => {
+    if (['error', 'warning'].includes(m.type())) errors.add(m.text())
+  })
+  page.on('request', (req) => {
+    if (req.url().includes('/api/') || (/^https?:/.test(req.url()) && !req.url().startsWith(url)))
+      errors.add(req.url())
+  })
+  page.on('response', (r) => {
+    if (!r.ok() && r.status() >= 400) errors.add(String(r.status()) + ' ' + r.url())
+  })
+  const shot = (name) => page.screenshot({ path: outDir + '/' + name + '.jpg', quality: 91 })
+  const read = () =>
+    page.evaluate(() => ({
+      ...window.readLine(),
+      state: document.body.dataset.state,
+      label: document.querySelector('#piste').hidden
+        ? null
+        : document.querySelector('#piste span:last-child').textContent,
+      grade: document.querySelector('#piste [role=img]').dataset.colour,
+      lift: document.querySelector('#board').hidden
+        ? null
+        : document.querySelector('#board span').textContent,
+    }))
+  const held = new Set()
+  async function controls({ turn, brake, tuck }) {
+    for (const [key, down] of [
+      ['ArrowLeft', turn < 0],
+      ['ArrowRight', turn > 0],
+      ['ArrowDown', brake],
+      ['ArrowUp', tuck],
+    ]) {
+      if (down && !held.has(key)) {
+        await page.keyboard.down(key)
+        held.add(key)
+      } else if (!down && held.has(key)) {
+        await page.keyboard.up(key)
+        held.delete(key)
+      }
+    }
+  }
+
+  return {
+    page,
+    url,
+    errors,
+    shot,
+    read,
+    controls,
+    async close() {
+      await browser.close()
+      await server.close()
+    },
+  }
+}

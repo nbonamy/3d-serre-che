@@ -127,9 +127,9 @@ export function panorama(rider, reset) {
   $('#peak-plus').onclick = () => zoom(1 / 1.3)
   $('#back-to-snow').onclick = () => view.close()
   view.onclose = () => {
+    if (view.open) return
     drag = null
     skyline.replaceChildren()
-    reset()
   }
   view.onkeydown = e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return

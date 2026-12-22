@@ -761,9 +761,11 @@ function afterTick() {
 }
 function run() {
   function frame(now) {
-    if (picker.open || (guide.isOpen() && !match) || state === 'loading' || !draw) return requestAnimationFrame(frame)
+    if (picker.open || state === 'loading' || !draw) return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
+    // Keep the frame clock current while the map pauses a solo ride.
+    if (guide.isOpen() && !match) return requestAnimationFrame(frame)
     const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
     if (lookout.isOpen() && !match) {
       audio.silence()

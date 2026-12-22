@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright'
-import { build, preview } from 'vite'
-import { driverBuild } from './driving.js'
+import { browserRide } from './serre/browser.js'
 import { network } from './serre/data.js'
 import { driver, outbound, inbound } from './serre/driver.js'
 
@@ -13,43 +10,8 @@ const summit = pelat ? 'Dame des Neiges' : 'Eftanis'
 const repeat = Number(process.argv.find(arg => arg.startsWith('--repeat='))?.split('=')[1] ?? 1)
 assert.ok(Number.isInteger(repeat) && repeat > 0)
 const outDir = '.check/loop' + (pelat ? '-pelat' : '') + (basic ? '-basic' : '') + (snow ? '-snow' : '')
-await mkdir(outDir, { recursive: true })
 const graph = network()
-await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
-const server = await preview({ build: { outDir: outDir + '/build' }, preview: { host: '127.0.0.1', port: 0 } })
-const url = server.resolvedUrls.local[0]
-const browser = await chromium.launch({
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
-})
-const page = await browser.newPage({ viewport: { width: 900, height: 600 } })
-const errors = new Set()
-page.on('pageerror', e => errors.add(String(e)))
-page.on('console', m => {
-  if (['error', 'warning'].includes(m.type())) errors.add(m.text())
-})
-page.on('request', req => {
-  if (req.url().includes('/api/') || /^https?:/.test(req.url()) && !req.url().startsWith(url)) errors.add(req.url())
-})
-page.on('response', r => { if (!r.ok() && r.status() >= 400) errors.add(String(r.status()) + ' ' + r.url()) })
-const shot = name => page.screenshot({ path: outDir + '/' + name + '.jpg', quality: 91 })
-const read = () => page.evaluate(() => ({
-  ...window.readLine(), state: document.body.dataset.state,
-  label: document.querySelector('#piste').hidden ? null : document.querySelector('#piste span:last-child').textContent,
-  grade: document.querySelector('#piste [role=img]').dataset.colour,
-  lift: document.querySelector('#board').hidden ? null : document.querySelector('#board span').textContent,
-}))
-const held = new Set()
-async function controls({ turn, brake }) {
-  for (const [key, down] of [['ArrowLeft', turn < 0], ['ArrowRight', turn > 0], ['ArrowDown', brake]]) {
-    if (down && !held.has(key)) {
-      await page.keyboard.down(key)
-      held.add(key)
-    } else if (!down && held.has(key)) {
-      await page.keyboard.up(key)
-      held.delete(key)
-    }
-  }
-}
+const {page, url, errors, shot, read, controls, close} = await browserRide(outDir)
 try {
   await page.clock.install()
   await page.goto(url + (basic ? '?basic' : ''))
@@ -90,6 +52,12 @@ try {
     const [names, destination, arrival] = routes[back]
     const path = names.map(name => (pelat ? 'briancon/' : 'hub/') + name)
     const lift = graph.lifts.get(destination)
+    if (pelat && back) {
+      // The first carve starts immediately after the map closes.
+      await page.keyboard.press('l')
+      await page.fill('#lift-search', lift.name)
+      await page.locator('#lift-list [data-lift="' + lift.id + '"]').click({ force: true })
+    }
     const input = driver(graph, path)
     const crossed = new Set()
     for (let frame = 0; frame < 1800; frame++) {
@@ -160,6 +128,5 @@ try {
   await shot('failure')
   throw error
 } finally {
-  await browser.close()
-  await server.close()
+  await close()
 }

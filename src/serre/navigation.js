@@ -138,6 +138,8 @@ export function navigation(canvas, rider, reset) {
   function open() {
     const r = rider()
     update(r)
+    // A dialog's close event can arrive after the next keydown. Clear the
+    // previous carve here so the first new carve survives closing the map.
     reset()
     map.showModal()
     filter(false)
@@ -168,7 +170,6 @@ export function navigation(canvas, rider, reset) {
   }
   new ResizeObserver(() => render()).observe(overviewCanvas)
   list.onpointerleave = () => render()
-  map.onclose = reset
   search.oninput = results
   lunch.onclick = () => pin(rider().course.network.restaurant)
   lunch.onfocus = lunch.onpointerenter = () => render(rider().course.network.restaurant)
