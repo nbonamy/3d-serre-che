@@ -60,13 +60,21 @@ export function directions(c) {
 }
 
 export function wayfinding(b, c, night, fog) {
+  if (c.fork) wayfinding(b, c.fork.loop, night, fog)
   const charcoal = [0.017, 0.026, 0.043, 8],
     steel = [0.38, 0.46, 0.54, 9],
     snow = [0.86, 0.94, 1, 23]
   const amber = fog ? [12, 3.6, 0.035, 29] : night ? [1.48, 0.46, 0.02, 29] : [2.65, 1.14, 0.043, 29]
   const trim = night ? [0.51, 0.59, 0.63, 29] : [1.23, 1.26, 1.3, 8]
   const ground = c.ground ?? c.height
-  for (const { e, n, y, yaw, dir, h, count, width: w, posts } of directions(c)) {
+  // Give the arrows enough depth separation from the backing at the far
+  // end of the Belleville valley, 13 km from the scene origin.
+  const face = c.id === 'caron' ? 0.235 : 0.148
+  const junction = c.fork ?? c.closedLoop
+  for (const { s, e, n, y, yaw, dir, h, count, width: w, posts } of directions(c)) {
+    // Let the two-way gantry guide the turn on the approach.
+    if (junction && abs(s - junction.split) < 36) continue
+    if (c.branch && (s < c.branch.from + 65 || s >= c.branch.to)) continue
     b.group(e, y, -n, yaw, () => {
       for (const { x, base } of posts) {
         b.box(x, (h + base - 0.9) / 2, -0.14, 0.135, h - base + 1, 0.13, steel)
@@ -82,7 +90,7 @@ export function wayfinding(b, c, night, fog) {
         b.patch(
           1,
           2,
-          (u, v) => [x + dir * (0.425 - 1.7 * abs(v - 0.5)) + (u - 0.5) * 0.81, h + (v - 0.5) * 2.02, 0.148],
+          (u, v) => [x + dir * (0.425 - 1.7 * abs(v - 0.5)) + (u - 0.5) * 0.81, h + (v - 0.5) * 2.02, face],
           amber,
         )
       }
@@ -94,6 +102,7 @@ export function wayfinding(b, c, night, fog) {
   const dye = night ? [0.014, 0.29, 0.62, 29] : [0.013, 0.27, 0.68, 8]
   for (const j of c.jumps) {
     if (j.roller) continue
+    if (c.branch && (j.s < c.branch.from || j.s >= c.branch.to)) continue
     for (const k of [-1, 1]) {
       for (let d = 0; d < 3; d++) {
         b.patch(

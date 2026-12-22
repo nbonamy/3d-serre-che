@@ -7,6 +7,7 @@ const dark = [0.035, 0.051, 0.07, 8],
   blue = [0.016, 0.12, 0.87, 8],
   white = [1.05, 1.08, 1.18, 8]
 const orange = [1.2, 0.17, 0.014, 8]
+const loopLabel = (c) => (c.closedLoop ? 'CIME FERMÉE' : 'CIME  +' + (c.fork.loop.finish - c.finish) + ' m')
 
 // A single original type atlas covers the piste, finish and lift names.
 export function signage(course) {
@@ -45,9 +46,22 @@ export function signage(course) {
       g.arc(x + 73, y + 64, 40, 0, Math.PI * 2)
       g.fill()
       g.fillStyle = colours[colour] ?? '#102846'
-      g.font = 'bold 64px Arial'
-      g.textAlign = 'center'
-      g.fillText(icon, x + 73, y + 66)
+      if (icon === '↖' || icon === '↗') {
+        g.save()
+        g.translate(x + 73, y + 64)
+        g.rotate(icon === '↖' ? -Math.PI / 4 : Math.PI / 4)
+        g.beginPath()
+        g.moveTo(0, -31)
+        g.lineTo(-25, 0)
+        g.lineTo(25, 0)
+        g.fill()
+        g.fillRect(-8, -2, 16, 29)
+        g.restore()
+      } else {
+        g.font = 'bold 64px Arial'
+        g.textAlign = 'center'
+        g.fillText(icon, x + 73, y + 66)
+      }
     }
     g.fillStyle = 'white'
     g.font = 'bold 56px Arial, sans-serif'
@@ -64,6 +78,11 @@ export function signage(course) {
     label('Jackson Hole', 'red')
   }
   for (const [, name, colour] of course.settings.signs) label(name, colour, '↓')
+  for (const [, name] of course.settings.welcomes ?? []) label(name)
+  if (course.fork || course.closedLoop) {
+    label('RACCOURCI', 'black', '↖')
+    label(loopLabel(course), 'red', course.closedLoop ? '×' : '↗')
+  }
   label(course.settings.finishName, 'red')
   label(course.settings.resort, 'blue')
   label('ALPENGLOW', 'blue')
@@ -110,11 +129,17 @@ export function signage(course) {
 }
 
 function fence(b, course, s0, s1, side) {
-  const twine = course.id === 'streif' ? red : orange
-  let prev
+  const posts = []
   for (let s = s0; s <= s1 + 1; s += 4) {
     const x = course.centre(s) + side * (course.width(s, side) + 0.8)
-    const { e, n } = course.world(x, s)
+    posts.push(course.world(x, s))
+  }
+  net(b, course, posts, course.id === 'streif' ? red : orange)
+}
+
+function net(b, course, posts, twine) {
+  let prev
+  for (const { e, n } of posts) {
     const y = course.ground(e, n)
     b.box(e, y + 0.69, -n, 0.072, 1.87, 0.072, red)
     if (prev) {
@@ -130,11 +155,62 @@ function fence(b, course, s0, s1, side) {
   }
 }
 
-export function markers(b, c, panel, night) {
-  const at = (s, x, fn) => {
+// The bend can hide the gantry on a narrow screen. Show the choice
+// above the left piste marker before the last turn.
+function advanceSign(b, c, panel) {
+  b.box(0, 2.05, 0, 0.15, 5.2, 0.15, dark)
+  b.box(-3.2, 4.14, 0, 6.7, 3.45, 0.24, dark)
+  b.box(-3.2, 5.89, 0, 6.9, 0.16, 0.56, white)
+  panel(b, 'RACCOURCI', -3.2, 4.96, 0.26, 6.54, 1.59)
+  panel(b, loopLabel(c), -3.2, 3.32, 0.26, 6.54, 1.59)
+}
+
+// The seam between the two panels sits over the exact lane boundary.
+function junction(b, c, panel) {
+  const { split, offset, loop } = c.fork ?? c.closedLoop
+  const middle = c.centre(split)
+  const { e, n, axis } = c.world(middle, split)
+  const y = c.ground(e, n)
+  const w = c.width(split) + 1.8
+  b.group(e, y, -n, -axis, () => {
+    for (const side of [-1, 1]) {
+      const base = c.height(middle + side * w, split) - y - 1
+      b.box(side * w, (base + 6.6) / 2, 0, 0.37, 6.6 - base, 0.42, dark)
+      b.box(side * w, base + 1.86, 0, 0.77, 3.72, 0.8, orange)
+    }
+    b.box(0, 6.5, 0, 2 * w + 0.5, 0.45, 0.48, dark)
+    b.box(offset, 6.5, 0.25, 22.8, 3.03, 0.37, dark)
+    b.box(offset, 8.06, 0.25, 23.2, 0.2, 0.85, white)
+    panel(b, 'RACCOURCI', offset - 5.61, 6.5, 0.56, 11.1, 2.8)
+    panel(b, loopLabel(c), offset + 5.61, 6.5, 0.56, 11.1, 2.8)
+  })
+  if (c.closedLoop) {
+    // Close Cime just beyond the fork, clear of the shortcut's powder.
+    const s = split + 90
+    const posts = []
+    for (let i = -4; i <= 4; i++) posts.push(loop.world(loop.centre(s) + (i / 4) * loop.width(s), s))
+    net(b, c, posts, red)
+    return
+  }
+  // Dye on the approach traces the lane boundary right up to the arch.
+  for (let d = 0; d < 28; d += 7) {
+    b.patch(1, 8, (u, v) => {
+      const s = split - d - 4.5 * v
+      const p = c.world(c.centre(s) + offset + 0.46 * (u - 0.5), s)
+      return [p.e, c.ground(p.e, p.n) + 0.075, -p.n]
+    }, [0.018, 0.29, 0.68, 8])
+  }
+}
+
+function station(b, c) {
+  return (s, x, fn) => {
     const { e, n, bearing } = c.world(x, s)
     b.group(e, c.ground(e, n), -n, -bearing, fn)
   }
+}
+
+export function markers(b, c, panel, night) {
+  const at = station(b, c)
   // A trailhead marker and a top-station name help orient the first turns.
   const gate = Math.min(c.width(18) * 0.78, 7.8)
   const trailhead = c.id === 'streif' || c.id === 'corbet' ? [] : c.id === 'whistler' ? [-1] : [-1, 1]
@@ -147,18 +223,56 @@ export function markers(b, c, panel, night) {
       panel(b, name, 0, 2.15, 0.101, 4.16, 1.07)
     })
   }
-  let next = 160
-  for (let s = c.id === 'corbet' ? 59 : 32; s < c.finish - 12; s += 27) {
+  for (const [s, name, side] of c.settings.welcomes ?? []) {
+    // Face the incoming line from outside the rideable shoulder. Plant
+    // each post in the bank and keep the sign level with the piste.
+    const { e, n } = c.world(c.centre(s) + side * (c.width(s, side) + 5), s)
+    const eye = c.world(c.centre(s - 60), s - 60)
+    const yaw = -Math.atan2(e - eye.e, n - eye.n)
+    const y = c.height(c.centre(s), s)
+    b.group(e, y, -n, yaw, () => {
+      for (const x of [-3.6, 3.6]) {
+        const base = c.ground(e + x * Math.cos(yaw), n + x * Math.sin(yaw)) - y - 1
+        b.box(x, (base + 5.7) / 2, 0, 0.37, 5.7 - base, 0.37, dark)
+      }
+      b.box(0, 4.3, 0, 11.2, 2.8, 0.48, dark)
+      b.box(0, 5.77, 0, 11.57, 0.24, 0.77, white)
+      panel(b, name, 0, 4.3, 0.41, 11.07, 2.69)
+    })
+  }
+  if (c.fork || c.closedLoop) junction(b, c, panel)
+  if (c.fork) {
+    const { loop } = c.fork
+    onPiste(b, loop, panel, night, loop.branch.from, loop.branch.to)
+  }
+  onPiste(b, c, panel, night, 0, c.finish)
+  finishArch(b, c, panel, at)
+}
+
+function onPiste(b, c, panel, night, from, to) {
+  const at = station(b, c)
+  const split = c.fork?.split ?? from
+  const join = c.fork?.common ?? to
+  const fork = c.fork ?? c.closedLoop
+  const spacing = 27
+  let next = from + 160
+  for (let s = c.id === 'corbet' ? 59 : 32; s < c.finish - 12; s += spacing) {
+    if (s < from || s >= to) continue
     if (c.settings.unmarked && s >= c.settings.unmarked[0] && s < c.settings.unmarked[1]) continue
     const change = c.yaw(s + 34) - c.yaw(s)
     const section = c.settings.signs.findLast(([d]) => s >= d)
     const sign = s >= next && Math.abs(change) < 0.22
     if (sign) next = s + 176
     for (const k of [-1, 1]) {
+      // No line of boundary poles down the middle of a trail junction.
+      const inside = (c.direct && k < 0) || (c.fork && k > 0)
+      if (inside && ((s > split && s < split + 74) || (s > join - 114 && s < join))) continue
       const x = c.centre(s) + k * (c.width(s) + 0.15)
       const colour = section[2] === 'blue' ? blue : section[2] === 'red' ? red : dark
       const show = sign && k === (change < -0.12 ? 1 : -1)
       at(s, x, () => {
+        if (fork && k < 0 && s >= fork.split - 70 && s < fork.split - 70 + spacing)
+          return advanceSign(b, c, panel)
         b.box(0, 0.69, 0, 0.054, 2.1, 0.054, colour)
         b.box(0, 1.65, 0, 0.083, 0.32, 0.083, k === 1 ? orange : white)
         if (night) b.box(0, 1.84, 0, 0.12, 0.1, 0.12, [1.2, 0.62, 0.18, 29])
@@ -169,7 +283,8 @@ export function markers(b, c, panel, night) {
     }
   }
   for (const args of c.settings.nets ?? []) fence(b, c, ...args)
-  for (const [i, g] of c.gates.entries())
+  for (const [i, g] of c.gates.entries()) {
+    if (g.s < from || g.s >= to) continue
     for (const k of [-1, 1]) {
       const colour = i % 2 ? blue : red
       at(g.s, g.x + k * gateRadius, () => {
@@ -179,8 +294,9 @@ export function markers(b, c, panel, night) {
         b.box(k * 0.415, 1.05, 0.029, 0.84, 0.042, 0.01, white)
       })
     }
+  }
   for (const j of c.jumps) {
-    if (j.roller) continue
+    if (j.roller || j.s < from || j.s >= to) continue
     for (const k of [-1, 1]) {
       at(j.s, j.x + k * j.radius, () => {
         b.box(0, 1.3, 0, 0.072, 2.96, 0.072, blue)
@@ -198,7 +314,10 @@ export function markers(b, c, panel, night) {
       previous = p
     }
   }
-  // An arch follows the snow across the whole runout, including crossfall.
+}
+
+// An arch follows the snow across the whole runout, including crossfall.
+function finishArch(b, c, panel, at) {
   const s = c.finish,
     x = c.centre(s),
     w = c.width(s) + 1
@@ -215,7 +334,9 @@ export function markers(b, c, panel, night) {
   }
   at(s, x, () => {
     b.box(0, high, 0, 2 * w, 1.94, 0.97, red)
-    panel(b, c.settings.finishName, 0, high, 0.51, 7.45, 1.93)
-    for (const k of [-1, 1]) if (w > 12) panel(b, 'ALPENGLOW', k * (w - 5), high, 0.51, 6.1, 1.52)
+    const name = c.settings.finishName
+    const face = c.id === 'caron' ? 0.71 : 0.51
+    panel(b, name, 0, high, face, name.length > 20 ? 13 : 7.45, 1.93)
+    for (const k of [-1, 1]) if (w > 12) panel(b, 'ALPENGLOW', k * (w - 5), high, face, 6.1, 1.52)
   })
 }

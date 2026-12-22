@@ -1,4 +1,4 @@
-import { sample } from './arcade.js'
+import { sample, trailCourse } from './arcade.js'
 import { clamp } from './run.js'
 
 const { sin, cos, atan2, hypot, abs, PI } = Math
@@ -24,6 +24,7 @@ function inferPose(a, p, b, dt) {
 }
 
 export function ghostPose(frames, course, time, ride = 'board') {
+  course = trailCourse(frames, course)
   const ms = time * 1000
   if (ms > frames.at(-1)[0]) return null
   const frame = sample(frames, ms)

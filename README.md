@@ -2,7 +2,7 @@
 
 Pick a ride, terrain, mode and weather, then select **Drop in**. Pause and select the slope name to set up a new run. Close the setup screen to keep your current run.
 
-Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp, alone or with fog or snow. Weather changes visibility. Records are separate for each ride, slope and mode, and shared across weather conditions.
+Ride in sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp. On World Tour runs, cut fine tracks through groomed corduroy or head off piste for deeper powder. Choose **Snow** for fresh powder across the entire run. Records are separate for each ride, slope and mode, and shared across weather conditions.
 
 - **Snowboard** links wide carves and throws powder off the loaded edge.
 - **Skis** change edges faster. Lean into tight turns and reach across for a mute grab in the air.
@@ -21,7 +21,7 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Descent | Resort | Distance | Line |
 | --- | --- | ---: | --- |
 | Luc Alphand | Serre Chevalier, France | 4,298 m | Leave Grand Serre, follow Pylônes under the cable car and open up on the wide pitch to Chantemerle. |
-| Cime Caron | Val Thorens, France | 3,530 m | Traverse the ridge under the panoramic tram, then dive into the black Combe de Caron bowl. |
+| Cime Caron | Val Thorens, France | 17,655 m or 18,499 m | Take Raccourci on the left or loop around the ridge on Cime. Both lines descend through Val Thorens and Les Menuires to the clock tower in Saint-Martin-de-Belleville. |
 | Matterhorn | Zermatt, Switzerland | 13,469 m | From Klein Matterhorn, sweep across the Theodul Glacier and turn through Furgg, Furi and Blatten to the village. |
 | Streif | Kitzbühel, Austria | 3,228 m | Drop into the Mausefalle, thread the Brückenschuss and attack Hausbergkante above the finish grandstands. |
 | Peak to Creek | Whistler, Canada | 5,724 m | From the exposed summit, cross the west ridge and run between forest walls to the Creekside gondola. |
@@ -72,6 +72,8 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 
 Release the steering keys to keep your line. Turn the other way to straighten out. Read the yellow arrows ahead of each sharp turn. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
+
+The corner map shows the next 120 metres. The orange arrow stays on the line and points in your direction of travel, even in switch. At a fork, the brighter line shows which route you're lined up for. In multiplayer, Cime is closed and both riders take Raccourci.
 
 Tap **Shift** alone on the snow to pivot into switch. Tap it again to face forward. Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.
 

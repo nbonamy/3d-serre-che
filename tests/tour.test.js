@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { decode, buildTour } from '../src/tour/course.js'
-import { advance, canPop, canTrick, clamp, coast, dt, start } from '../src/run.js'
+import { advance, canPop, canTrick, clamp, coast, dt, progress, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
+import { ghostPose } from '../src/ghost.js'
+import { Heat } from '../src/duel.js'
 import { follow } from './driving.js'
 
 import { tour } from '../src/tour/index.js'
@@ -103,8 +105,9 @@ for (const settings of Object.values(tour)) {
     }
   })
   for (const mode of ['freeride', 'race', 'freestyle']) {
-    const course = buildTour(grid, mode, settings)
-    test(id + ' ' + mode + ' can finish, coast and replay on all three rides', () => {
+    const root = buildTour(grid, mode, settings)
+    function check(course) {
+      const { finish } = course
       if (mode === 'race') {
         assert.ok(course.gates.length > finish / 70)
         for (const g of course.gates) {
@@ -112,7 +115,7 @@ for (const settings of Object.values(tour)) {
         }
       }
       for (const ride of ['board', 'skis', 'sled']) {
-        const r = start(mode, course, ride)
+        const r = start(mode, root, ride)
         const record = recorder()
         let popped = false
         let inReach = false
@@ -121,14 +124,20 @@ for (const settings of Object.values(tour)) {
         while (!r.finished && r.time < finish / 7) {
           const at = r.s + Math.max(14, 0.95 * r.speed)
           const goal = mode === 'race' ? course.gates[r.next] : kickers[ramp]
-          const line =
+          let line =
             course.centre(at) + (goal ? clamp(1 - (goal.s - at) / 42) * (goal.x - course.centre(goal.s)) : 0)
+          if (course.direct && r.s > 210 && r.s < 288) line += 9
           const bend = course.yaw(at) - course.yaw(r.s)
           const turn = clamp(0.15 * (line - r.x - r.heading * r.speed * 0.47 + r.speed * bend * 0.55), -1, 1)
           const lip = mode === 'freestyle' && goal && goal.s - r.s <= 12
           const jump = lip && !popped && goal.s - r.s <= 2.4 && canPop(r)
           if (jump) popped = true
+          const overRidge = root.fork && ramp && r.air && progress(r) < root.fork.merge
           advance(r, { turn, jump, tuck: lip && !popped })
+          if (overRidge && !r.air)
+            assert.ok(Math.abs(r.x - course.centre(r.s)) < course.width(r.s), ride + ' landed off piste at ' + r.s)
+          if (id === 'caron' && mode === 'race' && goal === course.gates[2] && r.next === 3)
+            assert.equal(r.hits, 3, ride + ' missed an opening gate')
           if (lip && r.s >= goal.s) {
             assert.ok(popped && Math.abs(r.x - goal.x) < goal.radius * 0.65, ride + ' missed ' + goal.s)
             if (ramp) assert.ok(inReach, ride + ' no trick height at ' + kickers[ramp - 1].s)
@@ -139,7 +148,14 @@ for (const settings of Object.values(tour)) {
           record(r)
         }
         assert.equal(r.s, finish, ride + ' stuck at ' + r.s)
-        assert.ok(validTrail(record(r), course), ride + ' replay')
+        const trail = record(r)
+        assert.ok(validTrail(trail, root), ride + ' replay')
+        if (root.fork) {
+          const ghost = ghostPose(trail.frames, root, 40, ride)
+          assert.ok(ghost.course === course, ride + ' ghost on wrong piste')
+          assert.equal(progress(r), root.finish)
+          assert.ok(start(mode, r.course, ride).course === root, 'restart lost the fork')
+        }
         if (mode === 'freestyle') assert.ok(ramp === kickers.length && inReach, ride + ' missed the park')
         if (mode === 'race') assert.ok(r.hits >= r.next * 0.25, ride + ' missed most gates')
         const end = r.time
@@ -148,19 +164,159 @@ for (const settings of Object.values(tour)) {
         assert.equal(r.speed, 0)
         assert.ok(Number.isFinite(r.y))
       }
-    })
+    }
+    test(id + ' ' + mode + ' can finish, coast and replay on all three rides', () => check(root))
+    if (root.fork) test(id + ' ' + mode + ' via the loop on all three rides', () => check(root.fork.loop))
   }
 }
 
-test('Cime Caron traverses the ridge, then opens into a steep bowl beneath the tram', () => {
-  const c = buildTour(data('caron'), 'freeride', tour.caron)
+test('Cime Caron cuts through the ridge and drops into the bowl beneath the tram', () => {
+  const c = buildTour(data('caron'), 'race', tour.caron)
+  const blue = c.gates[1]
+  assert.equal(blue.s, 140)
+  assert.equal(blue.x, c.centre(blue.s))
   const elevation = (s) => c.height(c.centre(s), s)
   assert.ok(c.lifts.some((l) => l.name === 'Cime Caron' && l.type === 'cable_car'))
-  assert.ok(c.width(635) < 12 && c.width(1910) > 30)
-  assert.ok(elevation(0) - elevation(1130) < 145)
-  assert.ok(elevation(1450) - elevation(2130) > 245)
-  assert.ok(elevation(0) - elevation(c.finish) > 830)
-  assert.ok(Math.abs(c.yaw(1320) - c.yaw(720)) > 2.6)
+  // Keep the summit start and the black run's pitch, skip the long traverse.
+  assert.ok(elevation(0) - elevation(140) < 25)
+  assert.ok(elevation(300) - elevation(800) > 225)
+  assert.ok(c.width(410) < 16 && c.width(1040) > 30)
+  const bowl = c.locate(245, 580)
+  assert.ok(bowl.s < 1080 && Math.abs(bowl.x - c.centre(bowl.s)) < 15)
+  assert.ok(elevation(0) - elevation(c.locate(122, 1875).s) > 830)
+})
+
+test('Caron has a signed fork with one start and a shared run to Saint-Martin', () => {
+  const c = buildTour(data('caron'), 'race', tour.caron)
+  const { split, merge, loop } = c.fork
+  const extra = loop.finish - c.finish
+  assert.ok(extra > 800 && extra < 900)
+  assert.ok(loop.gates.length > c.gates.length)
+  // Both a live rider and a replay must fit under the same gantry.
+  for (const side of [-1, 1]) {
+    assert.ok(c.width(split, side) < c.width(split) + 1)
+    for (let s = 0; s <= split; s += 4) {
+      assert.ok(Math.abs(c.width(s, side) - loop.width(s, side)) < 0.01)
+    }
+  }
+  for (const s of [0, 140, split, merge, 7000, c.finish]) {
+    const t = s <= split ? s : s + extra
+    for (const x of [-10, 0, 10]) {
+      const a = c.world(x, s)
+      const b = loop.world(x, t)
+      assert.ok(Math.hypot(a.e - b.e, a.n - b.n) < 0.02, 'split paths at ' + s)
+      assert.ok(Math.abs(a.bearing - b.bearing) < 0.001)
+    }
+  }
+  const ridge = loop.locate(500, 247)
+  assert.ok(Math.abs(ridge.x - loop.centre(ridge.s)) < 12)
+  assert.ok(loop.height(ridge.x, ridge.s) > 3020)
+  assert.ok(loop.width(635) < 12 && loop.width(1910) > 30)
+  assert.ok(Math.abs(loop.yaw(1320) - loop.yaw(720)) > 2.6)
+  // From the bowl onwards, a rider on either line scores the same flags.
+  const gates = c.gates.filter((g) => g.s >= c.fork.common)
+  const shared = loop.gates.slice(-gates.length)
+  assert.equal((loop.gates.length - c.gates.length) % 2, 0)
+  for (const [i, g] of gates.entries()) {
+    const a = c.world(g.x, g.s)
+    const b = loop.world(shared[i].x, shared[i].s)
+    assert.ok(Math.hypot(a.e - b.e, a.n - b.n) < 0.02, 'mismatched flag at ' + g.s)
+  }
+})
+
+test('Caron multiplayer closes Cime for both players without changing the solo course', () => {
+  for (const mode of ['race', 'freestyle', 'freeride']) {
+    const solo = buildTour(data('caron'), mode, tour.caron)
+    const host = new Heat(true, start(mode, solo))
+    const guest = new Heat(false, start(mode, solo))
+    for (const rider of [host.me, host.other, guest.me, guest.other]) {
+      assert.ok(!rider.course.fork)
+      assert.ok(rider.course.closedLoop)
+      assert.equal(rider.course.finish, solo.finish)
+    }
+    // Aim under the right-hand panel, well past the solo decision line.
+    for (let tick = 12; tick <= 4800 && guest.me.s < 370; tick += 12) {
+      host.step(tick, () => ({ turn: follow(host.me) }))
+      guest.step(tick, () => {
+        const r = guest.me
+        const right = r.s > 210 && r.s < 290 ? 9 : 0
+        return { turn: follow({ ...r, x: r.x - right }) }
+      })
+      host.accept(guest.inputs())
+      assert.ok(guest.sync(host.snapshot(true)))
+    }
+    assert.ok(guest.me.s >= 370)
+    assert.equal(guest.me.course.finish, solo.finish)
+    assert.equal(host.other.course.finish, solo.finish)
+    assert.ok(solo.fork.loop.finish > solo.finish)
+  }
+})
+
+test('Cime Caron crosses both resort snow fronts and descends into Saint-Martin-de-Belleville', () => {
+  const c = buildTour(data('caron'), 'freeride', tour.caron)
+  assert.equal(c.settings.finishName, 'Saint-Martin-de-Belleville')
+  let previous = c.locate(122, 1875).s
+  for (const [name, e, n, z] of [
+    ['Val Thorens', 1270, 3660, 2240],
+    ['Cairn', 650, 3585, 2145],
+    ['Boulevard Cumin', -410, 4185, 1937],
+    ['La Croisette', -1630, 6700, 1820],
+    ['Le Bettex', -2310, 8170, 1650],
+    ['Village', -4220, 12735, 1436],
+  ]) {
+    const { x, s } = c.locate(e, n)
+    assert.ok(s > previous && s < c.finish, name + ' out of order')
+    assert.ok(Math.abs(x - c.centre(s)) < 100, 'missed ' + name)
+    assert.ok(Math.abs(c.height(c.centre(s), s) - z) < 35, name + ' elevation')
+    previous = s
+  }
+  assert.ok(c.height(0, 0) - c.height(c.centre(c.finish), c.finish) > 1750)
+  for (const name of ['Funitel Péclet', 'Cairn', 'Roc 1', 'Bettex', 'Saint Martin 1', 'Village'])
+    assert.ok(c.lifts.some((l) => l.name === name), 'missing ' + name)
+  assert.ok(c.hazards.every((h) => Math.abs(h.x - c.centre(h.s)) > 9))
+  // Keep the park going across the low-gradient links between resorts.
+  let last = 0
+  for (const [s] of c.settings.park) {
+    assert.ok(s > last && s - last < 500, 'gap in the park at ' + last)
+    last = s
+  }
+  assert.ok(c.finish - last < 200)
+})
+
+test('Caron carries speed across the valley links without a tuck or snowmobile power', () => {
+  const c = buildTour(data('caron'), 'freeride', tour.caron)
+  const valley = c.locate(122, 1875).s
+  for (const ride of ['board', 'skis', 'sled']) {
+    const r = start('freeride', c, ride)
+    while (!r.finished && r.time < 1200) {
+      advance(r, { turn: follow(r) })
+      if (r.s > valley) assert.ok(r.speed * 3.6 > 40, ride + ' lost glide at ' + r.s)
+    }
+    assert.ok(r.finished && !r.collisions, ride + ' stopped or hit a tower')
+    for (let i = 0; i < 800; i++) coast(r)
+    assert.ok(r.s < c.finish + c.terrain.runout && !r.air && !r.speed, ride + ' overran the village')
+  }
+})
+
+test('Belleville residences and chalets leave the powder shoulders and braking area clear', () => {
+  const c = buildTour(data('caron'), 'freeride', tour.caron)
+  const { valThorens, menuires, brelin, chalets } = c.terrain.landmarks
+  for (const district of [valThorens, menuires, brelin, chalets]) {
+    assert.ok(district.length)
+    for (const [e, n, w, d, , angle] of district) {
+      const u = Math.cos(angle),
+        v = Math.sin(angle)
+      // Check the corners and the middle of long facades. Allow for balconies.
+      for (const a of [-w / 2, 0, w / 2]) {
+        for (const b of [-d / 2, 0, d / 2]) {
+          const { s, x } = c.locate(e + a * u - b * v, n + a * v + b * u)
+          if (s > c.finish + c.terrain.runout) continue
+          const dx = x - c.centre(s)
+          assert.ok(Math.abs(dx) > c.width(s, Math.sign(dx)) + 2, 'building beside ' + s)
+        }
+      }
+    }
+  }
 })
 
 test('Klein Matterhorn covers the full glacier and valley with a surveyed summit to the west', () => {

@@ -80,12 +80,70 @@ function sections(line, spacing, radius) {
 }
 
 export function buildTour(data, mode, settings = {}) {
+  const { loop } = data
+  const spacing = (data.finish + (data.runout ?? 0)) / (data.stations.length - 1)
+  const frame = (line) => sections(line, spacing, settings.sectionRadius ?? 110)
+  const stations = frame(data.stations)
+  // Both pistes are on the same mountain. Snow ramps and forest clearings
+  // must be present on both even when the two riders take different lines.
+  const snow = { spacing, ramps: new Map(), clearing: new Set() }
+  if (!loop || !settings.loop) return piste(data, mode, settings, stations, snow)
+
+  const { split, join } = loop
+  const merge = join * spacing
+  const extra = (loop.stations.length - join) * spacing
+  const alternate = loop.stations.concat(data.stations.slice(join))
+  const scenic = frame(alternate)
+  // Smoothing a sharp turn can affect the approach to it. Use the same
+  // local coordinates up to the fork, then ease into the two headings.
+  for (let i = 0; i * spacing < split + 52; i++) {
+    const t = sat((i * spacing - split) / 52)
+    stations[i] = stations[i].map((v, k) => lerp(scenic[i][k], v, t))
+  }
+  const direct = piste(data, mode, settings, stations, snow)
+  const other = { ...data, stations: alternate, finish: data.finish + extra }
+  const { common, offset } = settings.loop
+  const options = { ...settings, ...settings.loop, finish: other.finish }
+  // The valley starts the same distance below the junction on both pistes.
+  options.shoulders = settings.shoulders
+    .filter(([s]) => s > merge)
+    .map(([a, b, w]) => [a + extra, b + extra, w])
+  options.cuts = [
+    ...settings.cuts.filter(([a]) => a < split),
+    ...settings.loop.cuts,
+    ...settings.cuts.filter(([a]) => a > merge).map(([a, b, c, w]) => [a + extra, b + extra, c + extra, w]),
+  ]
+  const long = piste(other, mode, options, scenic, snow, merge + extra)
+  // Both pistes feed into one set of gates and kickers in the bowl.
+  // They share the snow a little before their survey axes coincide.
+  function shared(marker) {
+    const { x, s } = marker
+    if (s >= merge) return { ...marker, s: s + extra }
+    const { e, n } = direct.world(x, s)
+    return { ...marker, ...long.project(e, n, s + extra, x) }
+  }
+  const branch = { from: split, to: common + extra }
+  for (const key of ['gates', 'jumps']) {
+    long[key] = [
+      ...direct[key].filter((m) => m.s < split),
+      ...long[key].filter((m) => m.s >= split && m.s < branch.to),
+      ...direct[key].filter((m) => m.s >= common).map(shared),
+    ]
+  }
+  direct.fork = { split, merge, common, loop: long, offset }
+  long.branch = branch
+  long.direct = direct
+  long.progress = (s) => s - extra * sat((s - split) / (merge + extra - split))
+  return direct
+}
+
+function piste(data, mode, settings, stations, snow, clearTo = data.finish) {
   const { id, finish, sample } = data
+  const { spacing, ramps, clearing } = snow
+  const split = settings.loop && data.loop?.split
   // Keep the surveyed snow beyond a timing arch for the braking run.
   const extent = finish + (data.runout ?? 0)
-  const last = data.stations.length - 1,
-    spacing = extent / last
-  const stations = sections(data.stations, spacing, settings.sectionRadius ?? 110)
+  const last = stations.length - 1
   const park = mode === 'freestyle'
   const field = (s, k) => {
     const i = sat(s / extent) * last,
@@ -119,6 +177,13 @@ export function buildTour(data, mode, settings = {}) {
         const t = s < apex ? (s - from) / (apex - from) : (end - s) / (end - apex)
         d = max(d, abs(metres) * t * t * (3 - 2 * t))
       }
+      // The summer ground can be flat all the way through a hotel or a
+      // lift queue. Leave just a strip of powder on busy snow fronts.
+      for (const [from, end, metres] of settings.shoulders ?? [])
+        if (s >= from && s <= end) d = min(d, metres)
+      // The posts sit just outside the groomed snow. Taper both routes
+      // to the same width so the whole approach fits beneath the gantry.
+      if (split && abs(s - split) <= spacing) d = min(d, 0.6)
       return min(d, max(0, (finish - s - 6) * 0.45))
     })
     // Keep successive sections moving forward both along the survey
@@ -169,10 +234,9 @@ export function buildTour(data, mode, settings = {}) {
   }
   // Clear vegetation only along the rideable shoulders.
   // Preserve the original elevation and leave the rest of the forest.
-  const clearing = new Set()
   const cell = (e, n) => key(floor(e / 2), floor(n / 2))
   for (const side of [-1, 1]) {
-    for (let s = 0; s <= finish; s++) {
+    for (let s = 0; s <= clearTo; s++) {
       const edge = width(s, side) + 2
       for (let d = edge; d >= width(s) - 1; d--) {
         const { e, n } = world(centre(s) + d * side, s)
@@ -215,7 +279,6 @@ export function buildTour(data, mode, settings = {}) {
     return { s, x }
   }
   const jumps = []
-  const ramps = new Map()
   function ground(e, n) {
     let z = sample(e, n)
     if (!park) return z
@@ -244,11 +307,12 @@ export function buildTour(data, mode, settings = {}) {
   if (mode === 'race') {
     for (let s = 77, i = 0; s < finish - 32; i++, s = Math.round(s + 52 + 11 * sin(i * 1.72))) {
       if (settings.unmarked && s >= settings.unmarked[0] && s < settings.unmarked[1]) continue
+      if (split && abs(s - split) < 30) continue
       const side = gates.length % 2 ? 1 : -1
-      gates.push({
-        s,
-        x: centre(s) + side * min(max(0, width(s) - 4.5), width(s) * 0.48, 8.5 + 3 * cos(i * 1.12)),
-      })
+      const offset =
+        settings.gateOffsets?.[s] ??
+        side * min(max(0, width(s) - 4.5), width(s) * 0.48, 8.5 + 3 * cos(i * 1.12))
+      gates.push({ s, x: centre(s) + offset })
     }
   }
   let previous = -100

@@ -14,6 +14,7 @@ import numpy as np
 from regional import hokkaido, land_cover, otago, swiss, tyrol, whistler, wyoming
 from relief import winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
+from scipy.optimize import isotonic_regression
 from scipy.spatial import cKDTree
 from sources import Coordinates, glo_grid, ign
 
@@ -87,6 +88,16 @@ def frame(spec, ground):
         blend = sat(np.minimum(t - a, b - t) / 15)
         z += blend * (ramp - z)
         grading = np.maximum(grading, blend)
+    # Longer links across a valley wall follow its rolling relief. Fit the
+    # closest downhill profile to the survey with a minimum pitch for glide.
+    # Only pack these links, leaving the summit and the fall lines alone.
+    road = np.zeros_like(z)
+    for a, b, pitch in spec.get("snow_roads", []):
+        rise = pitch * t[a:b]
+        fit = isotonic_regression(z[a:b] + rise, increasing=False).x - rise
+        blend = sat(np.minimum(t[a:b] - a, b - t[a:b]) / 24)
+        z[a:b] += blend * (smooth(fit, 12) - z[a:b])
+        road[a:b] = blend
     # Snow shaped on existing crests (for example the Streif finish jump).
     for at, rise, scale in spec.get("crests", []):
         lip = sat(1 - np.abs(t - at) / scale) ** 2
@@ -112,6 +123,7 @@ def frame(spec, ground):
     side = normals * (widths * 0.27)[:, None]
     cross = (ground(*(centre + side).T) - ground(*(centre - side).T)) / (widths * 0.54)
     cross = np.clip(smooth(cross, 9), -0.17, 0.17)
+    cross *= 1 - 0.68 * road
     if "runout" in spec:
         # A groomer levels the runout across its width. Carry that grading
         # through the approach so the side slope can't kick a rider up
@@ -134,6 +146,10 @@ def frame(spec, ground):
         # Blend a cut-bank back into a steep uphill shoulder beyond the
         # marked edge. Keep its rock and tree cover outside the piste.
         bank = amount
+        if "snow_roads" in spec:
+            winter = np.maximum(winter, road[index])
+            a = sat((w + 22 - dist) / 22)
+            bank = np.maximum(bank, road[index] * a * a * (3 - 2 * a))
         if apron := spec.get("apron"):
             a = sat((w + apron - dist) / apron)
             bank = np.maximum(bank, a * a * (3 - 2 * a))
@@ -168,7 +184,53 @@ def frame(spec, ground):
         )
         return h, amount
 
-    return {"finish": finish, "stations": samples.tolist()}, centre, grade
+    return {"finish": finish, "stations": samples.tolist()}, centre, grade, station
+
+
+def routes(spec, ground):
+    meta, centre, grade, _ = frame(spec, ground)
+    if "loop" not in spec:
+        return meta, centre, grade, centre
+
+    # A second survey of the summit shares the approach, the valley and
+    # the height tiles. Match a cross-section well after the pistes meet.
+    loop = spec["loop"]
+    alt, line, pack, station = frame(
+        {**loop, "smoothing": spec["smoothing"], "spine": spec["spine"]}, ground
+    )
+    step = meta["finish"] / (len(meta["stations"]) - 1)
+    s = np.arange(round(loop["merge"] / step) + 1) * step
+    t = np.linspace(0, alt["finish"], len(alt["stations"]))
+    branch = np.stack([np.interp(s, t, p) for p in np.array(alt["stations"]).T], axis=1)
+    spine = np.array(meta["stations"])
+    gap = np.linalg.norm(spine[:, :2] - branch[-1, :2], axis=1)
+    join = gap.argmin()
+    if gap[join] > 1:
+        raise ValueError("Loop must rejoin the common line")
+    meta["loop"] = {
+        "split": loop["split"],
+        "join": int(join),
+        "stations": branch[:-1].round(5).tolist(),
+    }
+
+    # Grade the nearer piste and feather the two together at either end.
+    # The snow surface and the horizontal survey use different distances.
+    start, end = np.searchsorted(station, [loop["split"], loop["merge"]])
+    tree = cKDTree(line)
+
+    def both(x, y, dist, index, h):
+        z, cover = grade(x, y, dist, index, h)
+        d, i = tree.query(np.stack([x, y], axis=-1), distance_upper_bound=80)
+        use = (i >= start) & (i < end)
+        z2, c2 = pack(x[use], y[use], d[use], i[use], h[use])
+        at = station[i[use]]
+        a = sat(0.5 + (dist[use] - d[use]) / 20)
+        a *= sat(np.minimum(at - loop["split"], loop["merge"] - at) / 16)
+        z[use] += (z2 - z[use]) * a * a * (3 - 2 * a)
+        cover[use] = np.maximum(cover[use], c2)
+        return z, cover
+
+    return meta, centre, both, np.vstack([centre, line[start:end]])
 
 
 def source(spec, coord, land):
@@ -236,7 +298,7 @@ def bake(name):
     ground, trees = source(spec, coord, land)
     if "summit_spot" in spec:
         ground = with_spot_height(ground, spec["summit_spot"])
-    meta, centre, grade = frame(spec, ground)
+    meta, centre, grade, coverage = routes(spec, ground)
     if "runout" in spec:
         meta["runout"] = spec["runout"]
         meta["finish"] -= spec["runout"]
@@ -258,7 +320,7 @@ def bake(name):
     chunks = []
     levels = [(1, 42), *LEVELS] if "couloir" in spec else LEVELS
     for step, reach in levels:
-        line = centre
+        line = coverage
         if step == 1:
             a, b = spec["couloir"]
             line = centre[a:b]

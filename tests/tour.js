@@ -52,6 +52,7 @@ try {
   }
   const credits = await page.request.get(new URL('terrain.html', url).href)
   assert.ok(credits.ok())
+  const map = page.locator('#route-map')
   for (const id of chosen.length ? chosen : ids) {
     assert.ok((await credits.text()).includes('tour/' + id + '.json'))
     const route = page.locator('button[data-slope=' + id + ']')
@@ -78,11 +79,26 @@ try {
     const before = await metres()
     const speed = Number(await page.textContent('#pace strong'))
     assert.ok(speed > 5 && before > 3, id + ' did not advance')
+    assert.ok(await map.isVisible(), id + ' missing route map')
+    const drawn = await map.evaluate((canvas) => {
+      const { width, height } = canvas
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+      let arrow = 0,
+        line = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 180 || pixels[i] < 240) continue
+        if (pixels[i + 1] < 120) arrow++
+        if (pixels[i + 1] > 240) line++
+      }
+      return arrow > 200 && line > 400
+    })
+    assert.ok(drawn, id + ' route map missing rider or piste')
     await page.keyboard.up('Space')
     await page.screenshot({ path: '.check/' + (target ? 'live-' : 'local-') + id + '.jpg', quality: 90 })
     await page.click('#restart')
     assert.ok((await metres()) < before)
     await page.click('#pause')
+    assert.ok(await map.isHidden())
     await page.click('#slope')
     await page.waitForSelector('#slopes[open]')
     assert.equal(await route.getAttribute('aria-pressed'), 'true')

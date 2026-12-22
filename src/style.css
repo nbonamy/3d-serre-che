@@ -239,6 +239,37 @@ time {
 #stats {
   text-align: right;
 }
+#route-map {
+  position: fixed;
+  width: clamp(136px, min(18vw, 26dvh), 236px);
+  right: max(1vw, env(safe-area-inset-right));
+  bottom: calc(110px + env(safe-area-inset-bottom));
+  filter: drop-shadow(0 1px 2px #071a33bd) drop-shadow(0 3px 5px #071a336b);
+}
+@media (pointer: coarse), (max-width: 660px) {
+  #route-map {
+    width: clamp(132px, min(36vw, 26dvh), 176px);
+    top: calc(62px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+@media (max-height: 480px) {
+  #route-map {
+    width: clamp(104px, 30dvh, 144px);
+    top: calc(54px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+@media (pointer: coarse) and (max-height: 420px) {
+  #route-map {
+    right: calc(5vw + 76px);
+  }
+}
+@media (max-width: 410px) {
+  [data-room] #route-map {
+    width: 120px;
+  }
+}
 #penalty:not(:empty) {
   margin-bottom: 5px;
   color: #ffe2ae;

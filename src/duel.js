@@ -168,6 +168,10 @@ export class Heat {
   peerKey = pack({})
   constructor(host, rider) {
     this.host = host
+    // Both lanes use the shortcut. Keep the loop only for its closure
+    // sign and safety net, leaving the solo course available for replay.
+    const { course } = rider
+    if (course.fork) rider.course = { ...course, closedLoop: course.fork, fork: null }
     this.me = lane(rider, host)
     this.other = lane(start(rider.mode, rider.course, rider.ride), !host)
     this.mine = new Splits()

@@ -4,7 +4,7 @@ export * from './courses.js'
 const { sin, cos, abs } = Math
 
 export function start(mode = 'race', slope = 'ambre', ride = 'board') {
-  const course = typeof slope === 'string' ? slopes[slope].modes[mode] : slope
+  const course = typeof slope === 'string' ? slopes[slope].modes[mode] : slope.direct ?? slope
   const { launch, height } = course
   return {
     x: 0,
@@ -75,6 +75,9 @@ export function start(mode = 'race', slope = 'ambre', ride = 'board') {
   }
 }
 
+// Compare riders at the same place before and after a fork. Both lines
+// still use their full physical length for movement and displayed distance.
+export const progress = ({ course, s }) => course.progress?.(s) ?? s
 export const gateSeconds = 2
 export const gatePenalty = ({ next, hits, pendingGates = 0 }) => gateSeconds * (next - hits - pendingGates)
 export const score = (r) => (r.mode === 'freestyle' ? r.points : r.time + gatePenalty(r))
@@ -620,8 +623,13 @@ function crossGates(r, s, x) {
 
 export function advance(r, input) {
   if (r.finished) return
-  const { s, x } = r
+  const { s, x, course } = r
   move(r, input)
+  const fork = course.fork
+  if (fork && s < fork.split && r.s >= fork.split) {
+    const crossing = mix(x, r.x, (fork.split - s) / (r.s - s))
+    if (crossing > course.centre(fork.split) + fork.offset) r.course = fork.loop
+  }
   r.time += dt
   dodge(r)
   r.peak = Math.max(r.peak, r.speed)

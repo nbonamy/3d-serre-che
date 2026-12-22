@@ -1,7 +1,9 @@
 import { score, clamp, mix, ridingPitch, ridingYaw } from './run.js'
 
 export function eventFor({ slope, run, ride }) {
-  return { board: [slope, run, ride].join('-'), metric: run === 'freestyle' ? 'points' : 'time' }
+  // The original Caron board ends at the cable car, well above the valley.
+  const course = slope === 'caron' ? 'caron-v2' : slope
+  return { board: [course, run, ride].join('-'), metric: run === 'freestyle' ? 'points' : 'time' }
 }
 
 export const resultFor = (r) => (r.mode === 'freestyle' ? r.points : Math.round(score(r) * 1000))
@@ -81,10 +83,18 @@ export function recorder() {
   }
 }
 
+// A recording ends at its timing arch. This identifies the chosen line
+// without adding a field to every frame or changing the replay format.
+export function trailCourse(frames, course) {
+  const base = course.direct ?? course
+  return base.fork && frames.at(-1)?.[1] === base.fork.loop.finish ? base.fork.loop : base
+}
+
 export function validTrail(ghost, course) {
   const frames = ghost?.frames
   if (ghost?.version !== 1 || !Array.isArray(frames) || frames.length < 2 || frames.length > 5000)
     return false
+  course = trailCourse(frames, course)
   const width = frames[0]?.length
   if (width !== 4 && width !== poseWidth) return false
   let prev

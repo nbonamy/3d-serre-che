@@ -38,7 +38,7 @@ function summit(b, terrain) {
   b.emit(g, [0.85, 0.89, 0.97, 28])
 }
 
-export function relief(b, course, tracks = 1) {
+export function relief(b, course, tracks = 1, piste) {
   const grid = new BufferGeometry()
   const count = vertices * steps.length
   for (const name of ['position', 'normal'])
@@ -66,6 +66,7 @@ export function relief(b, course, tracks = 1) {
     }
     function surface(level, base) {
       const { x, y, step } = level
+      const groom = piste && step <= 2
       for (let j = 0, k = 0; j < row; j++)
         for (let i = 0; i < row; i++, k++) {
           const e = x + i * step,
@@ -102,11 +103,18 @@ export function relief(b, course, tracks = 1) {
           }
           const mask = sample(e, n, true)
           const trail = clamp(-mask)
+          if (groom && piste.map(e, n, mask, uv, d)) {
+            const c = 0.95 + 0.018 * sin(0.35 * e + 0.22 * n) + 0.01 * cos(0.8 * n - 0.41 * e)
+            pigment.setXYZW(d, c * 1.02, c * 1.01, c, piste.surface.id)
+            continue
+          }
           const trees = clamp(mask) * clamp((treeline - h) / 60)
           const grain = sin(1.71 * e + n * 0.83) * cos(n * 0.67 - e * 0.78)
           const lee = sin(0.047 * e + 0.03 * n + 1.5 * sin(0.04 * e)) * 0.5 + sin(n * 0.19 - e * 0.11) * 0.19
           const stripe = sin(0.8 * e + 0.23 * n + 0.4 * sin(0.4 * n))
-          const rock = clamp((grade - 0.56 + 0.18 * lee + 0.1 * grain) * 2.65) * (1 - trail)
+          // The piled bank beside a groomed run can be as steep as a cliff.
+          // Keep the snow cover across its shoulder before exposing rock.
+          const rock = clamp((grade - 0.56 + 0.18 * lee + 0.1 * grain) * 2.65) * clamp(1 - 25 * trail)
           let shade = (0.87 + 0.09 * lee + 0.055 * grain + 0.03 * stripe) * (1 - 0.68 * trees)
           shade += trail * (0.95 + 0.03 * grain + 0.021 * stripe - shade)
           if (rock > 0.64 && step < 2) {
@@ -123,7 +131,7 @@ export function relief(b, course, tracks = 1) {
             )
           }
         }
-      if (step >= 8) upload(uv, base, vertices)
+      if (groom || step >= 8) upload(uv, base, vertices)
       for (const attr of [position, normal, pigment]) upload(attr, base, vertices)
     }
     function connect(level, prev, base, first) {
@@ -136,7 +144,8 @@ export function relief(b, course, tracks = 1) {
           if (j >= v && j < v + cells / 2 && i >= u && i < u + cells / 2) continue
           const p = base + j * row + i
           const q = p + row
-          // Keep diagonals along contour lines on crests.
+          // Keep diagonals along contours. Both triangles end on their
+          // shared corner so a change of surface never splits a cell.
           if (
             Math.abs(position.getY(p) - position.getY(q + 1)) <
             Math.abs(position.getY(q) - position.getY(p + 1))
@@ -144,9 +153,9 @@ export function relief(b, course, tracks = 1) {
             dst[cursor++] = p
             dst[cursor++] = p + 1
             dst[cursor++] = q + 1
+            dst[cursor++] = q
             dst[cursor++] = p
             dst[cursor++] = q + 1
-            dst[cursor++] = q
             continue
           }
           dst[cursor++] = p

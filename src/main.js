@@ -4,6 +4,7 @@ import {
   start,
   advance,
   score,
+  progress,
   coasting,
   gatePenalty,
   gateSeconds,
@@ -19,7 +20,7 @@ import {
   perfectBonus,
   landingPoints,
 } from './run.js'
-import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample } from './arcade.js'
+import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample, trailCourse } from './arcade.js'
 import { openRecords } from './records.js'
 import { destinations, tour, courseFor } from './tour/index.js'
 import { Heat, latePointsPerSecond, winner } from './duel.js'
@@ -27,6 +28,7 @@ import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
+import { routeMap } from './route-map.js'
 
 const $ = (selector) => document.querySelector(selector)
 const body = document.body,
@@ -63,11 +65,13 @@ const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : 
 const scoreboard = $('#duel-scores')
 const callout = $('#callout')
 const scoreEffect = scoreSnow($('#score-snow'), callout)
+const drawRoute = routeMap($('#route-map'))
 $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 
 function change(next) {
   state = body.dataset.state = next
   clearControls()
+  if (r) $('#distance').textContent = distance(r.course.finish)
   if (!active()) audio.silence()
   if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
   else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
@@ -132,6 +136,7 @@ function mute() {
   $('#audio').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
 }
 function updateStats() {
+  drawRoute(r)
   const clear = canTrick(r)
   $('#grab').disabled = !clear && !r.grabbing
   const ready = preload && r.time >= preload.readyAt && canPop(r)
@@ -207,10 +212,14 @@ function updateStats() {
   const gap = $('#ghost-gap')
   gap.hidden = !current.ghost
   if (current.ghost) {
-    const metres = Math.round(r.s - sample(current.ghost.frames, r.time * 1000)[1])
+    const { frames } = current.ghost
+    const course = trailCourse(frames, r.course)
+    const s = sample(frames, r.time * 1000)[1]
+    const metres = Math.round(course === r.course ? r.s - s : progress(r) - progress({ course, s }))
     gap.textContent = current.ghost.name + ' · ' + (metres > 0 ? '+' : '') + metres + ' m'
   }
-  $('#progress').style.transform = 'scaleX(' + r.s / r.course.finish + ')'
+  const base = r.course.direct ?? r.course
+  $('#progress').style.transform = 'scaleX(' + progress(r) / base.finish + ')'
 }
 $('#go').onclick = () => ride()
 $('#pause').onclick = pause
@@ -667,7 +676,7 @@ async function loadRun(session) {
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
       freeride:
-        slope.hint ??
+        (next.course.closedLoop ? 'Take Raccourci into Combe de Caron.' : slope.hint) ??
         {
           ambre: 'Link carves and close calls for speed.',
           cape: sled ? 'Hold the throttle over the rollers.' : 'Tuck over two rollers. Pop off the third.',

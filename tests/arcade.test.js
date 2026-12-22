@@ -48,6 +48,15 @@ test('arcade boards separate slope, mode and equipment and include time penaltie
   assert.equal(resultFor({ ...start('freestyle'), points: 3940 }), 3940)
 })
 
+test('Cime Caron keeps the short descent’s records separate from the Saint-Martin finish', () => {
+  const old = { board: 'caron-race-board', metric: 'time' }
+  saveBest(old, 'SKI', 130000)
+  const valley = eventFor({ slope: 'caron', run: 'race', ride: 'board' })
+  assert.notEqual(valley.board, old.board)
+  assert.ok(isPersonalBest(valley, 800000))
+  assert.equal(bestFor(old).value, 130000)
+})
+
 test('ghost samples replay the actual line, independent of penalties and collision physics', () => {
   const r = start('race')
   const capture = recorder()
