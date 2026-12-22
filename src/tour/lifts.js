@@ -1,3 +1,4 @@
+import { groundLift } from '../serre/ground-lifts.js'
 import { Matrix4 } from 'three'
 
 const steel = [0.34, 0.4, 0.46, 9],
@@ -204,6 +205,10 @@ export function lifts(b, course, panel, night) {
   const fleet = groups()
   const ropes = []
   for (const lift of course.lifts) {
+    if (lift.type === 'rope_tow' || lift.type === 'magic_carpet') {
+      groundLift(b, lift, course.ground, panel)
+      continue
+    }
     const { points, line, length, large, chair, gauge, surface, group } = spans(lift, course.ground)
     if (!line.length || !group) continue
     for (const [i, p] of points.entries()) {
@@ -230,7 +235,13 @@ export function lifts(b, course, panel, night) {
         }
     }
     const count = large ? 1 : Math.max(1, Math.floor(length / (surface ? 24 : chair ? 39 : 73)))
-    ropes.push({ length, count, line, group, large, speed: surface ? 3.1 : large ? 8.2 : chair ? 4.7 : 5.9 })
+    const east = points.map(p => p.e), north = points.map(p => p.n)
+    const reach = large ? 2800 : 580
+    ropes.push({
+      length, count, line, group, large, speed: surface ? 3.1 : large ? 8.2 : chair ? 4.7 : 5.9,
+      left: min(...east) - reach, right: max(...east) + reach,
+      low: min(...north) - reach, high: max(...north) + reach,
+    })
   }
   for (const [group, items] of Object.entries(fleet)) {
     const lines = ropes.filter((r) => r.group === group)
@@ -252,7 +263,9 @@ export function lifts(b, course, panel, night) {
   const matrix = new Matrix4()
   return (model, e, n, t) => {
     const nearby = groups()
-    for (const { line, length, count, group, large, speed } of ropes) {
+    for (const rope of ropes) {
+      if (e < rope.left || e > rope.right || n < rope.low || n > rope.high) continue
+      const { line, length, count, group, large, speed } = rope
       for (const k of [-1, 1]) {
         let span = 0
         for (let i = 0; i < count; i++) {
