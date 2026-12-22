@@ -1,6 +1,16 @@
 # Serre Chevalier sector guide
 
-The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the lift map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last exit. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
+The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
+
+## Resort map
+
+Click anywhere on the upper-left button or press **L**. Use **+**, **−**, the wheel or a two-finger pinch to zoom. Drag to pan. Press **0** or the fit button for the whole valley.
+
+The map opens in **Route**. Dots mark lift bases or piste starts. Choose one on the map or in the list. The upper-left button keeps your destination in gold. Follow its turns and the white line on the minimap. The lower display identifies the piste under your skis.
+
+Switch to **Teleport** to move immediately. Lift dots now mark the upper exits. A piste search result starts you at the head of the run. To join farther down, zoom in and select a point on the coloured line. The game places you on the nearest marked centre line, facing along the run. Use the list to choose between lifts sharing a summit. Select **L’Échaillon** to arrive within reach of the lunch prompt.
+
+Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets a new **R** recovery point. Only your rider moves in multiplayer. Each client builds the same list of valid destinations in survey order, including points spaced eight metres apart along named runs. The input carries a single index. Boarding and recovery remain separate actions.
 
 ## Tracking a ski day
 
@@ -73,6 +83,8 @@ npm test
 npm run build -- --base=./
 npm run preview
 npm run smoke
+npm run map:test
+npm run map:test -- --webkit --basic
 node tests/tour.js alphand
 npm run loop
 npm run loop -- --basic
@@ -88,7 +100,7 @@ npm run multiplayer:test
 npm run arcade:test
 ```
 
-Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium. Run `npx playwright install chromium` once if needed. The smoke check covers every starting point on the map, responsive layouts, off-piste recovery, keyboard and touch controls, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
+Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
 
 The loop runs in a separate build on an ephemeral loopback port with read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
 

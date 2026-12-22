@@ -94,14 +94,14 @@ export function miniMap(canvas, r, route, target, partner) {
 }
 
 // The pause map uses exactly the same projection as the start screen.
-// Pins on this map point to boarding areas, not lift exits.
+// Route pins indicate boarding areas. Teleport pins indicate departures.
 export function largeMap(canvas, atlas, r, route, target, items, partner, view) {
   const w = canvas.clientWidth, h = canvas.clientHeight
   const ctx = canvas.getContext('2d')
   const project = view.projection(w, h)
   const pixel = ([e, n]) => project(...panorama(e, n, r.course.ground(e, n)))
   paint(canvas, atlas, ([u, v]) => project(u / 10000, v / 10000),
-    { zoom: view.zoom, [target.colour ? 'piste' : 'lift']: target.id })
+    { zoom: view.zoom, [target?.colour ? 'piste' : 'lift']: target?.id })
   for (const edge of route) {
     if (!edge.segments) ctx.setLineDash([5, 4])
     line(ctx, edge.points, pixel, 'white', 5)
@@ -113,10 +113,11 @@ export function largeMap(canvas, atlas, r, route, target, items, partner, view) 
     marker(ctx, x, y, false, 4.3)
     return { item, x, y }
   })
-  const [u, v] = pixel(target.from.point)
+  const destination = target && pixel(target.from.point)
   // Two Prorel stages share one station. Keep transfer numbers legible
   // beside the player and draw a leader back to the exact boarding point.
-  const occupied = [pixel([r.x, r.s]), [u, v]]
+  const occupied = [pixel([r.x, r.s])]
+  if (destination) occupied.push(destination)
   if (partner) occupied.push(pixel([partner.x, partner.s]))
   let number = 0
   for (const edge of route) {
@@ -147,15 +148,18 @@ export function largeMap(canvas, atlas, r, route, target, items, partner, view) 
     ctx.font = 'bold 12px "Inter Variable", sans-serif'
     ctx.fillText(String(++number), x, y + 4)
   }
-  marker(ctx, u, v, true, 6)
-  ctx.font = 'bold 14px "Inter Variable", sans-serif'
-  ctx.textAlign = u < w / 2 ? 'left' : 'right'
-  ctx.strokeStyle = '#122644'
-  ctx.lineWidth = 4
-  const dx = u + (u < w / 2 ? 13 : -13)
-  ctx.strokeText(target.name, dx, v + 5)
-  ctx.fillStyle = 'white'
-  ctx.fillText(target.name, dx, v + 5)
+  if (destination) {
+    const [u, v] = destination
+    marker(ctx, u, v, true, 6)
+    ctx.font = 'bold 14px "Inter Variable", sans-serif'
+    ctx.textAlign = u < w / 2 ? 'left' : 'right'
+    ctx.strokeStyle = '#122644'
+    ctx.lineWidth = 4
+    const dx = u + (u < w / 2 ? 13 : -13)
+    ctx.strokeText(target.name, dx, v + 5)
+    ctx.fillStyle = 'white'
+    ctx.fillText(target.name, dx, v + 5)
+  }
   function show(rider, color) {
     const [x, y] = pixel([rider.x, rider.s])
     const [a, b] = pixel([rider.x + 5 * Math.sin(rider.heading), rider.s + 5 * Math.cos(rider.heading)])

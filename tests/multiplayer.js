@@ -125,9 +125,17 @@ async function pair(staticCopy = false) {
     await guest.click('#board')
     await guest.waitForFunction(() => window.readLine().exit === 'hub/return')
     for (const r of await both(read)) assert.equal(r.leg, 1)
+    await guest.keyboard.press('l')
+    await guest.click('#map-teleport')
+    await guest.fill('#lift-search', 'Yret')
+    await guest.click('[data-lift="monetier/yret"]')
+    await guest.waitForFunction(() => window.readLine().exit === 'monetier/yret-crest')
+    await host.waitForFunction(() => document.querySelector('#duel-mark').textContent === 'Rouge Yret')
+    assert.equal((await read(host)).leg, 1)
+    assert.equal((await read(guest)).leg, 2)
     console.log(
       staticCopy ? 'SharedWorker' : 'WebSocket',
-      'two independent boardings, partner HUD and shared start passed',
+      'independent boardings, teleport, partner HUD and shared start passed',
     )
     await back()
     if (staticCopy) return

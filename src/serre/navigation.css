@@ -23,7 +23,31 @@ body:not([data-run='explore']) :is(#guide,#board),
 }
 #guide:hover {background:#0d1d32}
 #guide svg {color:#ff8355}
+#guide span {min-width:0;overflow-wrap:anywhere}
 #guide small {display:block;font-weight:550;margin-top:3px;color:#c0d3eb}
+#guide small.pinned {color:#ffd26e}
+#map-feedback {
+  position:fixed;
+  left:50%;
+  top:calc(clamp(78px,17vh,150px) + env(safe-area-inset-top));
+  transform:translateX(-50%);
+  background:#10233ef2;
+  padding:12px 19px;
+  border-radius:14px;
+  box-shadow:0 6px 26px #07162a38;
+  text-align:center;
+  width:max-content;
+  max-width:90vw;
+  font-size:17px;
+  animation:map-arrival .18s ease-out;
+}
+#map-feedback b::before {content:'✓';margin-right:8px;color:#80ebc8}
+#map-feedback small:not(:empty) {display:block;font-size:13px;font-weight:550;margin-top:4px;color:#dce8fa}
+@keyframes map-arrival {from {opacity:0;translate:0 -6px}}
+@media (max-width:740px), (max-height:480px) {
+  #map-feedback {font-size:14px;padding:10px 12px;top:calc(26dvh + env(safe-area-inset-top))}
+  #map-feedback small:not(:empty) {font-size:12px}
+}
 #board {
   left:50%;
   bottom:calc(108px + env(safe-area-inset-bottom));
@@ -56,7 +80,26 @@ body:not([data-run='explore']) :is(#guide,#board),
 #map-title {font:var(--display);font-size:38px;text-transform:uppercase}
 #map-close {width:38px;height:38px;font-size:30px;border-radius:50%;background:#ffffff1a}
 #resort-tools {display:flex;align-items:center;gap:12px;margin-left:auto}
-#resort-zoom {display:flex;background:#0a1a2e;border-radius:12px;overflow:hidden}
+#map-action, #resort-zoom {display:flex;background:#0a1a2e;border-radius:12px;overflow:hidden}
+#map-action {padding:4px;gap:3px}
+#map-action button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  background:transparent;
+  border-radius:9px;
+  height:32px;
+  padding:0 12px;
+  transform:none;
+  transition:none;
+}
+#map-action svg {width:17px}
+#map-action button[aria-pressed=false]:hover {background:#294160}
+#map-route[aria-pressed=true] {color:#122644;background:white}
+#map-teleport[aria-pressed=true] {background:#cc4312}
+#map-teleport[aria-pressed=true] svg {fill:currentColor}
+#resort-tools button:focus-visible {outline:2px solid #78c5ff;outline-offset:-3px}
 #resort-zoom button {
   display:grid;
   place-items:center;
@@ -80,7 +123,29 @@ body:not([data-run='explore']) :is(#guide,#board),
   min-width:0;
   touch-action:none;
 }
-#resort-map canvas, #connections {grid-area:2/1}
+#resort-map canvas, #connections, #map-hint {grid-area:2/1}
+#map-hint {
+  position:relative;
+  align-self:start;
+  justify-self:center;
+  padding:7px 12px;
+  margin:8px;
+  border-radius:12px;
+  background:#10233eeb;
+  font-size:13px;
+  text-align:center;
+  pointer-events:none;
+}
+#map-hint::before {
+  content:'';
+  display:inline-block;
+  width:8px;
+  height:8px;
+  margin-right:7px;
+  border:2px solid white;
+  border-radius:50%;
+  vertical-align:-1px;
+}
 #connections {
   display:flex;
   counter-reset:transfer;
@@ -192,22 +257,45 @@ body:not([data-run='explore']) :is(#guide,#board),
   #resort-map header label {font-size:12px;gap:5px;margin-right:8px;white-space:nowrap}
   #resort-map section {gap:8px}
 }
-@media (max-width:660px) {
+@media (max-width:850px) and (min-width:540px) {
+  #map-title {font-size:clamp(23px,3.8vw,32px)}
+  #resort-map header label {margin-inline:12px}
+}
+@media (max-width:740px) {
+  #map-action svg {display:none}
+  #resort-tools {gap:8px}
+  #map-action button {padding:0 9px}
+  #map-hint {font-size:12px;padding:5px 8px;margin:5px}
+}
+@media (max-width:650px) and (min-width:540px), (max-width:539px) and (orientation:landscape) {
+  #map-title {position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+  #resort-tools {margin-left:0;margin-right:auto}
+}
+@media (max-width:539px) and (orientation:portrait) {
   #resort-map header {flex-wrap:wrap;row-gap:8px}
   #resort-map header label {margin-left:auto}
   #resort-tools {order:1;width:100%;justify-content:space-between}
 }
 @media (max-width:370px), (max-height:480px) {
   #resort-zoom button {width:34px;height:34px}
+  #map-action button {height:28px;padding:0 8px;font-size:13px}
+  #map-action {padding:3px}
 }
 @media (max-width:740px) and (orientation:portrait) {
-  #resort-map[open] {grid-template-rows:auto minmax(0,.9fr) minmax(264px,1.1fr)}
+  #resort-map[open] {grid-template-rows:auto minmax(0,.9fr) minmax(218px,1.1fr)}
   #resort-map[open]:has(#connections:not(:empty)) {grid-template-rows:auto minmax(0,.9fr) auto minmax(210px,1.1fr)}
   #connections {grid-area:3/1;margin:0;max-width:100%;background:#0a1a2e}
 }
 @media (max-width:370px) {
   #map-title {font-size:18px}
   #map-close {width:32px;height:32px;font-size:26px}
+}
+@media (max-width:539px) and (orientation:landscape), (max-width:740px) and (max-height:640px) {
+  #resort-map {width:96vw;height:94dvh;padding:10px}
+  #resort-map[open] {gap:7px}
+  #resort-map header label {margin-inline:8px;font-size:12px}
+  #resort-map section {gap:6px}
+  #map-hint {font-size:11px;padding:4px 6px;margin:4px}
 }
 @media (max-height:400px) {
   #resort-map section {gap:6px}

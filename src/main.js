@@ -54,6 +54,7 @@ let r,
   soloShift,
   switchStance = false,
   lift = 0,
+  teleport = 0,
   dine = false,
   recover = false,
   jump = false,
@@ -79,7 +80,7 @@ function stopInput() {
   if (!match) accumulator = 0
   last = performance.now()
 }
-const guide = navigation($('#route-map'), () => r, stopInput)
+const guide = navigation($('#route-map'), () => r, stopInput, destination => { teleport = destination })
 const lookout = panorama(() => r, stopInput)
 const lunch = lunchTable(() => { dine = true }, audio.serve)
 const showPiste = pisteDisplay($('#piste'))
@@ -136,6 +137,7 @@ function clearControls() {
   switchStance = false
   jump = false
   lift = 0
+  teleport = 0
   dine = false
   recover = false
   grab = false
@@ -742,6 +744,7 @@ function readControls() {
     brake: (back || !!pointer?.brake || lookout.isOpen() || guide.isOpen()) && !r.air,
     jump,
     lift,
+    teleport,
     dine,
     recover,
     switchStance,
@@ -759,6 +762,7 @@ function afterTick() {
   switchStance = false
   jump = false
   lift = 0
+  teleport = 0
   dine = false
   recover = false
 }

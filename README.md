@@ -1,10 +1,15 @@
 # 3D Serre Che
 
-Ski, snowboard or ride a snowmobile in Serre Chevalier. Pick a starting point in Explore. Follow the marked pistes and switch lines at junctions. Press **L** for the lift map and **E** at a station to take the lift instantly. Race through gates, go for a personal best or land a freestyle combo on the Luc Alphand descent.
+Ski, snowboard or ride a snowmobile in Serre Chevalier. **Explore** lets you roam all four sectors for as long as you like. Press **E** at a station to take the lift instantly. **Freeride** times a single 4.3 km descent to Chantemerle via Luc Alphand. Choose **Race** for gates or **Freestyle** for tricks.
+
+Open the resort map with **L** or the upper-left button. Zoom with the wheel, pinch or **+** and **−**. Drag to pan and press **0** to see the whole resort.
+
+- **Route** sets directions to a lift base, piste start or L’Échaillon. Follow the white line on the minimap.
+- **Teleport** moves you to a lift top, a point on a marked piste or the restaurant terrace. Your ski day continues. Press **R** to return to your last start.
 
 Press **V** to identify the summits. Search for **Échaillon** to start above the terrace, coast down and press **E** to [order lunch](docs/serre/lunch.md). [Multiplayer](docs/serre/multiplayer.md) lets two riders explore together or race.
 
-Pause to see your ski day. Turn on **Unvisited** in the lift map to find new pistes and lifts.
+Pause to see your ski day. Turn on **Unvisited** in the map to find new pistes and lifts.
 
 For a [24 km round trip](docs/serre/README.md#crossing-all-four-sectors), start at **Prorel 1**, press **L** and choose **Bachas**. The map numbers your connecting lifts in order. At the top of Bachas choose **Prorel 1** for the return.
 

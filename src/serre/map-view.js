@@ -81,5 +81,8 @@ export function mapView(canvas, redraw, hover, select) {
     zoom = 1
     canvas.style.cursor = ''
   }
-  return { projection, reset, key, get zoom() { return zoom } }
+  function location(u, v, w, h) {
+    return [(u / w - x) / zoom, (v / h - y) / zoom, w * zoom, h * zoom]
+  }
+  return { projection, location, reset, key, get zoom() { return zoom } }
 }

@@ -214,6 +214,16 @@
       <header>
         <h2 id="map-title">Serre Chevalier</h2>
         <div id="resort-tools">
+          <div id="map-action" role="group" aria-label="Map action">
+            <button id="map-route" aria-pressed="true" title="Pin directions">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h10a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10"/></svg>
+              Route
+            </button>
+            <button id="map-teleport" aria-pressed="false" title="Move to a lift top, a piste or L’Échaillon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8z"/></svg>
+              Teleport
+            </button>
+          </div>
           <div id="resort-zoom" role="group" aria-label="Map zoom">
             <button id="resort-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
             <button id="resort-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
@@ -227,9 +237,10 @@
       </header>
       <canvas width="1080" height="800" aria-label="Piste map"></canvas>
       <ol id="connections" aria-label="Connecting lifts"></ol>
+      <div id="map-hint" hidden></div>
       <section>
         <div id="map-filter">
-          <button id="show-lifts" aria-pressed="true">Lifts <small></small></button>
+          <button id="show-lifts" aria-pressed="true"><span>Lifts</span> <small></small></button>
           <button id="show-pistes" aria-pressed="false">Pistes <small></small></button>
         </div>
         <input type="search" id="lift-search" placeholder="Find a lift" aria-label="Find a lift" />
@@ -362,6 +373,7 @@
         <div id="piste" hidden><span role="img"></span><span></span></div>
       </div>
       <canvas id="route-map" width="400" height="360" aria-hidden="true"></canvas>
+      <output id="map-feedback" hidden><b></b><small></small></output>
       <button id="guide" title="Open resort map (L)" aria-haspopup="dialog" aria-controls="resort-map">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15m8-12v15"/></svg>
         <span><b></b><small></small></span>
