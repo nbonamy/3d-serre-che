@@ -1,14 +1,59 @@
 {
   "landmarks": [
     {"name":"Pic de l’Yret","type":"summit","at":[-4755,2610]},
-    {"name":"Le Flocon","type":"hut","at":[-3944,4316]},
-    {"name":"Le Peyra Juana","type":"hut","at":[-2831,5746]},
-    {"name":"Halte de Pré Chabert","type":"hut","at":[-3234,6746]},
-    {"name":"Le Monêtier-les-Bains","type":"village","at":[-3223,6968]}
+    {"name":"Le Flocon","type":"hut","model":"flocon","at":[-3948,4318],"front":83,"clearance":29},
+    {"name":"Le Peyra Juana","type":"hut","model":"peyra","at":[-2829,5746],"front":154,"clearance":18},
+    {"name":"Halte de Pré Chabert","type":"hut","model":"halte","at":[-3246,6750],"front":192,"clearance":50},
+    {"name":"Le Monêtier-les-Bains","type":"village","model":"bourg","at":[-3223,6968],"front":180}
+  ],
+  "features": [
+    {"model":"relay","at":[-4570.5,2745.2],"front":136,"clearance":7},
+    {"model":"cabane","at":[-4633,2660],"front":113,"clearance":7},
+    {"model":"mast","at":[-4966,3883],"front":133,"clearance":7},
+    {"model":"grouse","at":[-4763,3706],"front":166,"clearance":8},
+    {"model":"cabane","at":[-4727,3675],"front":322,"clearance":7},
+    {"model":"cabane","at":[-3573,2740],"front":255,"width":12,"depth":6},
+    {"model":"cabane","at":[-4047,4146],"front":66,"width":7,"depth":6,"clearance":11},
+    {"model":"cabane","at":[-3937,4134],"front":255,"clearance":11},
+    {"model":"lookout","at":[-3850,4295],"front":231},
+    {"model":"booth","at":[-3863,4387],"front":15,"clearance":7},
+    {"model":"chapka","name":"La Chapka","at":[-3899,4421],"front":146,"clearance":22},
+    {"model":"horsSac","name":"Salle hors sac","at":[-3883,4411],"front":56,"clearance":8},
+
+    {"model":"depot","at":[-3062,4980],"front":172,"clearance":32},
+    {"model":"cabane","at":[-3217,5317],"front":20,"width":4.3,"clearance":6},
+    {"model":"cabane","at":[-2970,5479],"front":37,"clearance":6},
+    {"model":"annex","at":[-2793,5734],"front":144,"clearance":9},
+    {"model":"michel","at":[-2852,5786],"front":213,"clearance":13},
+    {"model":"turbine","at":[-4514,6393],"front":51,"clearance":14},
+
+    {"model":"cabane","at":[-3451,6586],"front":142,"width":7,"depth":5,"clearance":8},
+    {"model":"cabane","at":[-3321,6719],"front":191,"width":6,"school":true,"clearance":9},
+    {"model":"board","at":[-3237,6667],"front":10,"clearance":5},
+    {"model":"groomer","at":[-3150,6724],"front":233,"clearance":8},
+    {"model":"sagnes","at":[-3320,6792],"front":180,"clearance":48},
+    {"model":"maisons","at":[-3075,6822],"front":141,"width":21.6,"depth":10.9,"eave":8.8,"balcony":true,"clearance":15},
+    {"model":"maisons","at":[-3067,6853],"front":128,"width":21.7,"depth":11,"eave":11.2,"balcony":true,"clearance":15},
+
+    {"model":"bridge","name":"Les Grands Bains","at":[-3497,6987],"front":188,"clearance":16},
+    {"model":"bains","at":[-3467,7052],"front":180,"clearance":59},
+    {"model":"andre","at":[-3245,7082],"front":287},
+    {"model":"pierre","at":[-3351,7210],"front":207,"clearance":18,"distant":true},
+    {"model":"assomption","at":[-3356,7281],"front":206,"clearance":25,"distant":true},
+    {"model":"maisons","at":[-3459.7,7157.5],"front":208,"width":42,"depth":15.7,"eave":12.6,"balcony":true,"clearance":25},
+    {"model":"maisons","at":[-3356,7144],"front":158,"width":26.8,"depth":11.3,"eave":9.1,"clearance":17},
+    {"model":"maisons","at":[-3326,7173],"front":215,"width":34.9,"depth":13.6,"eave":10,"clearance":21},
+    {"model":"maisons","at":[-3416,7240],"front":197,"width":29.2,"depth":12.8,"eave":8,"clearance":18},
+    {"model":"maisons","at":[-3329,7244],"front":207,"width":24.4,"depth":8.8,"eave":9.8,"clearance":15},
+    {"model":"maisons","at":[-3316,7263],"front":220,"width":21.1,"depth":13.8,"eave":10.1,"balcony":true,"clearance":15}
   ],
   "villages": [
     [-3782,6781,42],
     [-3220,7046,100],
-    [-2793,6699,55]
+    [-2793,6699,55],
+    [-3362,7234,108],
+    [-3540,7162,67],
+    [-3080,6863,63],
+    [-3042,7163,86]
   ]
 }
