@@ -86,3 +86,20 @@ test('fixed size models and wakes move to the new sector without mutating either
   }
   assert.ok(active > 500)
 })
+
+test('entering a junction never creates a new group just ahead of the player', () => {
+  const view = cast(course, 7)
+  const player = start('explore', course, 'skis')
+  const steer = driver(graph, outbound)
+  const seen = new Set()
+  for (let frame = 0; frame < 820; frame++) {
+    for (const r of view(player, null, false, false, player.time)) {
+      if (frame && !seen.has(r.id)) {
+        const ahead = (r.x - player.x) * Math.sin(player.heading) + (r.s - player.s) * Math.cos(player.heading)
+        assert.ok(r.distance > 30 || ahead < r.distance * 0.81 || r.travelled > 4, r.line)
+      }
+      seen.add(r.id)
+    }
+    for (let j = 0; j < 4; j++) advance(player, steer(player))
+  }
+})

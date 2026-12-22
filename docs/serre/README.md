@@ -2,6 +2,14 @@
 
 The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
 
+## Piste traffic
+
+Explore shares the snow with skiers and snowboarders in all four sectors. Watch for friends waiting at the edge, classes in bright bibs and faster riders passing on open stretches. Freeride, Race and Freestyle stay clear. Visitors never change your physics, route, piste label, scores or lift prompts.
+
+The [traffic schedules](../../src/serre/traffic.js) follow named ski edges and short learning slopes. Use the same graph and terrain when adding a piste. For a practice slope that continues beyond a surface lift’s first exit edge, add its continuation in `practiceRuns`. Keep transfer lanes and boarding pens clear.
+
+The [crowd renderer](../../src/serre/crowd.js) picks up to 15 nearby riders in HDR and nine in Basic. The closest moving riders leave tracks and spray. Solo rides get a fresh seed when the scene loads. Multiplayer uses the shared simulation tick and a common seed. Each browser handles visibility and passing locally, so the room sends no extra rider data.
+
 ## Resort map
 
 Click anywhere on the upper-left button or press **L**. Use **+**, **−**, the wheel or a two-finger pinch to zoom. Drag to pan. Press **0** or the fit button for the whole valley.
@@ -77,6 +85,7 @@ npm ci
 npm run dev
 npm run validate -- briancon --full
 node --test tests/serre/briancon/*.test.js
+node --test tests/serre/traffic.test.js tests/serre/crowd.test.js
 npm run validate
 npm run validate -- --full
 npm test
@@ -106,7 +115,7 @@ The loop runs in a separate build on an ephemeral loopback port with read-only p
 
 The repeated loop checks Chromium’s retained JavaScript heap and backing storage at the same summit after each lap. It does not measure video memory. `--snow` switches weather and `--basic` forces the fallback renderer.
 
-`npm run endurance` runs the 120 Hz physics in Node without rendering. A driver steers, brakes and tucks, passes queues and takes specific lifts at their entrances. It starts one fresh day per ride at the Serre Chevalier summit and keeps the same world and rider until they return. The check requires at least four simulated hours, every named piste on the live display, every lift, a safe landing at each exit, no recovery action, and every section observed across skis, board and snowmobile. Repeated descents count toward the skier’s distance. The length of a day is independent of the resort’s published piste kilometres.
+`npm run endurance` runs the 120 Hz physics in Node without rendering. A driver steers, brakes and tucks, passes queues and takes specific lifts at their entrances. It starts one fresh day per ride at the Serre Chevalier summit and keeps the same world and rider until they return. Every half second it checks the nearby visitors for terrain contact, space around the player and the renderer’s rider limit. The check requires at least four simulated hours, every named piste on the live display, every lift, a safe landing at each exit, no recovery action, and every section observed across skis, board and snowmobile. Repeated descents count toward the skier’s distance. The length of a day is independent of the resort’s published piste kilometres.
 
 `npm run day` drives that full ski itinerary in Chromium on skis. Playwright advances the clock by 100 ms per frame, steers with real key events, pins each boarding area on the map and presses **E** at the station. It checks the live name and grade, grounded exits, cumulative time, renderer and retained JS memory. Allow tens of minutes depending on the GPU. Screenshots of every unique boarding and exit go to `.check/day/`. Use `--traverse` for the shorter two-pin circuit above, or `--basic` with either route.
 

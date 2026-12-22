@@ -47,22 +47,33 @@ function pass(r, others, previous, dt) {
 // Matching bibs have their own slots so a class can enter as a group.
 export function cast(course, seed) {
   const local = traffic(course, seed)
-  let prior = new Map(), last = -1
+  let prior = new Map(), last = -1, leg
   return (player, other, basic, lookout, time) => {
     const { x, s, heading } = player
     const east = sin(heading), north = cos(heading)
     const nearby = local(x, s, time)
     const dt = time - last
-    if (dt < 0 || dt > 0.5) prior.clear()
+    const reset = dt < 0 || dt > 0.5 || leg !== player.leg
+    if (reset) prior.clear()
     last = time
+    leg = player.leg
     const others = other ? [player, other] : [player]
     for (const r of nearby.slice().sort((a, b) => a.speed - b.speed)) {
-      pass(r, others, prior.get(r.id), dt)
+      const previous = prior.get(r.id)
+      // Some side pistes begin midway down a visible run. Skip a new
+      // arrival at that junction if it would appear right in front of us.
+      if (previous?.skip || (!reset && !previous && r.travelled < 6 && r.distance < 48 &&
+        (r.x - x) * east + (r.s - s) * north > 1)) {
+        r.skip = true
+        continue
+      }
+      pass(r, others, previous, dt)
       others.push(r)
     }
     const people = []
     const used = new Set()
     for (const r of nearby) {
+      if (r.skip) continue
       const dx = r.x - x, ds = r.s - s
       const ahead = east * dx + north * ds, aside = north * dx - east * ds
       if (basic && r.distance > 76) continue

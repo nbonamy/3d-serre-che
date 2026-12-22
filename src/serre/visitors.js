@@ -147,6 +147,6 @@ export function visitor(b, index, ride, lesson) {
       place(part.sleeve, segment(l.shoulder, l.elbow))
       place(part.cuff, segment(l.elbow, l.hand))
     }
-    return body.spread * scale
+    if (skis) return body.spread * scale
   }
 }

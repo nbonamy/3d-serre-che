@@ -123,7 +123,7 @@ test('learners follow a single line behind the instructor on an easy piste', () 
   for (const edge of graph.edges.values()) {
     if (edge.sign?.[2] !== 'green') continue
     const riders = crowd(...edge.from.point, 13)
-    for (const r of riders) if (r.lesson === 'instructor') {
+    for (const r of riders) if (r.lesson === 'instructor' && graph.edges.get(r.line).sign) {
       const group = riders.filter(p => p.id.startsWith(r.id.slice(0, -1))).sort((a, b) => b.travelled - a.travelled)
       if (group.length === 4) cls.push(group)
     }
@@ -137,4 +137,69 @@ test('learners follow a single line behind the instructor on an easy piste', () 
       assert.ok(Math.hypot(p.x - leader.x, p.s - leader.s) > 2)
     }
   }
+})
+
+test('a skier pulls over, waits for a friend on the shoulder and pushes off again', () => {
+  const crowd = traffic(course, 21)
+  const { x, s } = look('hub/approach', 66)
+  let rest
+  for (let t = 0; t < 180 && !rest; t++) {
+    rest = crowd(x, s, t).find(r => r.waiting && r.travelled && r.line === 'hub/approach')
+    if (!rest) continue
+    const at = graph.locate(rest.x, rest.s)
+    assert.ok(at.distance > at.edge.width * 0.32)
+    assert.ok(!graph.boarding(rest.x, rest.s))
+    const get = time => crowd(x, s, time).find(r => r.id === rest.id)
+    const entering = get(t - 6), leaving = get(t + 6)
+    assert.ok(entering.speed && leaving.speed)
+    assert.ok(entering.travelled < rest.travelled && leaving.travelled > rest.travelled)
+    const partner = crowd(x, s, t + 6).find(r => r.id === rest.id.slice(0, -1) + '1')
+    assert.ok(partner && Math.hypot(partner.x - leaving.x, partner.s - leaving.s) < 25)
+    for (let i = -59; i <= 60; i++) {
+      const a = get(t + (i - 1) / 10), b = get(t + i / 10)
+      assert.ok(Math.hypot(b.x - a.x, b.s - a.s) < 2)
+      assert.ok(Math.cos(b.heading - a.heading) > 0.9)
+    }
+  }
+  assert.ok(rest)
+})
+
+test('practice lifts have slow pupils on their unmarked slopes, clear of the queues', () => {
+  const crowd = traffic(course, 71)
+  for (const id of ['briancon/pra-long-tow', 'briancon/pitchounets-low', 'chantemerle/pre-ratier-east',
+    'chantemerle/ratier-carpet', 'villeneuve/mickey-exit', 'villeneuve/aravet-2-exit', 'monetier/ecole-slope']) {
+    const edge = graph.edges.get(id)
+    assert.equal(edge.sign, null)
+    let lessons = 0
+    for (let t = 0; t < 60; t++) {
+      const group = crowd(...edge.from.point, t).filter(r => r.line === id)
+      for (const r of group) {
+        if (r.lesson === 'pupil') lessons++
+        assert.ok(r.speed <= 7, id + ' ' + r.speed)
+        assert.ok(!graph.boarding(r.x, r.s), id)
+      }
+    }
+    assert.ok(lessons > 0, id)
+  }
+})
+
+test('the Aravet 2 instructor turns across the slope and stays visible before the pen', () => {
+  const local = traffic(course, 71)
+  const { x, s } = look('villeneuve/aravet-2-exit')
+  const school = local(x, s, 0).filter(r => r.line === 'villeneuve/aravet-2-exit' && r.lesson)
+  assert.ok(school.length >= 2)
+  let stopped = 0
+  for (const { id } of school) {
+    for (let frame = 1; frame <= 85; frame++) {
+      const skier = local(x, s, frame / 10).find(r => r.id === id)
+      assert.ok(skier, 'lost ' + id + ' after ' + frame / 10)
+      assert.ok(!graph.boarding(skier.x, skier.s))
+      if (skier.waiting) {
+        const at = graph.locate(skier.x, skier.s)
+        assert.ok(at.distance >= at.edge.width * 0.3)
+        stopped++
+      }
+    }
+  }
+  assert.ok(stopped > 20)
 })

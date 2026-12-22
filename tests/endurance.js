@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { advance, dt, start } from '../src/run.js'
 import { openCourse } from '../src/serre/course.js'
+import { cast } from '../src/serre/crowd.js'
 import { logFor } from '../src/serre/ski-day.js'
 import { skiDay } from './serre/day.js'
 import { catalog, network, terrain } from './serre/data.js'
@@ -15,6 +16,9 @@ const observed = new Set()
 
 function day(ride) {
   const r = start('explore', course, ride)
+  const basic = ride === 'sled'
+  const visitors = cast(course, 2026)
+  const sectors = new Set()
   const pistes = new Set(),
     boardings = new Set()
   let ticks = 0,
@@ -26,6 +30,19 @@ function day(ride) {
     const [e, n] = lift.from.point
     for (let frame = 0; ; frame++) {
       const input = steer(r)
+      // Sample the visible crowd every half second of the same ski day,
+      // including the first frame after each instant lift.
+      if (frame % 5 === 0) {
+        const people = visitors(r, null, basic, false, r.time)
+        assert.ok(people.length <= (basic ? 9 : 15))
+        assert.equal(new Set(people.map(p => p.slot)).size, people.length)
+        for (const p of people) {
+          assert.ok(Math.hypot(p.x - r.x, p.s - r.s) > 1.25)
+          assert.ok(Number.isFinite(p.heading) && Number.isFinite(p.speed))
+          assert.equal(p.y, terrain.sample(p.x, p.s))
+          sectors.add(graph.edges.get(p.line).sector)
+        }
+      }
       const close = Math.hypot(e - r.x, n - r.s) < 6.7 && input.left < 12
       if (close && !r.air && graph.boarding(r.x, r.s, lift.id) === lift) break
       if (frame > 10 * limit || input.deviation > 45 || r.travelled - begin > limit)
@@ -73,6 +90,7 @@ function day(ride) {
   assert.equal(graph.edges.get(r.exit).from, head)
   assert.ok(Math.abs(ticks * dt - r.time) < 1e-5)
   assert.ok(r.time >= 14400)
+  assert.deepEqual(sectors, new Set(Object.keys(catalog.sectors)))
   assert.deepEqual(boardings, new Set(Object.keys(catalog.lifts)))
   assert.deepEqual(pistes, new Set(Object.keys(graph.pistes)))
   const log = logFor(r)
