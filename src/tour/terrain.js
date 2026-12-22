@@ -15,6 +15,13 @@ const steps = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
 const faceCount = 6 * cells * cells
 const rimCount = faceCount * 0.75
 
+export function terrainEnd(tracks) {
+  return {
+    vertex: tracks * stripVertices + vertices * steps.length,
+    first: tracks * stripIndices + faceCount + rimCount * (steps.length - 1),
+  }
+}
+
 // Keep the skyline of a surveyed peak independent of the moving coarse
 // grids. Submerge the rim in the outer terrain to hide the join.
 function summit(b, terrain) {

@@ -4,7 +4,7 @@ const { sin, cos, floor, hypot, min } = Math
 
 // Fill overlapping neighbourhoods only once. The spacing depends on
 // distance to the entire run, so trees don't move as the camera passes.
-function patches(c) {
+export function patches(c) {
   const tiles = new Map()
   for (let i = 0; i < c.terrain.stations.length; i += 7) {
     const [e, n, , , width] = c.terrain.stations[i]
@@ -21,7 +21,7 @@ function patches(c) {
 }
 
 // Keep a clearing beneath lift lines, including both return ropes.
-function clearings(c) {
+export function clearings(c) {
   const grid = new Set()
   const key = (e, n) => floor(e / 8) * 65536 + floor(n / 8)
   for (const l of c.lifts) {
@@ -41,13 +41,12 @@ function clearings(c) {
   return (e, n) => grid.has(key(e, n))
 }
 
-export function forest(b, c) {
+export function forest(b, c, tiles = patches(c), clear = clearings(c)) {
   const positions = [],
     uv = [],
     colours = [],
     idx = []
   const { sample, treeline } = c.terrain
-  const clear = clearings(c)
   const rand = b.random
   const size = c.settings.treeSize ?? 1
   function vertex(x, y, z, u, v, light) {
@@ -97,7 +96,7 @@ export function forest(b, c) {
       )
     }
   }
-  for (const tile of patches(c)) {
+  for (const tile of tiles) {
     const count = tile.d < 72 ? 11 : tile.d < 138 ? 7 : tile.d < 232 ? 5 : 3
     const step = 64 / count
     for (let j = 0; j < count; j++)
@@ -123,4 +122,5 @@ export function forest(b, c) {
   g.setIndex(idx)
   b.emit(g, [1, 1, 1, 22])
   g.attributes.pigment.array.set(colours)
+  return true
 }
