@@ -38,7 +38,9 @@ export function openCourse(network, grid, departure) {
   function place(r, edge = start, liftNumber = 0, offset = 0) {
     const side = r.lane ?? 0
     const { e: east, n: north } = edge.at(offset)
-    const target = edge.at(offset + 22)
+    // A landing midway through a hairpin needs a shorter sight line
+    // than a lift apron so the rider faces into the bend.
+    const target = edge.at(offset + (offset ? 12 : 22))
     const heading = Math.atan2(target.e - east, target.n - north)
     const x = east + side * Math.cos(heading), s = north - side * Math.sin(heading)
     const y = sample(x, s)

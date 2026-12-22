@@ -21,12 +21,12 @@ export function travelMap(network, sample) {
     restaurant = { ...network.restaurant, teleport: add(approach, Math.floor(approach.length - 14)) }
   }
 
-  // Sample only marked centre lines. Leave some snow before the next
-  // junction so the rider faces along the chosen piste after landing.
+  // Start inside each named branch, clear of the shared fork. Leave
+  // enough snow ahead for a stable heading before the next junction.
   const snow = []
   for (const edge of network.edges.values()) {
     if (!edge.piste) continue
-    for (let offset = 0; offset < edge.length - 10; offset += 8) {
+    for (let offset = 4; offset < edge.length - 8; offset += 8) {
       const { e, n } = edge.at(offset)
       const [u, v] = panorama(e, n, sample(e, n))
       snow.push({ u, v, teleport: add(edge, offset) })

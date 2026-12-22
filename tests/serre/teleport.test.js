@@ -99,3 +99,23 @@ test('only registered map destinations are accepted', () => {
     assert.equal(r.exit, course.departure)
   }
 })
+
+test('every piste landing keeps its name through the first tick in solo and both multiplayer lanes', () => {
+  const r = start('explore', course, 'sled')
+  const runs = new Set()
+  for (let teleport = 1; travel.destination(teleport); teleport++) {
+    const { edge } = travel.destination(teleport)
+    if (!edge.piste) continue
+    for (const lane of [0, -1.17, 1.17]) {
+      r.lane = lane
+      advance(r, { teleport })
+      assert.equal(r.y, terrain.sample(r.x, r.s))
+      advance(r, {})
+      assert.equal(g.edges.get(r.line)?.piste, edge.piste, edge.id + ' at ' + r.exitAt + ' m, lane ' + lane)
+      assert.equal(r.label, r.line)
+      assert.equal(r.air, 0)
+    }
+    if (r.exitAt) runs.add(edge.piste)
+  }
+  assert.deepEqual(runs, new Set(Object.keys(g.pistes)))
+})
