@@ -1,10 +1,10 @@
 {
   "landmarks": [
     {"name":"Col de Méa","type":"summit","at":[-2621,633]},
-    {"name":"L’Aravet 2000","type":"hut","at":[786,1589]},
-    {"name":"Village de Fréjus","type":"village","at":[-966,2407]},
-    {"name":"Le Bez","type":"village","at":[268,3537]},
-    {"name":"Villeneuve","type":"village","at":[785,3970]}
+    {"name":"L’Aravet 2000","type":"hut","model":"aravet","at":[858,1578],"front":177,"clearance":30},
+    {"name":"Village de Fréjus","type":"village","model":"grange","at":[-982,2389],"front":140,"clearance":10,"w":7,"d":12,"h":8.4},
+    {"name":"Le Bez","type":"village","model":"bez","at":[247,3563],"front":220,"clearance":11},
+    {"name":"Villeneuve","type":"village","model":"villeneuve","at":[782,3986],"front":221,"clearance":11}
   ],
   "villages": [
     [-1020,2371,38],
@@ -12,5 +12,47 @@
     [786,4100,103],
     [863,3678,58],
     [1137,3675,66]
+  ],
+  "features": [
+    {"model":"timing","at":[804,1445],"front":186,"clearance":7},
+    {"model":"school","at":[803,1519],"front":155,"clearance":5},
+    {"model":"stone","at":[804,1526],"front":155,"clearance":5},
+    {"model":"cabane","name":"La Cabane","at":[778,1630],"front":180,"clearance":21},
+
+    {"model":"bivouac","name":"Le Bivouac","at":[-34,879],"front":200,"clearance":25},
+    {"model":"casse","at":[-43,953],"front":178,"clearance":8},
+    {"model":"lacets","at":[-846,1805],"front":190,"clearance":5},
+    {"model":"alpage","name":"L’Alpage","at":[-867,1843],"front":194,"clearance":19},
+    {"model":"mea","at":[-1648,1137],"front":326,"clearance":16},
+
+    {"model":"checkpoint","name":"DVA Check","at":[-23,1003],"front":219,"clearance":2},
+    {"model":"checkpoint","name":"DVA Check","at":[-1811,462],"front":125,"clearance":2},
+    {"model":"checkpoint","name":"DVA Check","at":[-3175,2381],"front":128,"clearance":2},
+    {"model":"patrol","at":[-3152,2401],"front":144,"clearance":12},
+    {"model":"service","at":[-3175,2334.5],"front":105,"clearance":6},
+    {"model":"service","at":[-3177.5,2343.5],"front":105,"clearance":7,"map":true},
+    {"model":"webcam","at":[-3136,2316],"front":180,"clearance":3},
+    {"model":"picnic","name":"Aire des Vallons","at":[-3145,2251],"front":45,"clearance":13},
+
+    {"model":"pimai","name":"Le Pi Maï","at":[-1101,2263],"front":210,"clearance":18},
+    {"model":"grange","at":[-1056,2261],"front":204,"clearance":11,"w":12.3,"d":8.5,"h":6.2},
+    {"model":"grange","at":[-1035,2232],"front":112,"clearance":9,"w":7.8,"d":7,"h":7.8},
+    {"model":"grange","at":[-1034,2278],"front":187,"clearance":11,"w":12.5,"d":9,"h":6.8},
+    {"model":"grange","at":[-1034,2347],"front":202,"clearance":10,"w":10.5,"d":9.5,"h":4.9},
+    {"model":"grange","at":[-1000,2381],"front":133,"clearance":10,"w":10,"d":9,"h":6.2},
+    {"model":"grange","at":[-983,2407],"front":146,"clearance":11,"w":11,"d":10,"h":7.3},
+    {"model":"chapel","at":[-1013,2390],"front":112,"clearance":6,"w":4.8,"d":7,"h":3.35,"cross":true},
+    {"model":"chapel","at":[-155,3261],"front":36,"clearance":8,"w":6.5,"d":8.2,"h":4,"cross":true},
+
+    {"model":"chapel","at":[346,3476],"front":137,"clearance":5,"w":4.2,"d":4.4,"h":3.05},
+    {"model":"saint-roch","at":[290,3627],"front":110,"clearance":14},
+    {"model":"touron","at":[271,3649],"front":225,"clearance":10},
+    {"model":"chazelay","name":"Le Chazelay","at":[575,3562],"front":158,"clearance":20},
+    {"model":"residence","at":[751,3674],"front":188,"clearance":26,"bend":1},
+    {"model":"residence","at":[857,3651],"front":160,"clearance":26,"bend":-1},
+    {"model":"chalet","at":[334,3982],"front":202,"clearance":15,"w":17,"d":16.5,"h":5.3},
+    {"model":"chalet","at":[328,3952],"front":206,"clearance":15,"w":17.4,"d":12.5,"h":6.2},
+    {"model":"chalet","at":[317,3935],"front":208,"clearance":15,"w":14.1,"d":15.8,"h":7.5},
+    {"model":"pontillas","name":"Off Piste","at":[322,4103],"front":213,"clearance":40}
   ]
 }
