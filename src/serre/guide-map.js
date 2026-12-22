@@ -48,6 +48,7 @@ export function miniMap(canvas, r, route, target) {
       0.7 * h - 0.62 * ((e - r.x) * sin + (n - r.s) * cos)]
   }
   ctx.save()
+  ctx.resetTransform()
   ctx.clearRect(0, 0, w, h)
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.beginPath()
