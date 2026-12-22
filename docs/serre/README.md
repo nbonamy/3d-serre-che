@@ -17,7 +17,7 @@ Each sector has three private directories. For example, Briançon owns only `pub
 | villeneuve | 30 | 21 | Forêt, Aravet, `hub/cucumelle` with Monêtier |
 | monetier | 17 | 12 | `hub/cucumelle` with Villeneuve |
 
-`hub/prorel` at [1927, −791] links the Rocher Blanc and Prorel unloading areas. `hub/cucumelle` at [−3154, 2368] links the Vallons and Cucumelle exits. Each side needs a route **to and from** its crossing. The central spine uses `hub/summit`, `hub/grand-serre`, `hub/eftanis`, `hub/foret-top`, `hub/draye`, `hub/genepi`, `hub/fork`, `hub/foret-link`, `hub/alpage`, `hub/marteau`, `hub/stade`, `hub/melezes`, `hub/aravet`, `hub/foret-base`, `hub/lievre`, `hub/oree`, `hub/pylones`, `hub/vallons`, `hub/champcella`, `hub/pylones-low`, `hub/chene`, `hub/ratier`, `hub/briance` and `hub/cable`. Read their positions from the foundation. Add branches to those nodes. Never duplicate a shared edge or the two core lifts.
+`hub/prorel` at [1927, −791] links the Rocher Blanc and Prorel unloading areas. `hub/cucumelle` at [−3154, 2368] links the Vallons and Cucumelle exits. Each side needs a route **to and from** its crossing. `hub/chene-aravet` at [1355.6, 1863.5] joins the bottom of Chêne to Route Aravet. The central spine uses `hub/summit`, `hub/grand-serre`, `hub/eftanis`, `hub/foret-top`, `hub/draye`, `hub/genepi`, `hub/fork`, `hub/foret-link`, `hub/alpage`, `hub/marteau`, `hub/stade`, `hub/melezes`, `hub/aravet`, `hub/foret-base`, `hub/lievre`, `hub/oree`, `hub/pylones`, `hub/vallons`, `hub/champcella`, `hub/pylones-low`, `hub/chene`, `hub/ratier`, `hub/briance` and `hub/cable`. Read their positions from the foundation. Add branches to those nodes. Never duplicate a shared edge or the two core lifts.
 
 ## Data
 
@@ -66,7 +66,7 @@ npm run loop -- --basic
 
 Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. The browser check needs Playwright Chromium. It uses a separate build, an ephemeral loopback port and read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
 
-A sector test can import `{ network, survey, terrain, catalog }` from `../data.js` and call `network(['briancon'])`. Only the chosen sector and foundation load. The isolated validator treats both outer crossings as entry and return points. Full integration starts only at the Serre Chevalier summit. Validation checks adjacency, provenance, coverage with `--full`, shared station tolerances, coordinates, approaches, climbs and reachability in both directions.
+A sector test can import `{ network, survey, terrain, catalog }` from `../data.js` and call `network(['briancon'])`. Only the chosen sector and foundation load. The isolated validator treats the three sector crossings as entry and return points. Full integration starts only at the Serre Chevalier summit. Validation checks adjacency, provenance, coverage with `--full`, shared station tolerances, coordinates, approaches, climbs and reachability in both directions.
 
 ## Sources and sync
 
