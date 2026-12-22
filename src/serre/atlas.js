@@ -38,6 +38,15 @@ export function paint(canvas, atlas, pixel, { classic, lift, piste, zoom = 1 } =
     ink('#f7fbffb8', width + 1.6)
     ink(grades[colour], width)
   }
+  if (zoom >= 1.6) {
+    ctx.setLineDash([1, 3 * width])
+    for (const points of atlas.parks ?? []) {
+      trace(points)
+      ink('white', width + 2.8)
+      ink('#7924ae', width + 1)
+    }
+    ctx.setLineDash([])
+  }
   for (const [id, points] of atlas.lifts) {
     trace(points)
     ink('#ffffffa6', width + 0.6)

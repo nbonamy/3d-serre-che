@@ -1,5 +1,5 @@
 import { writeFileSync, readFileSync } from 'node:fs'
-import { network, terrain } from '../../tests/serre/data.js'
+import { network, survey, terrain } from '../../tests/serre/data.js'
 import { panorama } from '../../src/serre/projection.js'
 
 // The setup screen is available before the player downloads any terrain.
@@ -38,6 +38,7 @@ writeFileSync(new URL('../../src/serre/starts.json', import.meta.url), '[\n' +
 const classic = JSON.parse(readFileSync(new URL('../../public/tour/alphand.json', import.meta.url)))
 const overview = {
   pistes: [...graph.edges.values()].filter(e => e.piste).map(e => [e.piste, e.sign[2], e.points.map(project)]),
+  parks: Object.values(survey.parks).filter(p => p.points).map(p => p.points.map(project)),
   lifts: [...graph.lifts.values()].map(l => [l.id, l.points.map(project)]),
   alphand: classic.line.map(project),
 }

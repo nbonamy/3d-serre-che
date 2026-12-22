@@ -17,7 +17,9 @@ The [piste map](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-i
 | Villeneuve | ENSA | Stade Aravet |
 | Monêtier | Chambran, Traverse Mioumiou | Stade du Monêtier |
 
-Each playable lift uses a different geometry. The remaining twelve survey records are retained for reference.
+Zoom in on the start map to see purple dots for FunnyCross, BoarderCross, EasyBoarder, MélèZone and two SnowPark lines. These are survey references on the open terrain. They have no dedicated park obstacles, directions or piste count.
+
+Each playable lift uses a different geometry. The remaining twelve lift records are retained for reference.
 
 | Sector | Survey keys and names | Reason for exclusion |
 | --- | --- | --- |

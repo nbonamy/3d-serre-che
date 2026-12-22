@@ -26,6 +26,16 @@ test('the Serre Chevalier extract separates geometry records from operator piste
   for (const id of ids) assert.ok(survey.lifts[id]?.points.length >= 2)
 })
 
+test('the zoomed panorama keeps surveyed play areas separate from navigable pistes', () => {
+  const atlas = JSON.parse(asset('overview.json'))
+  const records = Object.values(survey.parks)
+  assert.equal(records.length, 12)
+  assert.deepEqual(atlas.parks.map(line => line.length),
+    records.filter(p => p.points).map(p => p.points.length))
+  assert.equal(atlas.parks.length, 6)
+  assert.equal(new Set(atlas.pistes.map(([id]) => id)).size, 90)
+})
+
 test('additional pistes on the printed winter plan have separate survey evidence', () => {
   for (const [id, piste] of Object.entries(catalog.mapPistes)) {
     assert.ok(!catalog.pistes[id], id)
