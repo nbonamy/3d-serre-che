@@ -1,20 +1,40 @@
+import { createServer } from 'node:http'
 import { WebSocketServer, WebSocket } from 'ws'
 import { createRooms } from '../../src/serre/relay.js'
 
-// Vite dev and preview only. Rooms are held in memory by this game process.
 function rooms(server) {
   const http = server.httpServer
   if (!http) return
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false })
-  const attach = createRooms()
   server.middlewares.use((request, response, next) => {
     if (request.method === 'HEAD') response.setHeader('X-Serre-Che-Rooms', 'local')
     next()
   })
+  attachRooms(http)
+}
+export const localRooms = { name: 'serre-che-rooms', configureServer: rooms, configurePreviewServer: rooms }
+
+// The standalone relay accepts upgrades only from the configured game origin.
+export function createRoomServer(site) {
+  const http = createServer((request, response) => response.writeHead(404).end())
+  http.maxConnections = 192
+  attachRooms(http, new URL(site))
+  return http
+}
+
+function attachRooms(http, site) {
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false })
+  const attach = createRooms()
   http.on('upgrade', (request, socket, head) => {
-    if (request.url !== '/serre-che-room') return
+    // Vite handles other upgrade paths itself.
+    if (request.url !== '/serre-che-room') {
+      if (site) socket.destroy()
+      return
+    }
     const { host, origin } = request.headers
-    if (!host || (origin !== 'http://' + host && origin !== 'https://' + host)) return socket.destroy()
+    const allowed = site
+      ? host === site.host && origin === site.origin
+      : host && (origin === 'http://' + host || origin === 'https://' + host)
+    if (!allowed) return socket.destroy()
     sockets.handleUpgrade(request, socket, head, (client) => {
       const session = attach((packet) => {
         if (client.readyState !== WebSocket.OPEN) return
@@ -47,4 +67,7 @@ function rooms(server) {
   })
   http.once('close', () => sockets.close())
 }
-export const localRooms = { name: 'serre-che-rooms', configureServer: rooms, configurePreviewServer: rooms }
+
+if (import.meta.main) {
+  createRoomServer(process.env.ROOM_ORIGIN).listen(Number(process.env.PORT), '127.0.0.1')
+}

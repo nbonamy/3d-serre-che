@@ -110,7 +110,7 @@ The repeated loop checks Chromium’s retained JavaScript heap and backing stora
 
 `npm run day` drives that full ski itinerary in Chromium on skis. Playwright advances the clock by 100 ms per frame, steers with real key events, pins each boarding area on the map and presses **E** at the station. It checks the live name and grade, grounded exits, cumulative time, renderer and retained JS memory. Allow tens of minutes depending on the GPU. Screenshots of every unique boarding and exit go to `.check/day/`. Use `--traverse` for the shorter two-pin circuit above, or `--basic` with either route.
 
-[Multiplayer](multiplayer.md) uses local rooms. Records and ghost replays stay on this browser, with twenty results per mode and equipment combination. The arcade check races Luc Alphand, interrupts a save, retries, reloads and replays the saved ghost.
+[Multiplayer](multiplayer.md) lets two riders join a room with a six-character code. Records and ghost replays stay on this browser, with twenty results per mode and equipment combination. The arcade check races Luc Alphand, interrupts a save, retries, reloads and replays the saved ghost.
 
 A sector test can import `{ network, survey, terrain, catalog }` from `../data.js` and call `network(['briancon'])`. Only the chosen sector and foundation load. The isolated validator treats the shared crossings as entry and return points. Full integration starts only at the Serre Chevalier summit. Validation checks adjacency, provenance, coverage with `--full`, shared station tolerances, coordinates, approaches, climbs and reachability in both directions.
 
