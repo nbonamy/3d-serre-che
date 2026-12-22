@@ -47,7 +47,7 @@ export function pisteGoals(graph) {
     if (!e.piste || starts.get(e.piste)?.height >= e.top) continue
     starts.set(e.piste, e.from)
   }
-  return [...starts].map(([id, from]) => ({ id, from, ...graph.catalog.pistes[id] }))
+  return [...starts].map(([id, from]) => ({ id, from, ...graph.pistes[id] }))
 }
 
 // The order seen from the incoming piste matters more than a small bend.

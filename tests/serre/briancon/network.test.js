@@ -22,11 +22,11 @@ function reachable(from, skiOnly = false) {
 }
 
 test('every catalogued piste follows a continuous chain of surveyed sections', () => {
-  const pistes = Object.keys(catalog.pistes).filter(local)
+  const pistes = Object.keys(graph.pistes).filter(local)
   assert.deepEqual(new Set(edges.map(e => e.piste).filter(Boolean)), new Set(pistes))
   for (const id of pistes) {
     const sections = edges.filter(e => e.piste === id)
-    const points = catalog.pistes[id].sources.flatMap(key => survey.lines[key].points)
+    const points = graph.pistes[id].sources.flatMap(key => survey.lines[key].points)
     const used = new Set(sections.flatMap(e => e.points.map(String)))
     assert.ok(points.filter(p => used.has(String(p))).length > points.length / 2, id)
     const heads = sections.filter(e => !e.from.in.some(prev => prev.piste === id))
@@ -37,6 +37,20 @@ test('every catalogued piste follows a continuous chain of surveyed sections', (
       current = current.to.out.find(next => next.piste === id)
     }
     assert.equal(current?.id, undefined, id)
+  }
+})
+
+test('Serre Pelat has both printed runs back to Chemin and a way across to Chemin de Ronde', () => {
+  const pelat = lift('serre-pelat')
+  assert.equal(pelat.type, 'platter')
+  assert.ok(pelat.rise > 285 && pelat.rise < 300)
+  assert.deepEqual(pelat.exit.sign, [0, 'Dame des Neiges', 'blue'])
+  const choices = pelat.to.out.map(e => (e.sign ?? e.to.out[0].sign)[1])
+  assert.deepEqual(choices.sort(), ['Chemin de Ronde', 'Club', 'Dame des Neiges'])
+  for (const e of pelat.to.out.filter(e => e.piste)) {
+    assert.ok(e.to.out.some(next => next.piste === 'briancon/chemin'))
+    assert.ok(reachable(e.to, true).has(pelat.from))
+    assert.ok(reachable(e.to, true).has(lift('prorel-1').from))
   }
 })
 

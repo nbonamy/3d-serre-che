@@ -10,9 +10,9 @@ From Serre Chevalier, follow Eftanis and Draye. Take the left fork to blue Forê
 
 Each sector has four private directories. For example, Briançon owns only `public/serre/sectors/briancon/`, `src/serre/sectors/briancon/`, `tests/serre/briancon/` and `docs/serre/briancon/`. Substitute one exact slug from the table. Use `network.json` for the ski graph, `scenery.json` for place content, [decor.js](scenery.md) for site models, `*.test.js` for local checks and a short README for decisions. Write complete JSON files atomically. All other paths, including the shared catalog, graph, terrain, tests, entry points and shared controls, belong to integration.
 
-| Slug | Pistes | Lifts in operator detail | Shared boundaries |
+| Slug | Bulletin pistes | Lifts in game | Shared boundaries |
 | --- | ---: | ---: | --- |
-| briancon | 13 | 8 | `hub/prorel` with Chantemerle |
+| briancon | 13 | 9 | `hub/prorel` with Chantemerle |
 | chantemerle | 22 | 16 | `hub/prorel`, summit, Draye and Ratier |
 | villeneuve | 30 | 21 | Forêt, Aravet, `hub/cucumelle` with Monêtier |
 | monetier | 17 | 12 | `hub/cucumelle` with Villeneuve |
@@ -64,6 +64,7 @@ npm run smoke
 node tests/tour.js alphand
 npm run loop
 npm run loop -- --basic
+npm run loop -- --pelat
 npm run loop -- --repeat=3
 npm run loop -- --basic --snow --repeat=2
 npm run endurance
@@ -87,7 +88,7 @@ A sector test can import `{ network, survey, terrain, catalog }` from `../data.j
 
 ## Sources and sync
 
-The [operator](https://www.serre-chevalier.com/fr/domaine-skiable/domaine-skiable) lists 82 pistes and 58 lifts. Its [detailed sector report](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) names 57 ski lifts for winter 2026–27. Keep the discrepancy visible. The zipline shares a station with the cable car and is excluded. The 275 downhill lines, 152 polygons and 70 lift features from OpenSkiMap include overlapping and historic geometry. The catalog matches 15 green, 26 blue, 28 red and 13 black pistes. The [Chantemerle guide](chantemerle/README.md) explains the reconstruction of Mur Chevalier from the map and terrain. See [credits](../../public/serre/credits.html).
+The [operator](https://www.serre-chevalier.com/fr/domaine-skiable/infos-pratiques) lists 82 pistes and 58 lifts. The [inventory](inventory.md) accounts for all of them. The 82 bulletin pistes are in `catalog.pistes`. Additional routes labelled on the printed winter plan are in `catalog.mapPistes`. The game uses `network.pistes` for their combined labels. See the [Chantemerle guide](chantemerle/README.md) for the reconstruction of Mur Chevalier and [credits](../../public/serre/credits.html) for the downloadable data.
 
 Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio, Shapely 2 and requests. With the two source GeoJSON gzip files in `.check/tour/`, run `python tools/serre/survey.py`, `python tools/serre/valley.py` and `python tools/serre/terrain.py` from the root to rebuild the normalized survey, [valley buildings and winter surface](scenery.md#the-guisane-valley). Cache files and operator artwork stay out of Git. The resulting build contains all riding assets.
 

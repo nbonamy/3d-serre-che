@@ -19,9 +19,22 @@ test('the Serre Chevalier extract separates geometry records from operator piste
   }
   assert.deepEqual(grades, { green: 15, blue: 26, red: 28, black: 13 })
   const ids = Object.values(catalog.lifts).map((l) => l.source)
-  assert.equal(ids.length, 57)
+  assert.equal(ids.length, 58)
+  assert.equal(Object.values(catalog.lifts).filter(l => !l.mapOnly).length, 57)
+  assert.equal(catalog.lifts['briancon/serre-pelat'].source, 'fe7b2a1')
   assert.equal(new Set(ids).size, ids.length)
   for (const id of ids) assert.ok(survey.lifts[id]?.points.length >= 2)
+})
+
+test('additional pistes on the printed winter plan have separate survey evidence', () => {
+  for (const [id, piste] of Object.entries(catalog.mapPistes)) {
+    assert.ok(!catalog.pistes[id], id)
+    assert.ok(catalog.sectors[id.split('/')[0]], id)
+    assert.ok(piste.sources.length, id)
+    for (const key of piste.sources) assert.ok(survey.lines[key]?.points.length >= 2, id)
+  }
+  assert.equal(catalog.mapPistes['briancon/dame-des-neiges'].colour, 'blue')
+  assert.equal(catalog.mapPistes['briancon/club'].colour, 'red')
 })
 
 test('one continuous grid spans every surveyed line and station across the four sectors', () => {

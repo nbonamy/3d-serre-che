@@ -8,9 +8,11 @@ import { driver, outbound, inbound } from './serre/driver.js'
 
 const basic = process.argv.includes('--basic')
 const snow = process.argv.includes('--snow')
+const pelat = process.argv.includes('--pelat')
+const summit = pelat ? 'Dame des Neiges' : 'Eftanis'
 const repeat = Number(process.argv.find(arg => arg.startsWith('--repeat='))?.split('=')[1] ?? 1)
 assert.ok(Number.isInteger(repeat) && repeat > 0)
-const outDir = '.check/loop' + (basic ? '-basic' : '') + (snow ? '-snow' : '')
+const outDir = '.check/loop' + (pelat ? '-pelat' : '') + (basic ? '-basic' : '') + (snow ? '-snow' : '')
 await mkdir(outDir, { recursive: true })
 const graph = network()
 await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
@@ -52,6 +54,10 @@ try {
   await page.clock.install()
   await page.goto(url + (basic ? '?basic' : ''))
   if (snow) await page.locator('[data-weather=snow]').click()
+  if (pelat) {
+    await page.fill('#start-search', 'Serre Pelat')
+    await page.click('#start-results [data-start="briancon-serre-pelat"]')
+  }
   await page.locator('#start').click()
   await page.waitForSelector('body[data-state=riding]')
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 250))
@@ -62,7 +68,7 @@ try {
   console.log('Playing', mode)
   await shot('summit')
   let pose = await read()
-  assert.equal(pose.label, 'Eftanis')
+  assert.equal(pose.label, summit)
   await page.keyboard.press('e')
   await page.clock.fastForward(100)
   assert.equal((await read()).leg, 0)
@@ -73,12 +79,16 @@ try {
   pose = await read()
   const session = repeat > 1 ? await page.context().newCDPSession(page) : null
   let baseline
-  const routes = [
-    [outbound, 'villeneuve/foret'], [inbound, 'chantemerle/serre-chevalier'],
+  const routes = pelat ? [
+    [['dame-des-neiges', 'chemin-club', 'chemin-pelat', 'pelat-queue'], 'briancon/serre-pelat', 'Chemin'],
+    [['club', 'chemin-pelat', 'pelat-queue'], 'briancon/serre-pelat', 'Chemin'],
+  ] : [
+    [outbound, 'villeneuve/foret', 'Marteau'], [inbound, 'chantemerle/serre-chevalier', 'Lièvre Blanc'],
   ]
   for (let leg = 0; leg < repeat * 2; leg++) {
     const back = leg % 2
-    const [path, destination] = routes[back]
+    const [names, destination, arrival] = routes[back]
+    const path = names.map(name => (pelat ? 'briancon/' : 'hub/') + name)
     const lift = graph.lifts.get(destination)
     const input = driver(graph, path)
     const crossed = new Set()
@@ -111,9 +121,9 @@ try {
       }
     }
     await controls({})
-    for (const id of path) assert.ok(crossed.has('hub/' + id), 'Skipped ' + id)
+    for (const id of path) assert.ok(crossed.has(id), 'Skipped ' + id)
     assert.equal(pose.lift, 'Take ' + lift.name)
-    assert.equal(pose.label, back ? 'Lièvre Blanc' : 'Marteau')
+    assert.equal(pose.label, arrival)
     await shot('station-' + leg)
     await page.clock.fastForward(100)
     assert.equal((await read()).leg, leg, 'lift must wait for input')
@@ -124,7 +134,7 @@ try {
     assert.equal(exit.leg, leg + 1)
     assert.equal(exit.state, 'riding')
     assert.equal(exit.exit, lift.exit.id)
-    assert.equal(exit.label, 'Eftanis')
+    assert.equal(exit.label, summit)
     assert.equal(exit.grade, 'blue')
     assert.equal(exit.air, 0)
     assert.equal(exit.y, exit.snow)
@@ -142,7 +152,7 @@ try {
       assert.ok(total <= baseline + 16 * 1048576, 'unbounded growth across the same route')
     }
   }
-  assert.ok(pose.travelled > 4000 * repeat)
+  assert.ok(pose.travelled > (pelat ? 2300 : 4000) * repeat)
   assert.deepEqual([...errors], [])
   console.log('Loop complete', Math.round(pose.travelled) + 'm', Math.round(pose.time) + 's')
 } catch (error) {

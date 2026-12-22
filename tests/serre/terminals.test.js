@@ -15,7 +15,7 @@ test('each lift has the appropriate machinery and chair capacity', () => {
     const { type } = installation(l)
     structures[type] = 1 + (structures[type] ?? 0)
   }
-  assert.deepEqual(structures, { tram: 1, gondola: 5, detachable: 12, fixed: 8, platter: 24, rope_tow: 2, magic_carpet: 5 })
+  assert.deepEqual(structures, { tram: 1, gondola: 5, detachable: 12, fixed: 8, platter: 25, rope_tow: 2, magic_carpet: 5 })
   assert.equal(installation(find('monetier/yret')).seats, 3)
   assert.equal(installation(find('monetier/cucumelle')).seats, 4)
   assert.equal(installation(find('villeneuve/vallons')).seats, 6)

@@ -32,7 +32,7 @@ test('all starts offer a downhill station without having to take an intervening 
 test('route to a distant piste includes every required lift and reaches the actual piste', () => {
   const edge = g.edges.get('briancon/prorel')
   const goals = pisteGoals(g)
-  assert.equal(goals.length, Object.keys(g.catalog.pistes).length)
+  assert.equal(goals.length, Object.keys(g.pistes).length)
   for (const goal of goals) {
     const route = directions(edge, goal)
     assert.equal(route.at(-1).to.id, goal.from.id, goal.id)

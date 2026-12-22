@@ -4,6 +4,10 @@ From Col du Prorel, take blue Chauvet or green Bergers to the two chairs. Contin
 
 The [2026–27 operator map](https://www.serre-chevalier.com/fr/domaine-skiable/plan-pistes-interactif) and [catalog](../../../public/serre/catalog.json) supply the names and grades. Lines follow the [OpenSkiMap survey](../../../public/serre/survey.json) on the shared IGN terrain. The short Bergers and Pelvoux station spurs are folded into the exits. Widths, the start of Chemin de Ronde, queue approaches and Vauban’s last bend are approximate. The Stade approaches and the learner return at Pra Long are nearly flat. Pitchounets and Pra Long share unmarked practice lanes.
 
+## Serre Pelat
+
+Select **Serre Pelat** on the map for blue Dame des Neiges, turn left from the exit for red Club, or cut farther left to Chemin de Ronde. Both runs feed Chemin. Bear right into the loading pen or keep left to Yéti and continue to Pra Long. The [printed plan for winter 2026–27](https://acrobat.adobe.com/id/urn:aaid:sc:EU:3365804f-0749-46a2-aaf9-86e056f3826a) shows these routes while the opening bulletin omits them. The lift and its two runs follow `fe7b2a1`, `edf0cf4` and `673b841`. The exit is 16 m from the bullwheel. A short spur follows the downhill half of `c074502` to Chemin de Ronde. The pen sits 19 m south of the lower terminal and Chemin swings slightly north around it. Run `npm run loop -- --pelat` for both descents and two instant returns in Chromium.
+
 ## What to look for from the snow
 
 The [sector models](../../../src/serre/sectors/briancon/) use original geometry. Positions and roof outlines follow © IGN [BD TOPO](https://geoservices.ign.fr/bdtopo) and [aerial imagery](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) viewed on 22 December 2026 ([Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)). Coordinates in [scenery.json](../../../public/serre/sectors/briancon/scenery.json) are local east and north metres. Photos and footage guide the silhouettes and colours. Heights, glazing, outdoor furniture and night lighting are interpretations.

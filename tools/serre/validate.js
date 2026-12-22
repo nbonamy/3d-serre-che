@@ -20,8 +20,11 @@ const seeds = sectors.length ? shared : ['hub/summit']
 const accessible = visit(seeds, false)
 const back = visit(seeds, true)
 for (const id of ids) {
-  for (const [kind, registry, done] of [['pistes', catalog.pistes, covered], ['lifts', catalog.lifts, graph.lifts]]) {
+  for (const [kind, registry, done] of [
+    ['pistes', catalog.pistes, covered], ['map extras', catalog.mapPistes, covered], ['lifts', catalog.lifts, graph.lifts],
+  ]) {
     const names = Object.keys(registry).filter(name => name.startsWith(id + '/'))
+    if (!names.length) continue
     const missing = names.filter(name => !done.has(name))
     console.log(id, names.length - missing.length + '/' + names.length, kind)
     if (missing.length && full) issues.push('Missing ' + missing.join(', '))
@@ -44,7 +47,8 @@ for (const e of graph.edges.values()) {
       issues.push(e.id + ' leaves the shared terrain')
   }
 }
-console.log(graph.nodes.size, 'nodes,', graph.edges.size, 'ski lines,', covered.size, 'named pistes,', graph.lifts.size, 'lifts')
+const printed = [...covered].filter(id => id in catalog.mapPistes).length
+console.log(graph.nodes.size, 'nodes,', graph.edges.size, 'ski lines,', covered.size - printed, 'pistes,', printed, 'map extras,', graph.lifts.size, 'lifts')
 if (issues.length) {
   console.error([...new Set(issues)].join('\n'))
   process.exitCode = 1

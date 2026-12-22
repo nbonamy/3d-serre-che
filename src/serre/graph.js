@@ -81,6 +81,8 @@ function spatialIndex(edges) {
 }
 
 export function buildNetwork(catalog, survey, sample, packs) {
+  // The printed plan also names runs outside the operator's daily bulletin.
+  const pistes = { ...catalog.pistes, ...catalog.mapPistes }
   const nodes = new Map(), edges = new Map(), lifts = new Map()
   const landmarks = [], features = [], villages = []
   function coordinate(id, point) {
@@ -134,7 +136,7 @@ export function buildNetwork(catalog, survey, sample, packs) {
       check(!edges.has(id), id, 'duplicate edge')
       check(Number.isFinite(width) && width >= 4 && width <= 120, id, 'invalid width')
       const from = node(id, item.from), to = node(id, item.to)
-      const label = catalog.pistes[piste]
+      const label = pistes[piste]
       check(piste === null || label, id, 'unknown piste ' + piste)
       if (owner !== 'hub' && label) own(owner, piste)
       const points = [from.point]
@@ -201,7 +203,7 @@ export function buildNetwork(catalog, survey, sample, packs) {
     return nearest
   }
   return {
-    catalog, nodes, edges, lifts, restaurant, landmarks, features, villages, sites: [...landmarks, ...features],
+    catalog, pistes, nodes, edges, lifts, restaurant, landmarks, features, villages, sites: [...landmarks, ...features],
     locate: spatialIndex(edges), boarding,
   }
 }

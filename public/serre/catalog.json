@@ -91,6 +91,11 @@
     "monetier/noire-cibouit": {"name": "Noire Cibouït", "colour": "black", "sources": ["a69934a", "a483901", "27877a8"]},
     "monetier/tabuc": {"name": "Tabuc", "colour": "black", "sources": ["b01f14c"]}
   },
+  "printedMap": "https://acrobat.adobe.com/id/urn:aaid:sc:EU:3365804f-0749-46a2-aaf9-86e056f3826a",
+  "mapPistes": {
+    "briancon/dame-des-neiges": {"name": "Dame des Neiges", "colour": "blue", "sources": ["edf0cf4"]},
+    "briancon/club": {"name": "Club", "colour": "red", "sources": ["673b841"]}
+  },
   "lifts": {
     "briancon/prorel-1": {"name": "Prorel 1", "source": "bbff3b9"},
     "briancon/prorel-2": {"name": "Prorel 2", "source": "bf884ff"},
@@ -100,6 +105,7 @@
     "briancon/pitchounets": {"name": "Pitchounets", "source": "404c39b"},
     "briancon/stade": {"name": "Stade", "source": "08d4f72"},
     "briancon/touron": {"name": "Touron", "source": "50c49ae"},
+    "briancon/serre-pelat": {"name": "Serre Pelat", "source": "fe7b2a1", "mapOnly": true},
     "chantemerle/ratier-tapis": {"name": "Ratier", "source": "ac70c2e"},
     "chantemerle/ratier": {"name": "Ratier", "source": "4eb7c52"},
     "chantemerle/serre-chevalier": {"name": "Serre Chevalier", "source": "8b42335"},

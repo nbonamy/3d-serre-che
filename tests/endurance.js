@@ -80,7 +80,7 @@ function day(ride) {
           const sign = course.piste(r)
           if (sign) {
             const id = graph.edges.get(r.label).piste
-            const entry = catalog.pistes[id]
+            const entry = graph.pistes[id]
             assert.equal(sign[1], entry.name)
             assert.equal(sign[2], entry.colour)
             pistes.add(id)
@@ -106,7 +106,7 @@ function day(ride) {
   assert.ok(Math.abs(ticks * dt - r.time) < 1e-5)
   assert.ok(r.time >= 14400)
   assert.deepEqual(boardings, new Set(Object.keys(catalog.lifts)))
-  assert.deepEqual(pistes, new Set(Object.keys(catalog.pistes)))
+  assert.deepEqual(pistes, new Set(Object.keys(graph.pistes)))
   console.log(
     ride,
     Math.floor(r.time / 3600) + 'h ' + Math.floor((r.time % 3600) / 60) + 'm',

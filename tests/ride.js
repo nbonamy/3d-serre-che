@@ -142,7 +142,8 @@ async function explore(page) {
   assert.equal(await page.locator('#lift-list button').count(), Object.keys(catalog.lifts).length)
   const before = await page.evaluate(() => window.readLine())
   await page.click('#show-pistes')
-  assert.equal(await page.locator('#lift-list button').count(), Object.keys(catalog.pistes).length)
+  const runs = { ...catalog.pistes, ...catalog.mapPistes }
+  assert.equal(await page.locator('#lift-list button').count(), Object.keys(runs).length)
   await page.fill('#lift-search', 'Cucumelle')
   await page.locator('#lift-list [data-piste="villeneuve/cucumelle"]').hover()
   await shot(page, 'route')

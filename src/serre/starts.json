@@ -54,6 +54,7 @@
   {"id":"chantemerle-ratier","name":"Ratier","resort":"Chantemerle","altitude":1898,"departure":"chantemerle/ratier-cable","at":[4441,6466],"lift":"chantemerle/ratier","type":"gondola"},
   {"id":"chantemerle-replat","name":"Replat","resort":"Chantemerle","altitude":2289,"departure":"chantemerle/grand-alpe-crest","piste":"Grand Alpe","at":[4404,3962],"lift":"chantemerle/replat","type":"platter"},
   {"id":"briancon-rocher-blanc","name":"Rocher Blanc","resort":"Briançon","altitude":2405,"departure":"briancon/chauvet","piste":"Chauvet","at":[3314,4133],"lift":"briancon/rocher-blanc","type":"chair_lift"},
+  {"id":"briancon-serre-pelat","name":"Serre Pelat","resort":"Briançon","altitude":2143,"departure":"briancon/dame-des-neiges","piste":"Dame des Neiges","at":[2215,5079],"lift":"briancon/serre-pelat","type":"platter"},
   {"id":"briancon-stade","name":"Stade","resort":"Briançon","altitude":2039,"departure":"briancon/yeti-high","piste":"Yéti","at":[2159,5617],"lift":"briancon/stade","type":"platter"},
   {"id":"briancon-touron","name":"Touron","resort":"Briançon","altitude":1654,"departure":"briancon/touron-link","at":[1627,6986],"lift":"briancon/touron","type":"platter"},
   {"id":"villeneuve-vallons","name":"Vallons","resort":"Villeneuve","altitude":2507,"departure":"villeneuve/cucumelle-high","piste":"Cucumelle","at":[7257,3113],"lift":"villeneuve/vallons","type":"chair_lift"},
