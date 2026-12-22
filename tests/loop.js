@@ -94,6 +94,7 @@ try {
     await controls({})
     for (const id of path) assert.ok(crossed.has(id), 'Skipped ' + id)
     assert.equal(pose.lift, 'Take ' + lift.name)
+    assert.equal(await page.getAttribute('#board svg', 'data-type'), lift.type)
     assert.equal(pose.label, arrival)
     await shot('station-' + leg)
     await page.clock.fastForward(100)

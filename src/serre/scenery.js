@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { boards, directionsFor, nets } from './wayfinding.js'
 import { stadiums } from './stadium.js'
+import { loadingSigns } from './lift-signs.js'
 
 const timber = [0.19, 0.092, 0.052, 8]
 const dark = [0.035, 0.051, 0.07, 8]
@@ -13,6 +14,7 @@ const grades = {
 // Atlas keys are separate from the live label. Forêt is both a piste and a lift.
 export function labels(network, label) {
   label('ARRIVÉE')
+  for (const lift of network.lifts.values()) label(lift.name, null, lift.type, 'lift/' + lift.id)
   for (const [id, { name, colour }] of Object.entries(network.pistes)) label(name, colour, 'round', id)
   for (const edge of network.edges.values()) {
     for (const b of directionsFor(edge, network)) label(b.name, b.colour, b.arrow, b.key)
@@ -87,15 +89,14 @@ export function markers(b, course, panel, night) {
       }
     }
   }
-  for (const lift of network.lifts.values()) {
-    const [e, n] = lift.from.point
-    const approach = lift.from.in[0]
-    const bearing = approach ? approach.at(approach.length - 14).bearing : 0
-    const x = e + 8 * Math.cos(bearing), y = n - 8 * Math.sin(bearing)
-    b.group(x, ground(x, y), -y, -bearing, () => {
+  for (const { lift, e, n, h, face } of loadingSigns(network, ground)) {
+    b.group(e, h, -n, -face, () => {
       post(0, 2.8)
-      b.box(0, 2.34, 0, 5.13, 1.38, 0.21, orange)
-      panel(b, lift.name, 0, 2.34, 0.12, 5, 1.25)
+      b.box(0, 2.46, 0, 5.13, 1.38, 0.21, orange)
+      b.box(0, 3.2, 0, 5.18, 0.14, 0.28, white)
+      for (const yaw of [0, Math.PI]) {
+        b.group(0, 2.46, 0, yaw, () => panel(b, 'lift/' + lift.id, 0, 0, 0.12, 5, 1.25))
+      }
     })
   }
 }

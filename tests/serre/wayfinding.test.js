@@ -22,7 +22,7 @@ test('physical signs show the three arms at Draye and the restaurant spur on Fan
 test('the directional signs stay outside ski lines, away from one another and within the sign texture', () => {
   const atlas = new Set()
   labels(g, (name,colour,icon,key) => atlas.add(key))
-  assert.ok(atlas.size + g.lifts.size + 2 <= 400)
+  assert.ok(atlas.size + 2 <= 400)
   for (const [i, sign] of signs.entries()) {
     const {e,n,edge,blades} = sign
     const here = g.locate(e,n)

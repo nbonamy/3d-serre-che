@@ -53,7 +53,6 @@ test('the townscape uses bounded geometry and leaves room for all piste, directi
     }
   }
   labels(g, add)
-  for (const l of g.lifts.values()) add(l.name)
   add('Serre Chevalier')
   add('SERRE CHEVALIER')
   assert.ok(atlas.slots <= 380 && signs.size - atlas.slots >= 45)

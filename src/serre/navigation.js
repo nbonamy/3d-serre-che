@@ -4,14 +4,11 @@ import { largeMap, miniMap } from './guide-map.js'
 import { overview, grades } from './atlas.js'
 import { plain } from './search.js'
 import { logFor } from './ski-day.js'
+import { liftTypes, liftPaths } from './lift-signs.js'
 
 const $ = s => document.querySelector(s)
 const distance = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'
 const range = (r, item) => Math.hypot(item.from.point[0] - r.x, item.from.point[1] - r.s)
-const types = {
-  chair_lift: 'Chair', cable_car: 'Cable car', gondola: 'Gondola', platter: 'Platter',
-  drag_lift: 'Drag lift', magic_carpet: 'Carpet', rope_tow: 'Rope tow',
-}
 function arrow(angle) {
   return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8]
 }
@@ -33,6 +30,7 @@ export function navigation(canvas, rider, reset) {
   const search = $('#lift-search'), list = $('#lift-list'), board = $('#board')
   const title = $('#guide b'), subtitle = $('#guide small'), lunch = $('#restaurant-route')
   const unvisited = $('#unvisited')
+  const icon = board.querySelector('svg')
   let partner, last, leg, active, target, pinned, leaving, atlas, preview, refreshAt
   let route = [], pins = [], items = [], pistes = false
   overview().then(value => { atlas = value; render() })
@@ -95,8 +93,15 @@ export function navigation(canvas, rider, reset) {
         : direction + ' ' + first.name + ' · ' + distance(d)
     subtitle.textContent = (showTurn || branch || first !== target ? target.name + ' · ' : '') + 'Lift map'
     board.hidden = !lift && !dining
-    if (dining) $('#board span').textContent = 'Lunch at L’Échaillon'
-    else if (lift) $('#board span').textContent = 'Take ' + lift.name
+    if (!board.hidden) {
+      icon.style.display = dining ? 'none' : ''
+      if (!dining && icon.dataset.type !== lift.type) {
+        icon.dataset.type = lift.type
+        icon.querySelector('path').setAttribute('d', liftPaths[lift.type])
+        icon.setAttribute('aria-label', liftTypes[lift.type])
+      }
+      $('#board span').textContent = dining ? 'Lunch at L’Échaillon' : 'Take ' + lift.name
+    }
     miniMap(canvas, r, route, target, partner)
     if (partner && map.open && performance.now() >= refreshAt) render(preview)
   }
@@ -127,7 +132,7 @@ export function navigation(canvas, rider, reset) {
     items = choices.filter(item => {
       if (unvisited.checked && visits.has(item.id)) return false
       const area = network.catalog.sectors[item.id.split('/')[0]]
-      return plain([item.name, area, item.colour ?? types[item.type]].join(' ')).includes(needle)
+      return plain([item.name, area, item.colour ?? liftTypes[item.type]].join(' ')).includes(needle)
     }).sort((a,b) => range(r,a)-range(r,b))
     for (const item of items) {
       const area = network.catalog.sectors[item.id.split('/')[0]]
@@ -142,7 +147,7 @@ export function navigation(canvas, rider, reset) {
         button.append(check)
       }
       const detail = document.createElement('small')
-      detail.textContent = area + ' · ' + (item.colour ?? types[item.type]) + ' · ' + distance(range(r, item))
+      detail.textContent = area + ' · ' + (item.colour ?? liftTypes[item.type]) + ' · ' + distance(range(r, item))
       if (pistes) button.style.borderLeft = '6px solid ' + grades[item.colour]
       button.append(detail)
       button.onclick = () => pin(item)

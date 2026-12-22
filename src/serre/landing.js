@@ -2,9 +2,11 @@ import './landing.css'
 import { plain } from './search.js'
 import { overview, paint } from './atlas.js'
 import { starts } from './index.js'
+import { liftTypes } from './lift-signs.js'
 
 const $ = s => document.querySelector(s)
 const altitude = s => s.altitude.toLocaleString('en-US') + ' m'
+const detail = s => [liftTypes[s.type], s.resort, altitude(s)].filter(Boolean).join(' · ')
 const tops = Object.values(starts)
 const prominent = new Set(['serre', 'foret', 'prorel', 'yret', 'oree', 'aravet', 'villeneuve/vallons',
   'villeneuve/clot-gauthier', 'briancon/rocher-blanc', 'chantemerle/ratier', 'villeneuve/pontillas',
@@ -29,7 +31,7 @@ export function startMap(destinations, choose) {
   for (const item of [...tops, classic]) {
     const pin = document.createElement('button')
     pin.dataset.slope = item.id
-    pin.ariaLabel = [item.name, item.resort, altitude(item)].join(' · ')
+    pin.ariaLabel = item.name + ' · ' + detail(item)
     pin.className = 'pin'
     const title = document.createElement('b')
     title.textContent = item.name
@@ -130,7 +132,7 @@ export function startMap(destinations, choose) {
       b.dataset.start = s.id
       b.textContent = s.name
       const extra = document.createElement('small')
-      extra.textContent = s.resort + ' · ' + altitude(s)
+      extra.textContent = detail(s)
       b.append(extra)
       b.onpointerenter = b.onfocus = () => { focus = s; schedule() }
       b.onpointerleave = b.onblur = () => { focus = null; schedule() }
@@ -144,7 +146,7 @@ export function startMap(destinations, choose) {
     const needle = plain(search.value)
     group.hidden = true
     if (!needle) return close()
-    listing(results, tops.filter(s => plain([s.name, s.resort, s.piste].join(' ')).includes(needle)))
+    listing(results, tops.filter(s => plain([s.name, s.resort, s.piste, liftTypes[s.type]].join(' ')).includes(needle)))
   }
   search.onkeydown = e => {
     if (results.hidden) return

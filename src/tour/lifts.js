@@ -199,8 +199,10 @@ export function lifts(b, course, panel, night) {
   const paints = { tram:red, red, white:snow, graphite:dark, blue }
   const ropes = []
   for (const lift of course.lifts) {
+    // Ratier, Méa and Eychauda each refer to two different installations.
+    const sign = course.network ? (b, name, ...args) => panel(b, 'lift/' + lift.id, ...args) : panel
     if (lift.type === 'rope_tow' || lift.type === 'magic_carpet') {
-      groundLift(b, lift, course.ground, panel)
+      groundLift(b, lift, course.ground, sign)
       continue
     }
     const { points, line, length, large, chair, gauge, surface, group } = spans(lift, course.ground)
@@ -212,7 +214,7 @@ export function lifts(b, course, panel, night) {
       const near = p.edge < 95 && p.s > -100 && p.s < course.finish + 100
       const angle = line[min(i, line.length - 1)].angle
       b.group(p.e, p.z, -p.n, angle, () => {
-        if (p.stop) terminal(b, lift, panel, p.h - p.z, gauge, i > 0, night)
+        if (p.stop) terminal(b, lift, sign, p.h - p.z, gauge, i > 0, night)
         else if (surface) towSupport(b, p.h - p.z, gauge)
         else if (spec.colour === 'egg') aravetTower(b, p.h - p.z, gauge, near)
         else pylon(b, p.h - p.z, gauge, large, near)

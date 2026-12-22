@@ -1,5 +1,6 @@
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute } from 'three'
 import { labels as resortLabels } from '../serre/scenery.js'
+import { liftPaths } from '../serre/lift-signs.js'
 import { facades } from '../serre/valley.js'
 import { gateRadius } from '../courses.js'
 
@@ -76,7 +77,17 @@ export function signage(course, night) {
       g.arc(x + 73, y + 64, 40, 0, Math.PI * 2)
       g.fill()
       g.fillStyle = colours[colour] ?? '#102846'
-      if (icon === '↖' || icon === '↗' || icon === '↑') {
+      if (liftPaths[icon]) {
+        g.save()
+        g.translate(x + 73, y + 64)
+        g.scale(2.64, 2.64)
+        g.translate(-12, -12)
+        g.lineCap = g.lineJoin = 'round'
+        g.strokeStyle = g.fillStyle
+        g.lineWidth = 2
+        g.stroke(new Path2D(liftPaths[icon]))
+        g.restore()
+      } else if (icon === '↖' || icon === '↗' || icon === '↑') {
         g.save()
         g.translate(x + 73, y + 64)
         g.rotate(icon === '↖' ? -Math.PI / 4 : icon === '↗' ? Math.PI / 4 : 0)
@@ -105,7 +116,7 @@ export function signage(course, night) {
   if (course.settings.finishName) label(course.settings.finishName, 'red')
   label(course.settings.resort, 'blue')
   label('SERRE CHEVALIER', 'blue')
-  for (const l of course.lifts) if (l.name) label(l.name)
+  if (!course.network) for (const l of course.lifts) if (l.name) label(l.name)
   function panel(b, name, x, y, z, width, height) {
     const [u, v, round] = labels.get(name)
     const s = scale / c.width,
