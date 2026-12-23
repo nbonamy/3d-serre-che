@@ -8,7 +8,7 @@ export function outcrops(b, c) {
     idx = []
   const random = b.random
   const { max, sin, cos } = Math
-  function rock(e, n, y, w, h, angle, depth, ice) {
+  function rock(e, n, y, w, h, angle, depth, ice, dip = 0) {
     const small = w < 2.1
     const sides = small ? 7 : 11
     const steps = small
@@ -48,7 +48,7 @@ export function outcrops(b, c) {
         const u = reach * cos(a) + lean * w * level,
           v = depth * reach * sin(a)
         const z = h * level + reach * (lean * 0.51 * cos(a) + 0.11 * sin(3 * a + phase) + 0.083 * random())
-        points.push(e + cos(angle) * u + sin(angle) * v, y + z, -n + sin(angle) * u - cos(angle) * v)
+        points.push(e + cos(angle) * u + sin(angle) * v, y + z + dip * u, -n + sin(angle) * u - cos(angle) * v)
         const k = tone * (0.67 + 0.53 * random()) * (j === 3 || j === 7 ? 0.44 : 1)
         if (snow) colours.push(0.85, 0.89, 0.98, 23)
         else if (ice) colours.push(0.21 + k * 0.48, 0.49 + k * 0.3, 0.76 + k * 0.29, 24)
@@ -90,6 +90,26 @@ export function outcrops(b, c) {
         }
       }
       s += size * (0.65 + random() * 0.87)
+    }
+  }
+  for (const { type, x, s, radius, top } of c.hazards) {
+    if (type !== 'rock') continue
+    const { e, n, axis } = c.world(x, s)
+    const y = c.ground(e, n)
+    // A broad tilted slab, fractured along the same grain. Bed the
+    // smaller fragments into the slope on both sides of the crown.
+    const angle = axis + (random() - 0.5) * 1.4
+    const dip = 0.7 * (random() - 0.5)
+    rock(e, n, y, radius * 0.91, top, angle, 0.79 + 0.46 * random(), false, dip)
+    for (let j = 0; j < 9; j++) {
+      const az = j * 2.4 + angle
+      const size = radius * (0.13 + 0.38 * random())
+      const reach = radius - size * 0.64
+      const east = e + reach * cos(az)
+      const north = n + reach * sin(az)
+      const base = c.ground(east, north) - size * 0.22
+      const h = (0.66 + random()) * size * (top / radius)
+      rock(east, north, base, size, h, angle + 0.26 * random(), 1.19, false, dip)
     }
   }
   if (!idx.length) return

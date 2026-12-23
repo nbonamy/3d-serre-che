@@ -35,6 +35,15 @@ test('both sides of a fork keep their own grooves and their shared powder edges'
   assert.ok(!piste.contains(22, 160, loop))
 })
 
+test('grooming follows the marked stretches and leaves powder between them', () => {
+  const c = mountain('alphand')
+  c.settings = { ...c.settings, groomedRuns: [[120, 400], [820, 1030]] }
+  const snow = grooming(c, 'sunny')
+  for (const [s, groomed] of [[80, false], [240, true], [615, false], [910, true], [1200, false]]) {
+    assert.equal(snow.contains(c.centre(s), s), groomed, 'surface at ' + s)
+  }
+})
+
 test('groomer passes follow the piste through bends, leaving the shoulders in powder', () => {
   const uv = {
     setXY(_, u) {
@@ -53,7 +62,11 @@ test('groomer passes follow the piste through bends, leaving the shoulders in po
         assert.equal(piste.contains(c.centre(s) + offset, s), groomed)
         return groomed
       }
-      if (c.settings.unmarked && s >= c.settings.unmarked[0] && s < c.settings.unmarked[1]) {
+      const { unmarked, groomedRuns } = c.settings
+      if (
+        (unmarked && s >= unmarked[0] && s < unmarked[1]) ||
+        (groomedRuns && !groomedRuns.some(([a, b]) => s >= a && s < b))
+      ) {
         assert.ok(!read(0))
         continue
       }

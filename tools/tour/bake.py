@@ -84,7 +84,9 @@ def frame(spec, ground):
     for a, b in spec.get("traverses", []):
         q = np.clip((t - a) / (b - a), 0, 1)
         ramp = z[a] + (z[b] - z[a]) * q
-        blend = sat(np.minimum(t - a, b - t) / 15)
+        # A drop-in at the first station has no approach to blend in.
+        # Fading from the raw summit here puts a false lip under the start.
+        blend = sat(np.minimum(t - a if a else 15, b - t) / 15)
         z += blend * (ramp - z)
         grading = np.maximum(grading, blend)
     # Longer links across a valley wall follow its rolling relief. Fit the

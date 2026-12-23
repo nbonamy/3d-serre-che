@@ -23,6 +23,11 @@ def winter(name, spec, coord, centre, ground, trees, land):
     step = np.ceil((2 * spec.get("sight", 11200) + (high - low).max()) / resolution)
     size = step * resolution
     u = (np.arange(resolution, dtype=np.float32) + 0.5 - resolution / 2) * step
+    # Reserve more of the existing texture for nearby mountains when a
+    # long view includes both the opposite wall and a distant valley.
+    focus = spec.get("map_focus", 1)
+    if focus != 1:
+        u = focus * u / (1 - 2 * (1 - focus) * np.abs(u) / size)
     x, y = np.meshgrid(origin[0] + u, origin[1] - u)
     h = glo_grid(coord, x, y)
     bounds = spec["bounds"]
@@ -39,13 +44,17 @@ def winter(name, spec, coord, centre, ground, trees, land):
         a = rng.standard_normal((resolution // scale,) * 2, dtype=np.float32)
         return a if scale == 1 else zoom(a, scale, order=1)
 
-    sy, sx = np.gradient(h, step)
+    sy, sx = np.gradient(h, u, u) if focus != 1 else np.gradient(h, step)
     slope = np.hypot(sx, sy)
     sun = np.array(spec["sun"])
     shadow = np.zeros_like(h)
     for d in [2, 3, 5, 8, 13, 21, 34, 55, 89, 144]:
-        neighbour = np.roll(h, (-round(sun[2] * d), -round(sun[0] * d)), axis=(0, 1))
-        shadow = np.maximum(shadow, sat(((neighbour - h) / (d * step) - sun[1] + 0.05) * 7))
+        dy, dx = -round(sun[2] * d), -round(sun[0] * d)
+        neighbour = np.roll(h, (dy, dx), axis=(0, 1))
+        distance = d * step
+        if focus != 1:
+            distance = np.hypot((u - np.roll(u, dy))[:, None], u - np.roll(u, dx))
+        shadow = np.maximum(shadow, sat(((neighbour - h) / distance - sun[1] + 0.05) * 7))
     grain = noise()
     variation = noise(8) + 0.72 * noise(4) + 0.48 * noise(2)
     shelter = sat(0.5 + (h - gaussian_filter(h, 2.1)) / (2.2 * step))
@@ -95,4 +104,4 @@ def winter(name, spec, coord, centre, ground, trees, land):
     pixels = (sat(rgb) ** (1 / 2.2) * 255).astype("uint8")
     path = Path("src/tour/data") / (name + ".webp")
     Image.fromarray(pixels).save(path, quality=88)
-    return [*origin, size]
+    return [*origin, size, focus] if focus != 1 else [*origin, size]

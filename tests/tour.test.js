@@ -9,6 +9,8 @@ import { ghostPose } from '../src/ghost.js'
 import { tour } from '../src/tour/index.js'
 import { createModelBuilder } from '@nbonamy/3d'
 import { lifts, spans } from '../src/tour/lifts.js'
+import { outcrops } from '../src/tour/rocks.js'
+import { relief } from '../src/tour/terrain.js'
 
 const data = (id) =>
   decode(gunzipSync(readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))))
@@ -36,6 +38,52 @@ test('Grand Serre to Chantemerle follows the surveyed ridge, lift lines and wide
     }
     assert.ok(nearest < 12, 'missed surveyed junction by ' + nearest)
   }
+})
+
+test('a configured rock occupies the same line in the model and the simulation', () => {
+  const c = buildTour(mountain, 'freeride', { boulders: [[680, 3, 2, 1.8]] })
+  const index = c.hazards.findIndex((h) => h.type === 'rock')
+  const rock = c.hazards[index]
+  assert.deepEqual(rock, { type: 'rock', x: c.centre(680) + 3, s: 680, radius: 2, top: 1.8 })
+  const builder = createModelBuilder(64)
+  outcrops(builder, c)
+  const { position } = builder.finish().geometry.attributes
+  const { e, n } = c.world(rock.x, rock.s)
+  let crown = 0
+  for (let i = 0; i < position.count; i++) {
+    if (Math.hypot(position.getX(i) - e, -position.getZ(i) - n) < rock.radius)
+      crown = Math.max(crown, position.getY(i) - c.ground(e, n))
+  }
+  assert.ok(crown > rock.top * 0.9)
+  for (const side of [-1, 0, 1]) {
+    const r = start('freeride', c)
+    r.s = rock.s - 0.1
+    r.hazard = index
+    r.x = rock.x + side * (rock.radius + 2)
+    r.y = c.height(r.x, r.s)
+    r.speed = 26
+    advance(r, {})
+    assert.ok(r.s > rock.s && !r.blocked)
+    assert.equal(r.collisions, side === 0 ? 1 : 0)
+  }
+})
+
+test('the summit and moving ground use the same focused landscape texture', () => {
+  const c = buildTour(mountain, 'freeride')
+  c.terrain = { ...c.terrain, map: [-256, 256, 2048, 0.5], summit: [0, 0] }
+  const builder = createModelBuilder(64)
+  const setup = relief(builder, c, 0)
+  const model = builder.finish()
+  setup(model)(0, 0)
+  const { position, pigment, uv } = model.geometry.attributes
+  let matches = 0
+  for (let i = 0; i < position.count; i++) {
+    if (position.getX(i) || position.getZ(i) || pigment.getW(i) !== 28) continue
+    assert.equal(uv.getX(i), Math.fround(0.7))
+    assert.equal(uv.getY(i), Math.fround(0.3))
+    matches++
+  }
+  assert.equal(matches, 7) // Six distant terrain levels and the summit.
 })
 
 test('the Serre Chevalier surface lifts have stations and moving platter poles', () => {
