@@ -18,6 +18,7 @@ export function depart(r, lift) {
   const log = logFor(r)
   if (r.leg < log.leg || r.travelled < log.travelled) return
   if (lift && r.leg > log.leg) {
+    log.lastLift = lift.id
     log.lifts.add(lift.id)
     log.boardings++
   }
