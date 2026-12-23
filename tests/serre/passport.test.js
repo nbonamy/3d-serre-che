@@ -160,3 +160,28 @@ test('the passport is finite and awards only catalogued pistes, rides and lifts'
   assert.equal(new Set(badges.map(b => b.id)).size, badges.length)
   assert(book.save().length < 12000)
 })
+
+test('powder and equipment carry across outings without combining separate tours', () => {
+  const earned = []
+  let saved
+  for (const ride of ['skis', 'board', 'sled', 'skis', 'board', 'sled']) {
+    const r = start('explore', course, ride)
+    const book = passport({ saved, notify: e => { if (e.type === 'badge') earned.push(e.id) } })
+    const before = book.data.powder
+    book.track(r)
+    // Holding tuck from the summit carries the rider straight through
+    // the bend on Eftanis and into unmarked snow.
+    for (let i = 1; i <= 90 * 120; i++) {
+      advance(r, { tuck: true })
+      if (i % 12 === 0) book.track(r)
+    }
+    assert(book.data.powder > before && book.data.powder - before < r.travelled)
+    assert(!book.earned('tour'))
+    saved = book.save()
+  }
+  const reopened = passport({ saved })
+  for (const id of ['powder', 'rides']) {
+    assert(reopened.earned(id))
+    assert.equal(earned.filter(name => name === id).length, 1)
+  }
+})

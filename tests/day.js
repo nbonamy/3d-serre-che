@@ -17,7 +17,8 @@ const { page, url, errors, shot, read, controls, close } = await browserRide(
   (crossing ? '.check/traverse' : '.check/day') + (basic ? '-basic' : ''),
 )
 const pistes = new Set(),
-  lifts = new Set()
+  lifts = new Set(),
+  photos = new Set()
 const expectedMode = basic ? 'basic' : 'hdr'
 let pose, baseline
 async function step() {
@@ -113,6 +114,19 @@ try {
     lifts.add(lift.id)
     if (goal === lift) pinned = null
     pose = exit
+    const sector = lift.exit.sector
+    if (!crossing && graph.catalog.sectors[sector] && !photos.has(sector)) {
+      await page.keyboard.press('c')
+      if (photos.size) await page.keyboard.press('f')
+      await page.keyboard.press('Space')
+      await page.clock.fastForward(100)
+      await page.waitForSelector('#download-shot[href]')
+      assert.equal(await page.textContent('#photo-result span'), 'Saved to passport')
+      await page.keyboard.press('c')
+      assert.equal((await read()).time, pose.time)
+      photos.add(sector)
+      console.log('Photo at', lift.name, graph.catalog.sectors[sector])
+    }
     console.log(
       leg + 1,
       lift.id,
@@ -147,6 +161,20 @@ try {
   assert.equal(await page.textContent('#day-lifts'), String(trip.length))
   assert.equal(await page.textContent('#day-distance'), (pose.travelled / 1000).toFixed(1) + ' km')
   await shot('ski-day')
+  if (!crossing) {
+    assert.deepEqual(photos, new Set(Object.keys(graph.catalog.sectors)))
+    await page.reload()
+    await page.click('#open-passport')
+    for (const id of ['first', 'tour', 'vertical', 'blacks', 'pistes', 'lifts', 'portrait', 'postcards'])
+      assert.ok(await page.isVisible('[data-badge="' + id + '"].earned'), id)
+    console.log('Reopened passport', await page.textContent('#star-tally'), 'stars',
+      await page.textContent('[data-page=badges] span'), 'badges')
+    await shot('passport')
+    await page.click('[data-page=photos]')
+    await page.waitForSelector('#photo-grid button')
+    assert.equal(await page.locator('#photo-grid button').count(), 4)
+    await shot('postcards')
+  }
   assert.deepEqual([...errors], [])
   console.log('Ski day complete at', head.id)
 } catch (error) {
