@@ -187,6 +187,7 @@ export function collection(reset, chime) {
     render()
   }
   view.onkeydown = e => {
+    if (!view.open) return
     e.stopPropagation()
     if (e.code === 'KeyB' && !e.repeat) close()
   }
@@ -194,7 +195,6 @@ export function collection(reset, chime) {
     if (view.open) return
     photos.clear()
     content.replaceChildren()
-    reset()
   }
   return { book, album: photos, open, close, isOpen: () => view.open }
 }

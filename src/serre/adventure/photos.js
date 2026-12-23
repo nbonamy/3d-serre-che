@@ -7,6 +7,7 @@ const capacity = 24
 const $ = s => document.querySelector(s)
 const altitude = n => n.toLocaleString('en-US') + ' m'
 const filename = photo => 'serre-che-' + new Date(photo.date).toISOString().replace(/[:.]/g, '-') + '.jpg'
+const imageURL = data => URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'image/jpeg' }))
 
 // Keep the JPEGs out of localStorage. Count and insert in one transaction
 // so concurrent tabs cannot evict each other's photos or exceed the cap.
@@ -54,11 +55,14 @@ export function album() {
   let serial = 0, urls = [], revision = 0
   async function store(photo) {
     try {
+      // Private WebKit stores IndexedDB bytes but rejects Blob records.
+      // Finish both reads before opening the short, atomic transaction.
+      const [file, thumbnail] = await Promise.all([photo.file.arrayBuffer(), photo.thumbnail.arrayBuffer()])
       return await transaction('readwrite', (photos, done) => {
         const count = photos.count()
         count.onsuccess = () => {
           if (count.result >= capacity) return done('full')
-          photos.add(photo)
+          photos.add({ ...photo, file, thumbnail })
           done('saved')
         }
       })
@@ -84,7 +88,7 @@ export function album() {
     urls = []
   }
   function url(blob) {
-    const path = URL.createObjectURL(blob)
+    const path = imageURL(blob)
     urls.push(path)
     return path
   }
@@ -121,7 +125,7 @@ export function album() {
       const photo = photos[i], detail = $('#photo-detail')
       const image = detail.querySelector('img'), remove = $('#remove-photo')
       const download = detail.querySelector('a')
-      const path = URL.createObjectURL(photo.file)
+      const path = imageURL(photo.file)
       let confirm = false
       image.src = download.href = path
       image.alt = (photo.selfie ? 'Selfie' : 'View') + ' · ' + photo.piste
@@ -147,7 +151,7 @@ export function album() {
         } catch { remove.textContent = 'Retry delete' }
       }
       $('#close-photo').onclick = () => detail.close()
-      detail.onkeydown = e => e.stopPropagation()
+      detail.onkeydown = e => { if (detail.open) e.stopPropagation() }
       detail.addEventListener('close', () => {
         URL.revokeObjectURL(path)
         remove.onclick = null

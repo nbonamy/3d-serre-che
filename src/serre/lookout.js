@@ -170,7 +170,8 @@ export function panorama(rider, reset, passport) {
     skyline.replaceChildren()
   }
   view.onkeydown = e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return
+    // WebKit can leave the last modal focused for the next key press.
+    if (!view.open || e.altKey || e.ctrlKey || e.metaKey) return
     e.stopPropagation()
     if (e.code === 'KeyC' && !e.repeat) return photo ? view.close() : photograph(false, true)
     if (photo) {
