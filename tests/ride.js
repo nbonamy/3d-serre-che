@@ -1,11 +1,11 @@
-import { driverBuild, steerToFinish } from './driving.js'
+import { driverBuild, localEngine, steerToFinish } from './driving.js'
 import { starts } from '../src/serre/index.js'
 import { catalog } from './serre/data.js'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import assert from 'node:assert/strict'
 
-const folder = '.check/smoke'
+const folder = localEngine ? '.check/smoke-local' : '.check/smoke'
 const outDir = folder + '/build'
 await build({ ...driverBuild, base: './', build: { outDir } })
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
@@ -207,10 +207,35 @@ async function explore(page) {
   await page.keyboard.press('Escape')
   await page.waitForSelector('body[data-state=paused]')
   const paused = await page.evaluate(() => window.readLine())
+  const resolution = page.getByRole('combobox', { name: 'Resolution' })
+  assert.ok(await resolution.isVisible(), 'Pause must expose resolution settings')
+  assert.equal(await resolution.inputValue(), 'auto')
+  assert.deepEqual(await resolution.locator('option').allTextContents(), ['Auto', '100%', '85%', '70%', '50%'])
+  await resolution.focus()
+  await page.keyboard.press('1')
+  assert.equal(await resolution.inputValue(), '1')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.getAttribute('body', 'data-state'), 'paused')
+  for (const value of ['0.85', '0.5', '0.7']) {
+    await resolution.selectOption(value)
+    assert.equal(await page.evaluate(() => localStorage.getItem('serre-che.resolution')), value)
+  }
+  await shot(page, 'resolution')
   await page.waitForTimeout(125)
   assert.deepEqual(await page.evaluate(() => window.readLine()), paused)
   await page.click('#go')
   await page.waitForFunction((t) => window.readLine().time > t, paused.time)
+  assert.ok(await resolution.isHidden())
+  await page.reload()
+  await page.click('#start')
+  await page.waitForSelector('body[data-state=riding]')
+  await page.click('#pause')
+  assert.equal(await resolution.inputValue(), '0.7')
+  await resolution.selectOption('auto')
+  assert.equal(await page.evaluate(() => localStorage.getItem('serre-che.resolution')), 'auto')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('body[data-state=riding]')
+  console.log('Paused resolution, keyboard selection, persistence and return to Auto passed')
   await page.click('#pause')
   await page.click('#slope')
   console.log('Loading, lift and piste maps, switch, recovery, jump and pause passed')
@@ -288,6 +313,7 @@ async function touch(page) {
       assert.equal(await page.getAttribute('body', 'data-weather'), weather)
     } else await page.tap('#map-close')
     await page.tap('#pause')
+    assert.equal(await page.getByRole('combobox', { name: 'Resolution' }).inputValue(), 'auto')
     assert.equal(await page.textContent('#day-lifts'), '0')
     assert.ok(await page.isVisible('#ski-day'))
     await page.tap('#slope')

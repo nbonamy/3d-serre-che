@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { clamp } from '../src/run.js'
 
 // Reference input for tests that need a completed run (coast, records,
@@ -9,10 +10,14 @@ export function follow(r) {
   return clamp(4 * (angle - r.heading) - 0.35 * r.turn, -1, 1)
 }
 
+// Test a sibling engine without changing the installed Git pin or the production build.
+export const localEngine = process.argv.includes('--local-engine')
+
 // This read-only observation point is confined to the browser test bundle.
 // The regular production build has no driver, controls or test globals.
 export const driverBuild = {
   logLevel: 'warn',
+  resolve: localEngine ? { alias: { '@nbonamy/3d': resolve('../3d/engine/index.js') } } : {},
   plugins: [
     {
       name: 'observe-line',

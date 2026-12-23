@@ -347,6 +347,7 @@ addEventListener('pointerdown', () => {
 })
 addEventListener('keydown', (e) => {
   if (!e.repeat) soloShift = null
+  if (state === 'paused' && e.target instanceof HTMLSelectElement && e.code !== 'Escape' && e.code !== 'KeyP') return
   if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
       !e.target.closest?.('input,textarea') && !r?.dining && !lookout.isOpen() && !guide.isOpen() &&
       ((picker.open && pending.run === 'explore' && !$('#arcade').open) ||
@@ -677,7 +678,7 @@ async function loadRun(session) {
     const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
     if (canceled()) return
     const heat = multiplayer ? new Heat(session.host, next) : null
-    load ??= createView(canvas, passport.book)
+    load ??= createView(canvas, passport.book, $('#resolution'))
     // A canceled room can finish loading after the picker is back. Publish
     // the renderer and both riders together only once the first frame is ready.
     const render = reuse
@@ -795,9 +796,11 @@ function run() {
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
     // Keep the frame clock current while the map pauses a solo ride.
-    if ((guide.isOpen() || passport.isOpen()) && !match) return requestAnimationFrame(frame)
+    const menu = guide.isOpen() || passport.isOpen()
+    if (menu && !match) return requestAnimationFrame(frame)
     const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
-    if (lookout.isOpen() && !match) {
+    const camera = lookout.isOpen() ? lookout : null
+    if (camera && !match) {
       audio.silence()
       draw(r, elapsed, 0, false, null, null, lookout)
       return requestAnimationFrame(frame)
@@ -837,8 +840,10 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
+    // Multiplayer can keep drawing behind the map, passport or camera.
+    const playing = active() && !menu && !camera && !r.dining
     const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other,
-      lookout.isOpen() ? lookout : null, match?.heat ? match.heat.tick * dt : r.time)
+      camera, match?.heat ? match.heat.tick * dt : r.time, playing)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }

@@ -70,6 +70,7 @@ body > canvas {
 body:not([data-state='loading']) #loading,
 [data-state='loading'] nav,
 [data-state='loading'] main,
+body:not([data-state='paused']) #resolution,
 body:not([data-state='riding']) :is(aside, #pause, #jump, #grab, #spin),
 [data-state='riding'] main,
 [data-state='welcome'] :is(nav, main),
@@ -83,13 +84,55 @@ body:not([data-state='finished']) #result,
 .muted #off {
   display: block;
 }
+nav, #resolution {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  z-index: 2;
+}
 nav {
   display: flex;
   gap: 8px;
-  position: absolute;
-  top: calc(16px + env(safe-area-inset-top));
   right: 20px;
-  z-index: 2;
+}
+#resolution {
+  left: max(20px, env(safe-area-inset-left));
+  font-size: 13px;
+}
+#resolution select {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+  color: white;
+  color-scheme: dark;
+  background: #102037c9;
+  border: none;
+  border-radius: 22px;
+  height: 40px;
+  padding: 0 30px 0 7em;
+}
+#resolution select:hover {
+  background: #30455f;
+}
+#resolution span, #resolution svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#resolution span {
+  left: 1em;
+  color: #d3e3f7;
+}
+#resolution svg {
+  right: 10px;
+  width: 15px;
+}
+@media (max-width: 370px) {
+  #resolution {
+    left: max(10px, env(safe-area-inset-left));
+    font-size: 12px;
+  }
 }
 button {
   color: white;
@@ -415,8 +458,10 @@ time {
     font-size: 15px;
     padding: 13px 19px;
   }
-  nav {
+  nav, #resolution {
     top: 10px;
+  }
+  nav {
     right: 10px;
   }
   .eyebrow {

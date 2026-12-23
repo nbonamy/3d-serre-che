@@ -13,9 +13,15 @@ import { resort } from './tour/resort.js'
 import { rider } from './rider.js'
 import { ghostOpacity, ghostPose } from './ghost.js'
 
-export function createView(canvas, book) {
+export function createView(canvas, book, resolution) {
   const basic = new URLSearchParams(location.search).has('basic')
-  const engine = createEngine(canvas, { mode: basic ? 'basic' : 'auto' })
+  const engine = createEngine(canvas, { mode: basic ? 'basic' : 'auto', resolutionKey: 'serre-che.resolution' })
+  if (engine.setResolution) {
+    const select = resolution.control
+    select.value = String(engine.getResolution().mode)
+    select.onchange = () => engine.setResolution(select.value === 'auto' ? 'auto' : Number(select.value))
+    resolution.hidden = false
+  }
   let current
   addEventListener('resize', () => current?.resize())
   return async (
@@ -203,6 +209,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     pace = 0,
     rush = 0
   function resize() {
+    if (engine.setResolution) return scene.resize(innerWidth, innerHeight)
+    // Older engine pins require an explicit display ratio.
     scene.resize(
       innerWidth,
       innerHeight,
@@ -224,7 +232,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     return guest
   }
   let showingGhost = false
-  function draw(r, t, delta, brake, ghost, other, lookout, skiTime) {
+  function draw(r, t, delta, brake, ghost, other, lookout, skiTime, playing = false) {
     const station = r.travelled ?? r.s
     const reset = !r.time || station < lastS || r.leg !== lastLeg || !!r.dining !== atTable
     atTable = !!r.dining
@@ -345,7 +353,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       scene.uniforms.lamps.value[0].set(east + dx * 0.38, r.y + 1.6, -north - dz * 0.38)
       scene.uniforms.fixtureDirection.value[0].set(dx, clamp(down, -0.92, -0.22), -dz).normalize()
     }
-    scene.render(t)
+    if (playing) scene.render(t)
+    else scene.render(t, false, false)
     const guest = inFrame(r)
     lookout?.label(camera, guest, tiles)
     return scene.mode

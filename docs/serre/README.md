@@ -130,6 +130,8 @@ npm run arcade:test
 
 Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
 
+Use `npm run smoke -- --local-engine` to test the resolution controls against a sibling `../3d` checkout without changing the installed engine. Pause to choose **Auto**, **100%**, **85%**, **70%** or **50%**. The engine remembers the choice on this browser. Percentages scale the 3D scene relative to the device’s maximum render size. The HUD stays sharp.
+
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
 
 The loop runs in a separate build on an ephemeral loopback port with read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
