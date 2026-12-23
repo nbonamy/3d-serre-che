@@ -84,7 +84,7 @@ function stopInput() {
 }
 const guide = navigation($('#route-map'), () => r, stopInput, destination => { teleport = destination })
 const passport = collection(() => { stopInput(); audio.silence() }, audio.serve)
-const lookout = panorama(() => r, stopInput)
+const lookout = panorama(() => r, stopInput, passport)
 const lunch = lunchTable(() => { dine = true }, () => {
   audio.serve()
   passport.book.lunch()
@@ -290,6 +290,7 @@ $('#restart').onclick = restart
 $('#board').onclick = board
 $('#guide').onclick = () => guide.open()
 $('#peaks').onclick = () => lookout.open(current)
+$('#photo-button').onclick = () => lookout.open(current, true)
 $('#audio').onclick = mute
 // Track the originating key or finger. A button already held across a
 // natural takeoff must never turn its release into an accidental spin.
@@ -358,6 +359,7 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return restart()
   if (c === 'KeyE') return board()
+  if (c === 'KeyC' && active() && r.course.network) return lookout.open(current, true)
   if (c === 'KeyV' && active() && r.course.network) return lookout.open(current)
   if (c === 'KeyL' && active() && r.course.network) return guide.open()
   if (c === 'Escape' || c === 'KeyP') {
@@ -719,8 +721,8 @@ async function loadRun(session) {
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
       explore: touch.matches
-        ? 'Tap the map to find a piste, a lift or lunch. Tap the peaks to look around.'
-        : 'L opens the map. E takes a lift or stops for lunch. V looks around. R returns to your last start.',
+        ? 'Tap the map for directions, the passport for badges or the camera for a selfie.'
+        : 'L map · E lift or lunch · B passport · C camera · V panorama · R last start',
       freeride: slope.hint,
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Drag and hold to spin or flip. Lift to land.'

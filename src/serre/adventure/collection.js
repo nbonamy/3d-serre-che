@@ -1,5 +1,6 @@
 import { badges, guests, passport } from './passport.js'
 import { places, stars } from './trail.js'
+import { album } from './photos.js'
 import { emblem, glyph } from './emblems.js'
 import './collection.css'
 
@@ -14,6 +15,23 @@ export function collection(reset, chime) {
   try { saved = localStorage.getItem(key) } catch { $('#passport-storage').hidden = false }
   const book = passport({ saved, changed, notify })
   const { data } = book
+  const photos = album()
+  const welcome = $('#passport-welcome')
+  const intro = key + '.welcome'
+  let first = true
+  try { first = !localStorage.getItem(intro) } catch { /* Session only */ }
+  if (first) {
+    welcome.querySelector('.patches').innerHTML = [emblem('star'), emblem('yeti')].join('')
+    welcome.hidden = false
+    try { localStorage.setItem(intro, 'seen') } catch { /* Session only */ }
+    const hide = () => { welcome.hidden = true }
+    $('#dismiss-passport').onclick = hide
+    $('#discover-passport').onclick = () => open()
+    $('#slopes').addEventListener('pointerdown', e => {
+      if (!welcome.contains(e.target)) hide()
+    }, { once: true })
+    $('#slopes').addEventListener('close', hide, { once: true })
+  }
 
   function flush() {
     clearTimeout(pending)
@@ -124,6 +142,7 @@ export function collection(reset, chime) {
     $('[data-page="badges"] span').textContent = count + ' / ' + badges.length
     $('[data-page="secrets"] span').textContent = data.secrets.size + ' / 4'
     for (const button of pages.children) button.setAttribute('aria-pressed', button.dataset.page === page)
+    photos.clear()
     content.replaceChildren()
     if (page === 'badges') {
       const filters = document.createElement('div')
@@ -141,20 +160,25 @@ export function collection(reset, chime) {
         filters.append(button)
       }
       content.append(filters, cards())
-    } else secrets()
+    } else if (page === 'photos') photos.render(content)
+    else secrets()
     content.scrollTop = 0
   }
 
-  function open() {
+  function open(tab = 'badges') {
+    welcome.hidden = true
     if (view.open) return
     reset()
-    page = 'badges'
+    page = tab
     filter = 'All'
     render()
     view.showModal()
   }
-  function close() { view.close() }
-  $('#open-passport').onclick = $('#passport-button').onclick = open
+  function close() {
+    $('#photo-detail').close()
+    view.close()
+  }
+  $('#open-passport').onclick = $('#passport-button').onclick = () => open()
   $('#close-passport').onclick = close
   pages.onclick = e => {
     const button = e.target.closest('button')
@@ -167,8 +191,10 @@ export function collection(reset, chime) {
     if (e.code === 'KeyB' && !e.repeat) close()
   }
   view.onclose = () => {
+    if (view.open) return
+    photos.clear()
     content.replaceChildren()
     reset()
   }
-  return { book, open, close, isOpen: () => view.open }
+  return { book, album: photos, open, close, isOpen: () => view.open }
 }

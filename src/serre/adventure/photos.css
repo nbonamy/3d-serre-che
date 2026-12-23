@@ -1,0 +1,150 @@
+#lookout:not(.photograph) #camera-ui,
+#lookout.photograph :is(#compass,#peak-tools,#skyline),
+#download-shot:not([href]) {display:none}
+#camera-header, #camera-foot {
+  position:absolute;
+  pointer-events:none;
+  text-shadow:0 1px 5px #07192cac;
+}
+#camera-header {
+  inset:calc(18px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) auto max(18px,env(safe-area-inset-left));
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:10px;
+}
+#camera-ui :is(button,a) {pointer-events:auto}
+#camera-ui button, #peak-tools #peak-photo {
+  background:#0b213ddd;
+  border-radius:26px;
+  min-height:44px;
+  min-width:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transform:none;
+  font-weight:700;
+}
+#camera-ui button:hover,#peak-tools #peak-photo:hover {background:#193a5c}
+#camera-ui #close-camera {justify-self:end;font-size:26px;font-weight:450}
+#view-photos {justify-self:start;gap:8px;padding:0 16px}
+#camera-title {font-weight:770;text-align:center}
+#camera-foot {
+  bottom:calc(20px + env(safe-area-inset-bottom));
+  left:50%;
+  transform:translateX(-50%);
+  display:grid;
+  justify-items:center;
+  gap:13px;
+  width:min(94%,650px);
+}
+#camera-controls {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;width:min(100%,480px)}
+#photo-modes, #photo-zoom {
+  display:flex;
+  justify-self:end;
+  padding:4px;
+  background:#0b213de6;
+  border-radius:32px;
+}
+#photo-zoom {justify-self:start;font-size:23px}
+#camera-controls :is(#photo-modes,#photo-zoom) button {background:transparent;min-height:40px}
+#camera-controls #photo-modes button {padding:0 16px}
+#camera-controls #photo-modes [aria-pressed=true] {background:white;color:#0a2440}
+#camera-ui #shutter {
+  background:white;
+  width:66px;
+  height:66px;
+  border:4px solid white;
+  padding:4px;
+  background-clip:content-box;
+  box-shadow:0 1px 10px #07214385,inset 0 0 0 4px #071a3280;
+  border-radius:100%;
+}
+#camera-ui #shutter:active,#camera-ui #shutter[aria-disabled] {background-color:#ff713d}
+#photo-help {font-size:12px;font-weight:700;letter-spacing:.01em}
+#photo-result:not([hidden]) {
+  padding:11px 15px;
+  border-radius:18px;
+  color:white;
+  background:#071e39ed;
+  font-size:13px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+#download-shot {color:#ffd570;text-decoration:none}
+#download-shot:hover {text-decoration:underline}
+#passport #album-note {margin:19px 0}
+#photo-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#photo-grid button {
+  display:grid;
+  background:white;
+  border-radius:14px;
+  padding:9px 9px 14px;
+  text-align:left;
+  color:#112d49;
+  box-shadow:0 2px 6px #04295212;
+}
+#photo-grid button:hover {box-shadow:0 3px 14px #04295230}
+#photo-grid img {width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px}
+#photo-grid b {padding:11px 4px 3px;font-size:15px}
+#photo-grid small {font-size:12px;color:#516982;padding:0 4px}
+#photo-detail {
+  margin:auto;
+  padding:0;
+  background:#0c1e35;
+  border:0;
+  border-radius:18px;
+  color:white;
+  max-width:95vw;
+  max-height:96dvh;
+  overflow:auto;
+}
+#photo-detail::backdrop {background:#020e21ed}
+#photo-detail img {display:block;max-height:calc(96dvh - 82px);max-width:95vw;width:100%;object-fit:contain}
+#photo-detail footer {display:flex;align-items:center;gap:12px;padding:16px 21px}
+#photo-detail footer div {margin-right:auto;line-height:1.55}
+#photo-info {color:#c3d6e8;font-size:12px}
+#photo-detail button,#photo-detail a {
+  background:#32435a;
+  border-radius:24px;
+  padding:0 17px;
+  height:40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:680;
+}
+#photo-detail a {background:#ed4f18;color:white;text-decoration:none}
+#photo-detail #close-photo {position:absolute;top:14px;right:14px;width:40px;background:#0b213ddd;font-size:22px}
+@media (max-width:650px) {
+  #camera-header {inset-inline:12px;top:calc(12px + env(safe-area-inset-top))}
+  #view-photos {font-size:0;padding:0;gap:0}
+  #photo-help {display:none}
+  #camera-controls {gap:10px;width:min(100%,400px)}
+  #camera-ui #shutter {width:54px;height:54px}
+  #camera-title {font-size:13px}
+  #camera-controls #photo-modes button {font-size:12px;padding:0 9px}
+  #camera-controls #photo-zoom button {min-width:36px}
+  #camera-header {grid-template-columns:auto 1fr auto}
+  #photo-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #photo-detail footer {flex-wrap:wrap;font-size:13px;padding:13px}
+  #photo-detail footer div {flex-basis:100%}
+  #photo-detail img {max-height:calc(96dvh - 126px)}
+  #photo-detail button,#photo-detail a {height:36px;padding:0 14px}
+}
+@media (max-width:395px) {
+  #camera-controls {gap:6px;grid-template-columns:1fr auto 1fr}
+  #camera-controls #photo-modes button {font-size:11px;padding:0 6px}
+  #photo-zoom {padding:2px}
+  #camera-controls #photo-zoom button {min-width:32px}
+  #camera-controls #photo-home {display:none}
+  #peak-tools {gap:4px}
+  #peak-tools button {width:35px}
+  #peak-tools #back-to-snow {font-size:12px;padding:0 8px}
+}
+@media (pointer:coarse),(max-height:470px) {
+  #photo-help {display:none}
+  #camera-foot {bottom:calc(12px + env(safe-area-inset-bottom))}
+  #camera-ui #shutter {width:54px;height:54px}
+}

@@ -13,6 +13,7 @@
     "validate": "node tools/serre/validate.js",
     "smoke": "node tests/ride.js",
     "map:test": "node tests/map.js",
+    "adventures:test": "node tests/adventures.js",
     "arcade:test": "node tests/records.js",
     "multiplayer:test": "node tests/multiplayer.js",
     "rooms": "node tools/serre/rooms.js",

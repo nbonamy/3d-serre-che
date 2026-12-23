@@ -285,3 +285,56 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   #setup #map-tools button {width:34px}
   #setup:has(#close:not([hidden])) h2 {font-size:17px}
 }
+#slopes.explore #passport-welcome:not([hidden]) {
+  position:absolute;
+  bottom:14px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:flex-start;
+  width:min(475px,calc(100% - 35px));
+  border-radius:17px;
+  background:#0b2542f5;
+  box-shadow:0 6px 26px #08172754;
+  border:1px solid #fff4;
+  z-index:5;
+}
+#passport-welcome button {padding:0;background:transparent;transform:none}
+#passport-welcome #discover-passport {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  padding:15px 0 15px 16px;
+  gap:17px;
+  line-height:1.42;
+  font-size:12px;
+  font-weight:550;
+  color:#e0e9f4;
+}
+#discover-passport b {display:block;color:white;font-size:16px;margin-bottom:3px}
+#discover-passport:hover b {color:#ffd47d}
+#passport-welcome #dismiss-passport {width:40px;height:40px;flex:none;font-size:22px;color:#c3d6e8}
+#passport-welcome #dismiss-passport:hover {color:white}
+.patches {display:flex;flex:none;align-items:center}
+.patches svg {width:52px;transform:rotate(-12deg);filter:drop-shadow(0 2px 3px #01152580)}
+.patches svg+svg {margin-left:-19px;transform:translateY(4px) rotate(13deg)}
+@media (max-width:980px) {
+  #slopes.explore #passport-welcome:not([hidden]) {bottom:60px}
+}
+@media (max-width:600px), (max-height:490px) {
+  #slopes.explore #passport-welcome:not([hidden]) {width:min(394px,calc(100% - 22px));bottom:54px}
+  #passport-welcome #discover-passport {padding:11px 0 11px 12px;font-size:11px;gap:11px}
+  #discover-passport b {font-size:14px;line-height:1.2}
+  .patches svg {width:42px}
+  .patches svg+svg {display:none}
+  #passport-welcome #dismiss-passport {width:33px;height:33px}
+}
+@media (max-width:740px) and (min-width:521px) {
+  [data-state='riding'] nav :is(#passport-button,#photo-button) {position:static}
+  #guide {max-width:calc(100vw - 305px)}
+  #discovery:not([hidden]) {top:calc(78px + env(safe-area-inset-top))}
+}
+@media (max-width:520px) {
+  [data-run='explore'][data-state='riding'] #route-map {top:calc(110px + env(safe-area-inset-top));right:8px}
+  #discovery:not([hidden]) {left:12px;transform:none;max-width:calc(100vw - 158px);animation:none}
+}

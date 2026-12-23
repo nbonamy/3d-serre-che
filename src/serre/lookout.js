@@ -1,4 +1,6 @@
 import { Vector3 } from 'three'
+import { selfie, caption } from './adventure/lens.js'
+import { shutter } from './adventure/photos.js'
 import { visiblePeaks } from './peaks.js'
 import { unobstructed } from './sightlines.js'
 import './lookout.css'
@@ -10,10 +12,12 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const eye = 2.5
 const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
-export function panorama(rider, reset) {
+export function panorama(rider, reset, passport) {
   const view = $('#lookout'), skyline = $('#skyline'), compass = $('#compass')
   const point = new Vector3()
-  let peaks = [], heading, tilt, fov, drag, x, n, clear, last
+  const capture = shutter(passport)
+  const touches = new Map()
+  let peaks = [], heading, tilt, fov, x, n, clear, last, photo, self
   function centre(p) {
     heading = p.heading
     tilt = p.tilt
@@ -40,18 +44,43 @@ export function panorama(rider, reset) {
     for (const p of peaks) p.width = p.pin.offsetWidth
     $('#peak-left').parentNode.hidden = !peaks.length
   }
-  function open(settings) {
+  function lens(portrait, keep = false) {
+    const r = rider()
+    self = portrait
+    if (!keep) {
+      fov = self ? 46 : 54
+      heading = self ? r.board + Math.PI + 0.26 : r.heading
+      tilt = self ? -0.15 : -0.1
+    }
+    $('#selfie').setAttribute('aria-pressed', self)
+    $('#scenery').setAttribute('aria-pressed', !self)
+  }
+  function photograph(portrait, keep = false) {
+    photo = true
+    view.classList.add('photograph')
+    view.ariaLabel = 'Photo mode'
+    lens(portrait, keep)
+    const { piste, area, altitude } = caption(passport.book, rider())
+    $('#camera-title').textContent = [area, piste, altitude.toLocaleString('en-US') + ' m'].join(' · ')
+    $('#shutter').focus({ preventScroll: true })
+  }
+  function open(settings, camera = false) {
     if (view.open) return
     reset()
     const r = rider()
+    photo = false
+    view.classList.remove('photograph')
+    view.ariaLabel = 'Mountain panorama'
     fov = 48
     heading = r.heading
     tilt = 0.02
     clear = settings.weather === 'sunny' && !settings.night
     peaks = []
     x = null
+    if (camera) photograph(true)
     view.showModal()
-    compass.focus()
+    if (camera) $('#shutter').focus()
+    else compass.focus()
   }
   function cycle(sign) {
     let best = Infinity, pick
@@ -71,8 +100,9 @@ export function panorama(rider, reset) {
   }
   function aim(camera, tiles) {
     const r = rider()
+    if (photo && self) return selfie(camera, r, heading, tilt, fov)
     camera.position.set(r.x, r.y + eye, -r.s)
-    if (x == null || Math.hypot(r.x - x, r.s - n) > 5) {
+    if (!photo && (x == null || Math.hypot(r.x - x, r.s - n) > 5)) {
       const first = x == null
       survey(r, camera, tiles)
       if (first && peaks.length) {
@@ -87,7 +117,8 @@ export function panorama(rider, reset) {
     camera.rotation.set(tilt, -heading, 0, 'YXZ')
     camera.fov = fov
   }
-  function label(camera) {
+  function label(camera, guest, tiles) {
+    if (photo) return capture.frame(rider(), self, camera, guest, tiles)
     if (last && last.heading === heading && last.tilt === tilt && last.fov === fov &&
         last.width === innerWidth && last.height === innerHeight && camera.position.equals(last.position)) return
     last = { heading, tilt, fov, width: innerWidth, height: innerHeight, position: camera.position.clone() }
@@ -121,6 +152,13 @@ export function panorama(rider, reset) {
     }
   }
 
+  $('#peak-photo').onclick = () => photograph(false, true)
+  $('#photo-out').onclick = () => zoom(1.24)
+  $('#photo-in').onclick = () => zoom(1 / 1.24)
+  $('#photo-home').onclick = () => lens(self)
+  $('#selfie').onclick = () => lens(true)
+  $('#scenery').onclick = () => lens(false)
+  $('#close-camera').onclick = () => view.close()
   $('#peak-left').onclick = () => cycle(-1)
   $('#peak-right').onclick = () => cycle(1)
   $('#peak-minus').onclick = () => zoom(1.3)
@@ -128,12 +166,23 @@ export function panorama(rider, reset) {
   $('#back-to-snow').onclick = () => view.close()
   view.onclose = () => {
     if (view.open) return
-    drag = null
+    touches.clear()
     skyline.replaceChildren()
   }
   view.onkeydown = e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     e.stopPropagation()
+    if (e.code === 'KeyC' && !e.repeat) return photo ? view.close() : photograph(false, true)
+    if (photo) {
+      if (e.code === 'KeyB' && !e.repeat) return passport.open('photos')
+      if (e.code === 'KeyF' && !e.repeat) return lens(!self)
+      if (e.code === 'KeyR' && !e.repeat) return lens(self)
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (!e.repeat) capture.press()
+        return
+      }
+    }
     if (e.code === 'KeyV' && !e.repeat) return view.close()
     if (e.key === '+' || e.key === '=') zoom(0.9)
     if (e.key === '-') zoom(1.1)
@@ -144,17 +193,27 @@ export function panorama(rider, reset) {
     if (e.key.startsWith('Arrow')) e.preventDefault()
   }
   view.onpointerdown = e => {
-    if (!e.isPrimary || e.target.closest('button')) return
+    if (e.target.closest('button,a') || e.button !== 0 || touches.size >= 2) return
     view.setPointerCapture(e.pointerId)
-    drag = { id:e.pointerId, x:e.clientX, y:e.clientY, heading, tilt }
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
   }
   view.onpointermove = e => {
-    if (drag?.id !== e.pointerId) return
-    const scale = fov * deg / innerHeight
-    heading = drag.heading - (e.clientX - drag.x) * scale
-    tilt = clamp(drag.tilt + (e.clientY - drag.y) * scale, -1.3, 1.3)
+    const p = touches.get(e.pointerId)
+    if (!p) return
+    if (touches.size > 1) {
+      const other = [...touches.values()].find(q => q !== p)
+      const before = Math.hypot(p.x - other.x, p.y - other.y)
+      const after = Math.hypot(e.clientX - other.x, e.clientY - other.y)
+      if (before && after) zoom(before / after)
+    } else {
+      const scale = fov * deg / innerHeight
+      heading -= (e.clientX - p.x) * scale
+      tilt = clamp(tilt + (e.clientY - p.y) * scale, -1.3, 1.3)
+    }
+    p.x = e.clientX
+    p.y = e.clientY
   }
-  view.onlostpointercapture = () => { drag = null }
+  view.onlostpointercapture = e => touches.delete(e.pointerId)
   view.onwheel = e => zoom(Math.exp(e.deltaY * 0.001))
   return { open, close: () => view.close(), isOpen: () => view.open, aim, label }
 }
