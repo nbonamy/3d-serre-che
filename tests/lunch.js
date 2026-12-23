@@ -105,6 +105,8 @@ try {
   assert.ok(after.travelled >= before.travelled)
   assert.ok(after.time > before.time)
   await shot('leave')
+  await page.keyboard.press('b')
+  assert.ok(await page.isVisible('[data-badge="lunch"].earned'))
   assert.deepEqual(errors, [])
   console.log('Ski in, E to sit, six dishes, uninterrupted departure', before.time, after.time, after.line)
 } finally {

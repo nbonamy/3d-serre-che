@@ -25,6 +25,16 @@ try {
   assert.equal(total, 27)
   await page.getByRole('button', { name: 'Missing', exact: true }).click()
   assert.equal(await page.locator('#badge-list .missing').count(), total)
+  for (const [id, count] of [['pistes', 82], ['blacks', 13], ['lifts', 58]]) {
+    await click('[data-badge="' + id + '"] button')
+    await shown('#remaining-list li')
+    assert.equal(await page.locator('#remaining-list li').count(), count)
+    assert.equal(await page.locator('#remaining-list h3').count(), 4)
+    if (id === 'pistes') await shot('pistes')
+    if (id === 'blacks') await press('Escape')
+    else await click('#remaining-back')
+    assert.equal(await page.getByRole('button', { name: 'Missing', exact: true }).getAttribute('aria-pressed'), 'true')
+  }
   await click('[data-page=secrets]')
   assert.equal(await page.locator('.star-row span').count(), 100)
   assert.equal(await page.locator('.star-row .jump').count(), 8)
@@ -143,6 +153,11 @@ try {
   await launch()
   await click('#open-passport')
   assert(await page.isVisible('[data-badge="aravet"].earned'))
+  await click('[data-badge="pistes"] button')
+  await shown('#remaining-list li')
+  // Stade Aravet has a slalom badge but is one of the additional map
+  // labels, outside the 82 official pistes.
+  assert.equal(await page.locator('#remaining-list [data-id="villeneuve/stade-aravet"]').count(), 0)
   assert.deepEqual([...errors], [])
   console.log('Passport, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
 } finally { await close() }

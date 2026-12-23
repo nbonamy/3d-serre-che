@@ -67,6 +67,7 @@ export function panorama(rider, reset, passport) {
   function open(settings, camera = false) {
     if (view.open) return
     reset()
+    capture.reset()
     const r = rider()
     photo = false
     view.classList.remove('photograph')

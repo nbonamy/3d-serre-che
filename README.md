@@ -4,7 +4,7 @@ Ski, snowboard or ride a snowmobile in Serre Chevalier. **Explore** lets you roa
 
 In **Explore**, follow other skiers through a junction, pass a snowboarder or catch a ski lesson on the nursery slopes. Start at **Serre Chevalier** and follow Eftanis onto Draye to see riders split toward Forêt and lower Draye. They give you space and cannot knock you over.
 
-Open **Passport** or press **B** in Explore to see your badges and find clues. Look out for four surprise riders, a secret place in each sector and 100 hidden stars. Ski through gold stars and jump through blue ones. Try a clean run through the twelve alternating gates at **Stade Aravet**.
+Open **Passport** or press **B** in Explore to see your badges, check which pistes and lifts you have left and find clues. Look out for four surprise riders, a secret place in each sector and 100 hidden stars. Ski through gold stars and jump through blue ones. Try a clean run through the twelve alternating gates at **Stade Aravet**.
 
 Press **C** for the camera, **F** to switch between selfie and scenery, and **Space** to take a photo. Your passport and album stay in this browser between rides. Download favourite photos from **Passport → Photos**.
 

@@ -87,6 +87,7 @@
 }
 #photo-grid button:hover {box-shadow:0 3px 14px #04295230}
 #photo-grid img {width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px}
+#photo-grid .selfie img {object-position:50% 32%}
 #photo-grid b {padding:11px 4px 3px;font-size:15px}
 #photo-grid small {font-size:12px;color:#516982;padding:0 4px}
 #photo-detail {

@@ -14,6 +14,7 @@ The [crowd renderer](../../src/serre/crowd.js) picks up to 15 nearby riders in H
 
 Pick **Passport** on the start map or press **B** in Explore. Filter the collection to see earned or missing badges. The Secrets page tracks 25 stars per sector and offers a clue for each hidden place. Ski through gold stars, jump through blue ones and look for the four special visitors in the crowd. Try Eftanis from the Serre Chevalier cable car for your first star.
 
+- **Trail master**, **Black diamond** and **Lift collector** list the pistes or lifts left in each sector across all your outings. The map’s **Unvisited** filter covers the current outing.
 - **Grand tour** counts 30 continuous metres on a piste in each sector. Boarding lifts keeps the tour alive. A teleport or recovery starts a new attempt.
 - **Last lift home** starts when you board Forêt. Catch the Serre Chevalier cable car within four minutes of riding time.
 - **Aravet ace** requires all twelve gates and the finish in one descent. Press **L**, select **Teleport → Pistes** and search for **Stade Aravet** to practise. Control your speed before each turn and carve through the seven-metre openings. Watch the count beside your altitude for missed gates. Your best finish stays in the passport.
@@ -108,6 +109,7 @@ npm run smoke
 npm run adventures:test
 npm run adventures:test -- --basic
 npm run adventures:test -- --webkit
+node tests/album.js
 npm run map:test
 npm run map:test -- --webkit --basic
 node tests/tour.js alphand

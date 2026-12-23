@@ -146,6 +146,18 @@ try {
   await page.keyboard.press('l')
   assert.ok(await page.locator('#unvisited').isChecked())
   await page.keyboard.press('Escape')
+  if (!pelat) {
+    await page.keyboard.press('b')
+    assert.ok(await page.isVisible('[data-badge="sprint"].earned'))
+    assert.ok(await page.isVisible('[data-badge="first"].earned'))
+    await page.locator('[data-badge="lifts"] button').click()
+    assert.equal(await page.locator('#remaining-list li').count(), 56)
+    assert.equal(await page.locator('#remaining-list [data-id="villeneuve/foret"]').count(), 0)
+    await page.keyboard.press('Escape')
+    await page.locator('[data-badge="pistes"] button').click()
+    assert.equal(await page.locator('#remaining-list [data-id="chantemerle/draye"]').count(), 0)
+    assert.ok(await page.locator('#remaining-list li').count() <= 77)
+  }
   assert.deepEqual([...errors], [])
   console.log('Loop complete', Math.round(pose.travelled) + 'm', Math.round(pose.time) + 's')
 } catch (error) {

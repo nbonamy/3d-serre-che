@@ -135,6 +135,27 @@ async function pair(staticCopy = false) {
     await host.waitForFunction(() => document.querySelector('#duel-mark').textContent === 'Rouge Yret')
     assert.equal((await read(host)).leg, 1)
     assert.equal((await read(guest)).leg, 2)
+    if (!staticCopy) {
+      // The guest can take a selfie on Yret while the host keeps riding
+      // in the other sector. Each browser profile has its own passport.
+      const before = await read(host)
+      await guest.keyboard.press('c')
+      await guest.waitForSelector('#lookout.photograph[open]')
+      await guest.keyboard.press('Space')
+      await guest.waitForSelector('#download-shot[href]')
+      await guest.keyboard.press('b')
+      await guest.waitForSelector('#photo-grid button')
+      await host.waitForFunction(t => window.readLine().time > t + 0.5, before.time)
+      assert.equal(await guest.locator('#photo-grid button').count(), 1)
+      await host.keyboard.press('b')
+      await host.click('[data-page=photos]')
+      await host.waitForSelector('.passport-empty')
+      assert.equal(await host.locator('#photo-grid button').count(), 0)
+      await host.keyboard.press('Escape')
+      await guest.keyboard.press('Escape')
+      await guest.keyboard.press('Escape')
+      await state('riding')
+    }
     console.log(
       staticCopy ? 'SharedWorker' : 'WebSocket',
       'independent boardings, teleport, partner HUD and shared start passed',

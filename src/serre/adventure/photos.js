@@ -52,8 +52,12 @@ async function take(canvas, metadata) {
 
 export function album() {
   const unsaved = new Map()
+  const detail = $('#photo-detail')
+  $('#close-photo').onclick = () => detail.close()
+  detail.onkeydown = e => { if (detail.open) e.stopPropagation() }
   let serial = 0, urls = [], revision = 0
   async function store(photo) {
+    let used = unsaved.size
     try {
       // Private WebKit stores IndexedDB bytes but rejects Blob records.
       // Finish both reads before opening the short, atomic transaction.
@@ -61,13 +65,14 @@ export function album() {
       return await transaction('readwrite', (photos, done) => {
         const count = photos.count()
         count.onsuccess = () => {
-          if (count.result >= capacity) return done('full')
+          used += count.result
+          if (used >= capacity) return done('full')
           photos.add({ ...photo, file, thumbnail })
           done('saved')
         }
       })
     } catch {
-      if (unsaved.size >= capacity) return 'full'
+      if (used >= capacity) return 'full'
       unsaved.set(--serial, { ...photo, id: serial })
       return 'temporary'
     }
@@ -106,13 +111,14 @@ export function album() {
     const note = document.createElement('p')
     note.id = 'album-note'
     note.textContent = photos.some(p => p.id < 0)
-      ? 'Storage unavailable. Download session photos before leaving this page.'
+      ? 'Download session photos before leaving this page.'
       : photos.length + ' of ' + capacity + ' photos on this browser'
     const grid = document.createElement('div')
     grid.id = 'photo-grid'
     content.append(note, grid)
     for (const [i, p] of photos.entries()) {
       const item = document.createElement('button')
+      if (p.selfie) item.className = 'selfie'
       item.innerHTML = '<img alt=""><b></b><small></small>'
       item.querySelector('img').src = url(p.thumbnail)
       item.querySelector('b').textContent = p.piste
@@ -122,7 +128,7 @@ export function album() {
     }
 
     function show(i) {
-      const photo = photos[i], detail = $('#photo-detail')
+      const photo = photos[i]
       const image = detail.querySelector('img'), remove = $('#remove-photo')
       const download = detail.querySelector('a')
       const path = imageURL(photo.file)
@@ -150,10 +156,9 @@ export function album() {
           }
         } catch { remove.textContent = 'Retry delete' }
       }
-      $('#close-photo').onclick = () => detail.close()
-      detail.onkeydown = e => { if (detail.open) e.stopPropagation() }
       detail.addEventListener('close', () => {
         URL.revokeObjectURL(path)
+        if (detail.open) return
         remove.onclick = null
         image.removeAttribute('src')
         download.removeAttribute('href')
@@ -196,10 +201,11 @@ export function shutter(passport) {
       if (version !== id) return
       download.href = URL.createObjectURL(photo.file)
       download.download = filename(photo)
+      download.textContent = status === 'saved' ? 'Download' : 'Download to keep'
       result.querySelector('span').textContent = {
         saved: 'Saved to passport',
-        temporary: 'Session only · Download to keep',
-        full: 'Album full · Download to keep',
+        temporary: 'Session only',
+        full: 'Album full',
       }[status]
     } catch {
       result.querySelector('span').textContent = 'Couldn’t save. Try another shot.'
@@ -212,6 +218,6 @@ export function shutter(passport) {
   }
   trigger.onclick = press
   $('#view-photos').onclick = () => passport.open('photos')
-  view.addEventListener('close', reset)
+  view.addEventListener('close', () => { if (!view.open) reset() })
   return { press, frame, reset }
 }

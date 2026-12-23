@@ -2,6 +2,7 @@ import { badges, guests, passport } from './passport.js'
 import { places, stars } from './trail.js'
 import { album } from './photos.js'
 import { emblem, glyph } from './emblems.js'
+import { grades } from '../atlas.js'
 import './collection.css'
 
 const key = 'serre-che.passport.v1'
@@ -15,6 +16,7 @@ export function collection(reset, chime) {
   try { saved = localStorage.getItem(key) } catch { $('#passport-storage').hidden = false }
   const book = passport({ saved, changed, notify })
   const { data } = book
+  let written = book.save()
   const photos = album()
   const welcome = $('#passport-welcome')
   const intro = key + '.welcome'
@@ -36,7 +38,17 @@ export function collection(reset, chime) {
   function flush() {
     clearTimeout(pending)
     pending = null
-    try { localStorage.setItem(key, book.save()) } catch { $('#passport-storage').hidden = false }
+    if (book.save() === written) return
+    try {
+      // Another tab can finish a run while this one is in the background.
+      // Merge its pickups before a final pagehide write, even if its storage
+      // event hasn't arrived yet.
+      const current = localStorage.getItem(key)
+      if (current && current !== written) book.merge(current)
+      const next = book.save()
+      if (next !== current) localStorage.setItem(key, next)
+      written = next
+    } catch { $('#passport-storage').hidden = false }
   }
   function changed() {
     pending ??= setTimeout(flush, 180)
@@ -46,7 +58,8 @@ export function collection(reset, chime) {
   addEventListener('storage', e => {
     if (e.key !== key || !e.newValue) return
     book.merge(e.newValue)
-    if (view.open) render()
+    written = e.newValue
+    if (view.open && page !== 'photos' && !$('#remaining-back')) render()
   })
 
   function notify(event) {
@@ -78,6 +91,58 @@ export function collection(reset, chime) {
     if (toast.hidden) announce()
   }, true)
 
+  // The day map counts today's visits, including the extra practice pistes.
+  // These three badges use the official inventory across all outings.
+  async function remaining(badge, button) {
+    const scroll = content.scrollTop
+    const cards = [...content.children]
+    const header = document.createElement('div')
+    header.id = 'remaining-head'
+    header.innerHTML = '<button id="remaining-back">‹ Badges</button><b></b>'
+    const back = header.firstElementChild
+    back.onclick = () => {
+      content.replaceChildren(...cards)
+      content.scrollTop = scroll
+      button.focus({ preventScroll: true })
+    }
+    const grid = document.createElement('div')
+    grid.id = 'remaining-list'
+    content.replaceChildren(header, grid)
+    content.scrollTop = 0
+    back.focus({ preventScroll: true })
+    const { id } = badge
+    header.lastElementChild.textContent = badge.name + ' · ' + (badge.goal - data[id].size) + ' left'
+    let catalog = book.outing?.r.course.network.catalog
+    if (!catalog) {
+      grid.textContent = 'Loading…'
+      try { catalog = await (await fetch('serre/catalog.json')).json() }
+      catch { grid.textContent = 'Couldn’t load the resort map.'; return }
+      if (!grid.isConnected) return
+      grid.textContent = ''
+    }
+    const items = Object.entries(id === 'lifts' ? catalog.lifts : catalog.pistes)
+      .filter(([key, p]) => !data[id].has(key) && (id !== 'blacks' || p.colour === 'black'))
+      .sort(([,a], [,b]) => a.name.localeCompare(b.name, 'fr'))
+    for (const [sector, title] of Object.entries(catalog.sectors)) {
+      const local = items.filter(([key]) => key.startsWith(sector + '/'))
+      if (!local.length) continue
+      const panel = document.createElement('article')
+      panel.innerHTML = '<h3></h3><ul></ul>'
+      panel.firstElementChild.textContent = title + ' · ' + local.length
+      for (const [key, { name, colour }] of local) {
+        const row = document.createElement('li')
+        row.dataset.id = key
+        if (colour) {
+          row.style.setProperty('--grade', grades[colour])
+          row.setAttribute('aria-label', name + ' · ' + colour)
+        }
+        row.textContent = name
+        panel.lastElementChild.append(row)
+      }
+      grid.append(panel)
+    }
+  }
+
   function cards() {
     const box = document.createElement('div')
     box.id = 'badge-list'
@@ -93,6 +158,13 @@ export function collection(reset, chime) {
       row.innerHTML = `<div class="medal">${emblem(b.icon)}<span aria-label="${status}" role="img">${earned ? '✓' :
         '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>'}</span></div>
         <div><h3>${b.name}</h3><p>${b.clue}</p>${progress}</div>`
+      if (!earned && ['blacks', 'pistes', 'lifts'].includes(b.id)) {
+        const button = document.createElement('button')
+        const label = { blacks: 'black pistes', pistes: 'pistes', lifts: 'lifts' }[b.id]
+        button.textContent = 'See remaining ' + label + ' ›'
+        button.onclick = () => remaining(b, button)
+        row.lastElementChild.append(button)
+      }
       box.append(row)
     }
     if (!visible.length) box.innerHTML = `<div class="passport-empty">${emblem('star')}<h3>${filter === 'Earned' ? 'Your first badge awaits' : 'Every badge earned'}</h3>
@@ -191,6 +263,10 @@ export function collection(reset, chime) {
   view.onkeydown = e => {
     if (!view.open) return
     e.stopPropagation()
+    if (e.key === 'Escape' && $('#remaining-back')) {
+      e.preventDefault()
+      $('#remaining-back').click()
+    }
     if (e.code === 'KeyB' && !e.repeat) close()
   }
   view.onclose = () => {
