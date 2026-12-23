@@ -113,7 +113,7 @@ export function sound() {
     // Let the snow carry the sharp edge change. Wind builds with the glide.
     const airflow = (speed + Math.sqrt(speed)) * 0.5
     wind(
-      airflow * (0.64 - r.tuck * 0.17) + r.boost * 0.055,
+      airflow * 0.64 + r.boost * 0.055,
       220 + airflow * 235 + r.boost * 100 + Math.sin(r.time * 5) * 25,
     )
     edge(
