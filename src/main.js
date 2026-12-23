@@ -245,6 +245,16 @@ function updateStats() {
     const { network } = r.course
     const here = network.edges.get(r.line)
     caption = network.catalog.sectors[here?.sector] ?? (here ? 'Liaison' : 'Off piste')
+    const day = passport.book.outing
+    if (day?.r === r && day.aravet) {
+      const { hits, total, split, missed } = day.aravet
+      caption += ' · '
+      stat = hits + ' / ' + total + ' gates'
+      if (r.time - split < 1.2) {
+        status.style.color = missed ? '#ffb18e' : '#aaffcb'
+        cost = missed
+      }
+    }
   } else if (r.mode === 'race') {
     const split = r.next > 0 && r.time - r.split < 1.25
     stat = r.hits + ' / ' + r.course.gates.length + ' gates'

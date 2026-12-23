@@ -1,4 +1,4 @@
-// These are practice lanes in Explore. The gates are scenery, so entering
+// These are practice lanes in Explore. Entering
 // a stadium never starts a timer or interrupts the rider's current line.
 const white = [1.01, 1.04, 1.09, 8]
 const blue = [0.015, 0.175, 0.64, 8]
@@ -8,9 +8,18 @@ const gold = [1.24, 0.65, 0.009, 8]
 const canac = 'chantemerle/michel-canac'
 const sides = [-1, 1]
 
-export function trainingLines(network, ground) {
+// Metres downhill and signed offset to the turning pole. On Aravet the
+// openings alternate entirely across the fall line, with two longer turns
+// through the bends and a straighter exit into the runout.
+const aravet = [
+  [31,-2.5], [56,2.9], [80,-3.3], [109,3.7], [135,-3.2], [158,2.6],
+  [182,-3.1], [209,3.9], [236,-3.4], [262,3.1], [285,-2.6], [310,2.8],
+]
+export const aravetGates = aravet.length
+
+export function trainingLines(network, ground, edges = network.edges.values()) {
   const result = []
-  for (const edge of network.edges.values()) {
+  for (const edge of edges) {
     if (!edge.training) continue
     const poles = edge.piste === canac
     const last = !edge.to.out.some((next) => next.piste === edge.piste)
@@ -27,6 +36,13 @@ export function trainingLines(network, ground) {
     }
     const step = poles ? 14 : 25
     const finish = edge.length - (last ? 47 : 24)
+    if (edge.id === 'villeneuve/stade-aravet') {
+      for (const [d, inside] of aravet) {
+        mark(d, 'gate', inside > 0, [inside, inside + Math.sign(inside) * 7])
+      }
+      mark(finish, 'finish', false, [-7, 7])
+      continue
+    }
     let right = false
     for (let d = 31; d < finish - (last ? 22 : 0); d += step) {
       const sign = right ? 1 : -1
@@ -38,6 +54,40 @@ export function trainingLines(network, ground) {
     if (last) mark(finish, 'finish', false, [-7, 7])
   }
   return result
+}
+
+// Use the very same gate planes as the flags. Interpolate the lateral
+// crossing point so a slow frame near a pole counts the right side.
+export function aravetRun(r) {
+  const { network, ground } = r.course
+  const lines = trainingLines(network, ground, [network.edges.get(r.line)])
+  const run = { hits: 0, total: aravetGates, split: -Infinity, missed: '', update }
+  let x = r.x, s = r.s, next = 0
+  function update() {
+    const gate = lines[next]
+    if (!gate) return
+    const { e, n, bearing, posts } = gate
+    const sin = Math.sin(bearing), cos = Math.cos(bearing)
+    const before = (e - x) * sin + (n - s) * cos
+    const after = (e - r.x) * sin + (n - r.s) * cos
+    let finish
+    if (after <= 0) {
+      next++
+      if (before > 0) {
+        const f = before / (before - after)
+        const offset = (x - e + (r.x - x) * f) * cos - (s - n + (r.s - s) * f) * sin
+        const through = (offset - posts[0].offset) * (offset - posts[1].offset) < 0
+        run.split = r.time
+        run.missed = through ? '' : gate.kind === 'finish' ? 'Missed finish' : 'Missed gate ' + next
+        if (through && gate.kind === 'finish') finish = run.hits
+        else if (through) run.hits++
+      }
+    }
+    x = r.x
+    s = r.s
+    return finish
+  }
+  return run
 }
 
 function gate(b, right, side, poles) {
@@ -91,10 +141,10 @@ export function stadiums(b, course, panel) {
       arch(b, mark, panel)
       continue
     }
-    for (const p of mark.posts) {
+    for (const [i, p] of mark.posts.entries()) {
       b.group(p.e, p.h, -p.n, -mark.bearing, () => {
         if (mark.kind === 'finish') finish(b, panel, Math.sign(p.offset))
-        else gate(b, mark.right, Math.sign(p.offset), mark.poles)
+        else gate(b, mark.right, Math.sign(p.offset - mark.posts[1-i].offset), mark.poles)
       })
     }
   }

@@ -41,3 +41,20 @@ export function driver(graph, route) {
     return { turn: steer, brake, left: left * 2, deviation: best }
   }
 }
+
+// Aim at the opening until just before each gate. A small lead gives the
+// rider time to roll onto the other edge. Brake to keep a tight turning arc.
+export function slalom(gates, limit, skip = -1) {
+  let target = 0
+  return ({ x, s, heading, turn, speed }) => {
+    const g = gates[target]
+    const ahead = (g.e - x) * Math.sin(g.bearing) + (g.n - s) * Math.cos(g.bearing)
+    if (ahead < 4 && target + 1 < gates.length) target++
+    const { e, n, posts, bearing, kind } = gates[target]
+    const side = Math.sign(posts[0].offset)
+    const shift = kind === 'finish' || skip === target ? 0 : posts[0].offset + side * 3.8
+    const yaw = Math.atan2(e + shift * Math.cos(bearing) - x, n - shift * Math.sin(bearing) - s) - heading
+    const angle = Math.atan2(Math.sin(yaw), Math.cos(yaw)) - 0.14 * turn
+    return { turn: Math.abs(angle) > 0.05 ? Math.sign(angle) : 0, brake: speed > limit, target }
+  }
+}

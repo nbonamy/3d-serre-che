@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
+import { slalom } from './driver.js'
+import { start, advance } from '../../src/run.js'
+import { passport } from '../../src/serre/adventure/passport.js'
 import { openCourse } from '../../src/serre/course.js'
 import { trainingLines, stadiums } from '../../src/serre/stadium.js'
 import { labels } from '../../src/serre/scenery.js'
@@ -48,4 +51,51 @@ test('the Ratier arch and course panels use the shared atlas and leave free skii
   assert.ok(mesh.attributes.position.array.every(Number.isFinite))
   assert.equal(names.filter((n) => n === 'SERRE CHEVALIER').length, 1)
   assert.deepEqual(course.gates, [])
+})
+
+test('Aravet demands a new line on every turn with space for both flags', () => {
+  const aravet = lanes.filter(m => m.edge.id === 'villeneuve/stade-aravet' && m.kind === 'gate')
+  assert.equal(aravet.length, 12)
+  let side = 0
+  for (const {posts, s} of aravet) {
+    const [a,b] = posts.map(p => p.offset)
+    assert(Math.min(Math.abs(a), Math.abs(b)) >= 2.5)
+    assert(a*b > 0, 'centre line cuts the gate at ' + s)
+    assert(Math.sign(a) !== side)
+    assert(Math.abs(a-b) >= 6 && Math.abs(a-b) <= 8)
+    side = Math.sign(a)
+  }
+})
+
+test('Aravet rewards all twelve gates in one descent on skis, board and snowmobile', () => {
+  const course = openCourse(graph, terrain, 'villeneuve/stade-aravet')
+  const gates = lanes.filter(m => m.edge.id === course.departure)
+  function run(ride, limit, skip = -1, restart = false) {
+    const r = start('explore', course, ride), book = passport()
+    book.track(r)
+    let steer = slalom(gates, limit, skip), input
+    for (let tick = 0; tick < 6500; tick++) {
+      if (tick % 5 === 0) input = steer(r)
+      advance(r, input)
+      if (tick % 2 === 0) book.track(r)
+      if (restart && input.target === 6) {
+        advance(r, { recover:true })
+        book.track(r)
+        restart = false
+        steer = slalom(gates, limit, skip)
+      }
+      if (input.target === gates.length - 1 && r.line !== course.departure) break
+    }
+    return book
+  }
+  for (const ride of ['skis','board','sled']) {
+    const clean = run(ride, 12)
+    assert.equal(clean.data.aravet, 12, ride)
+    assert(clean.earned('aravet'))
+    assert(passport({ saved: clean.save() }).earned('aravet'))
+  }
+  const missed = run('skis', 12, 4)
+  assert.equal(missed.data.aravet, 11)
+  assert(!missed.earned('aravet'))
+  assert(!run('skis', 12, 4, true).earned('aravet'))
 })

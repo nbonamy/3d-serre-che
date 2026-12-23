@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
+import { start, advance } from '../../src/run.js'
+import { openCourse } from '../../src/serre/course.js'
+import { passport } from '../../src/serre/adventure/passport.js'
 import { treasures } from '../../src/serre/adventure/trail.js'
 import { createModelBuilder } from '@nbonamy/3d'
 import { hideout } from '../../src/serre/adventure/hideouts.js'
@@ -82,5 +85,36 @@ test('the pooled stars disappear on pickup without leaving geometry on the previ
       }
       assert.equal(close > 0, !collected)
     }
+  }
+})
+
+test('all stars and hideouts can be reached from the piste on each ride', () => {
+  const course = openCourse(g, terrain, 'hub/depart')
+  for (const ride of ['skis', 'board', 'sled']) {
+    const book = passport()
+    for (const p of trail.all) {
+      // Start on the groomed centre line uphill. Only steer, brake and jump
+      // from there, including on the four approaches beyond the poles.
+      const r = start('explore', course, ride)
+      course.place(r, p.edge, 0, Math.max(0, p.metre - 46))
+      book.track(r)
+      const found = p.secret ? book.data.secrets : book.data.stars
+      let jumped = false, input
+      for (let i = 0; i < 1200 && !found.has(p.id); i++) {
+        if (i % 8 === 0) {
+          const dx = p.x - r.x, ds = p.s - r.s, distance = Math.hypot(dx, ds)
+          const yaw = Math.atan2(dx, ds) - r.heading
+          const error = Math.atan2(Math.sin(yaw), Math.cos(yaw)) - 0.123 * r.turn
+          input = { turn: Math.abs(error) > 0.05 ? Math.sign(error) : 0, brake: r.speed > 12 && distance > 8 }
+          if (p.jump && !jumped && distance < r.speed * 0.46) input.jump = jumped = true
+        }
+        advance(r, input)
+        input.jump = false
+        if (i % 4 === 0) book.track(r)
+      }
+      assert(found.has(p.id), ride + ' missed ' + p.id)
+    }
+    assert.equal(book.data.stars.size, 100)
+    assert.equal(book.data.secrets.size, 4)
   }
 })

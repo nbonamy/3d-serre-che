@@ -59,10 +59,12 @@ export function collection(reset, chime) {
     const badge = event.type === 'badge', jump = event.type === 'jump'
     if (document.querySelector('dialog[open]')) return
     const guest = guests.some(g => g.id === event.id)
-    const title = jump ? 'Jump for the blue star' : badge ? event.name : number(event.count) + ' / 100 stars'
-    const label = jump ? 'Shooting star' : guest ? 'Special rider nearby' :
+    const gates = event.type === 'aravet'
+    const title = gates ? event.count + ' / ' + event.total + ' gates' :
+      jump ? 'Jump for the blue star' : badge ? event.name : number(event.count) + ' / 100 stars'
+    const label = gates ? 'Stade Aravet' : jump ? 'Shooting star' : guest ? 'Special rider nearby' :
       badge ? 'Badge earned' : event.jump ? 'Jump star' : 'Star collected'
-    const icon = badge ? event.icon : jump || event.jump ? 'jump' : 'star'
+    const icon = gates ? 'gates' : badge ? event.icon : jump || event.jump ? 'jump' : 'star'
     toast.innerHTML = emblem(icon) + `<div><small>${label}</small><strong>${title}</strong></div>`
     toast.hidden = false
     if (!jump) chime()

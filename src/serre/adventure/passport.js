@@ -1,3 +1,4 @@
+import { aravetGates, aravetRun } from '../stadium.js'
 import { logFor } from '../ski-day.js'
 import { places, stars, treasures } from './trail.js'
 
@@ -22,6 +23,7 @@ export const badges = [
   badge('rides', 'Triple threat', 'Ride 30 m each on skis, snowboard and snowmobile.', 'snow', 3, d => d.rides.size),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
   badge('vertical', 'Vertical madness', 'Descend 10,000 m in one outing.', 'drop', 10000, d => d.vertical, 'm'),
+  badge('aravet', 'Aravet ace', 'Clear all 12 gates and cross the finish at Stade Aravet in one descent.', 'gates', aravetGates, d => d.aravet),
   badge('blacks', 'Black diamond', 'Ride at least 30 m on every black piste.', 'diamond', 13, d => d.blacks.size),
   badge('pistes', 'Trail master', 'Ride 30 m on each of the 82 official pistes.', 'pistes', 82, d => d.pistes.size),
   badge('lifts', 'Lift collector', 'Board all 58 lifts at their stations.', 'lift', 58, d => d.lifts.size),
@@ -38,7 +40,7 @@ export const badges = [
 ]
 
 const lists = ['stars', 'secrets', 'guests', 'photos', 'rides', 'pistes', 'blacks', 'lifts', 'stamps']
-const highScores = { tour: 4, powder: 5000, vertical: 10000 }
+const highScores = { aravet: aravetGates, tour: 4, powder: 5000, vertical: 10000 }
 const known = {
   stars: stars.map(p => p.id), secrets: places.map(p => p.sector), photos: places.map(p => p.sector),
   guests: guests.map(g => g.id), rides: ['skis', 'board', 'sled'], stamps: badges.map(b => b.id),
@@ -47,7 +49,7 @@ const known = {
 // Only persist a bounded set of discoveries and personal bests. No rider,
 // simulation clock, position or multiplayer checkpoint goes into storage.
 export function passport({ saved, changed = () => {}, notify = () => {} } = {}) {
-  const data = { tour: 0, powder: 0, vertical: 0 }
+  const data = { aravet: 0, tour: 0, powder: 0, vertical: 0 }
   for (const key of lists) data[key] = new Set()
   const earned = new Set()
   let session
@@ -130,11 +132,22 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
       day.leg = r.leg
       day.boardings = log.boardings
     }
-    if (day.line !== r.line) {
+    if (warp || day.line !== r.line) {
+      day.aravet = r.line === 'villeneuve/stade-aravet' ? aravetRun(r) : null
       day.line = r.line
       day.sector = sector(r)
     }
     if (!moved) return
+    if (day.aravet) {
+      const hits = day.aravet.update()
+      if (hits != null) {
+        if (hits < aravetGates || data.aravet === aravetGates) notify({ type: 'aravet', count: hits, total: aravetGates })
+        if (hits > data.aravet) {
+          data.aravet = hits
+          evaluate()
+        }
+      }
+    }
     if (r.travelled >= 30) add('rides', r.ride)
     if (log.pistes.size !== day.pistes) {
       day.pistes = log.pistes.size

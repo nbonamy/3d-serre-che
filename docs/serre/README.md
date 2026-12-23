@@ -10,6 +10,19 @@ The [traffic schedules](../../src/serre/traffic.js) follow named ski edges and s
 
 The [crowd renderer](../../src/serre/crowd.js) picks up to 15 nearby riders in HDR and nine in Basic. The closest moving riders leave tracks and spray. Solo rides get a fresh seed when the scene loads. Multiplayer uses the shared simulation tick and a common seed. Each browser handles visibility and passing locally, so the room sends no extra rider data.
 
+## Ski passport and photos
+
+Pick **Passport** on the start map or press **B** in Explore. Filter the collection to see earned or missing badges. The Secrets page tracks 25 stars per sector and offers a clue for each hidden place. Ski through gold stars, jump through blue ones and look for the four special visitors in the crowd. Try Eftanis from the Serre Chevalier cable car for your first star.
+
+- **Grand tour** counts 30 continuous metres on a piste in each sector. Boarding lifts keeps the tour alive. A teleport or recovery starts a new attempt.
+- **Last lift home** starts when you board Forêt. Catch the Serre Chevalier cable car within four minutes of riding time.
+- **Aravet ace** requires all twelve gates and the finish in one descent. Press **L**, select **Teleport → Pistes** and search for **Stade Aravet** to practise. Control your speed before each turn and carve through the seven-metre openings. Watch the count beside your altitude for missed gates. Your best finish stays in the passport.
+- **C** opens the camera. Drag or use the arrows to compose a shot. Pinch, scroll or press **+** and **−** to zoom. **F** flips between selfie and scenery. **R** resets the camera and **Space** saves the photo. **C** from the summit panorama keeps the view you chose. **Esc** returns to the snow. Solo play pauses for the shot. In multiplayer the other rider can keep going.
+
+Progress carries across sessions on the same site, device and browser profile. Badge progress and discovery IDs use `localStorage` under `serre-che.passport.v1`. Up to 24 JPEGs and their thumbnails live in the `serre-che.album` IndexedDB database. A full album still lets you download a new shot. Delete a photo to free a slot. Clearing site data removes both collections. Keep favourites by downloading them first.
+
+[Discovery locations](../../src/serre/adventure/trail.js) use a stable ski edge, metres along the edge and a signed lateral offset. Positive means skier’s right. Keep one star per edge and preserve its ID across geometry changes. [Progress](../../src/serre/adventure/passport.js) observes the local rider independently of scoring and network replay. Costumes use existing crowd slots. Six reusable meshes cover nearby stars. Hidden places stream with the regular scenery.
+
 ## Resort map
 
 Click anywhere on the upper-left button or press **L**. Use **+**, **−**, the wheel or a two-finger pinch to zoom. Drag to pan. Press **0** or the fit button for the whole valley.
@@ -92,6 +105,9 @@ npm test
 npm run build -- --base=./
 npm run preview
 npm run smoke
+npm run adventures:test
+npm run adventures:test -- --basic
+npm run adventures:test -- --webkit
 npm run map:test
 npm run map:test -- --webkit --basic
 node tests/tour.js alphand

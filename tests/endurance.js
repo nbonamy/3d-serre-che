@@ -3,6 +3,7 @@ import { advance, dt, start } from '../src/run.js'
 import { openCourse } from '../src/serre/course.js'
 import { cast } from '../src/serre/crowd.js'
 import { logFor } from '../src/serre/ski-day.js'
+import { passport } from '../src/serre/adventure/passport.js'
 import { skiDay } from './serre/day.js'
 import { catalog, network, terrain } from './serre/data.js'
 import { driver } from './serre/driver.js'
@@ -18,6 +19,8 @@ function day(ride) {
   const r = start('explore', course, ride)
   const basic = ride === 'sled'
   const visitors = cast(course, 2026)
+  const book = passport()
+  book.track(r)
   const sectors = new Set()
   const pistes = new Set(),
     boardings = new Set()
@@ -72,10 +75,12 @@ function day(ride) {
           }
         }
       }
+      book.track(r)
     }
     const distance = r.travelled
     const time = r.time
     advance(r, { lift: lift.number })
+    book.track(r)
     ticks++
     assert.equal(r.exit, lift.exit.id)
     assert.equal(r.leg, leg + 1)
@@ -97,6 +102,10 @@ function day(ride) {
   assert.deepEqual(log.pistes, pistes)
   assert.deepEqual(log.lifts, boardings)
   assert.equal(log.boardings, trip.length)
+  const nextDay = passport({ saved: book.save() })
+  for (const id of ['pistes', 'blacks', 'lifts', 'tour', 'vertical'])
+    assert.ok(nextDay.earned(id), ride + ' lost ' + id)
+  assert.ok(book.save().length < 12000)
   assert.ok(log.vertical > 30000 && log.vertical < r.travelled)
   console.log(
     ride,

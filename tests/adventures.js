@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict'
+import { webkit } from 'playwright'
+import { network, terrain } from './serre/data.js'
+import { slalom } from './serre/driver.js'
+import { trainingLines } from '../src/serre/stadium.js'
 import { browserRide } from './serre/browser.js'
 
-const folder = '.check/adventures-test'
-const { page, url, errors, close, shot, read } = await browserRide(folder)
 const basic = process.argv.includes('--basic')
+const safari = process.argv.includes('--webkit')
+const folder = '.check/adventures-test' + (safari ? '-webkit' : '') + (basic ? '-basic' : '')
+const { page, url, errors, close, shot, read, controls } = await browserRide(folder, safari ? webkit : undefined)
 const launch = () => page.goto(url + (basic ? '?basic' : ''))
 const press = key => page.keyboard.press(key)
 const click = selector => page.click(selector, { timeout: 5000 })
 const shown = selector => page.waitForSelector(selector, { timeout: 5000 })
 try {
+  await page.clock.install()
   await page.setViewportSize({ width: 1180, height: 742 })
   await launch()
   await shown('#passport-welcome')
@@ -16,7 +22,7 @@ try {
   await click('#discover-passport')
   await shown('#passport[open]')
   const total = await page.locator('#badge-list article').count()
-  assert.equal(total, 26)
+  assert.equal(total, 27)
   await page.getByRole('button', { name: 'Missing', exact: true }).click()
   assert.equal(await page.locator('#badge-list .missing').count(), total)
   await click('[data-page=secrets]')
@@ -103,6 +109,40 @@ try {
   await click('[data-page=photos]')
   await shown('#photo-grid button')
   assert.equal(await page.locator('#photo-grid button').count(), 3)
+  await press('Escape')
+  await page.setViewportSize({ width: 1000, height: 640 })
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 250))
+  await press('l')
+  await click('#map-teleport')
+  await click('#show-pistes')
+  await page.fill('#lift-search', 'Stade Aravet')
+  await press('Enter')
+  await page.clock.fastForward(100)
+  const piste = 'villeneuve/stade-aravet'
+  assert.equal((await read()).line, piste)
+  const gates = trainingLines(network(), terrain.sample).filter(g => g.edge.id === piste)
+  const steer = slalom(gates, 12)
+  const splits = new Set()
+  for (let i = 0; i < 430; i++) {
+    const pose = await read()
+    const input = steer(pose)
+    if (input.target === gates.length - 1 && pose.line !== piste) break
+    if (i % 5 === 0) {
+      assert.equal(pose.label, 'Stade Aravet')
+      splits.add(await page.textContent('#run-stat'))
+    }
+    if (i === 32 || i === 150) await shot('aravet-' + i)
+    await controls(input)
+    await page.clock.fastForward(100)
+  }
+  await controls({})
+  assert.deepEqual([...splits], Array.from({length: 13}, (_, n) => n + ' / 12 gates'))
+  await press('b')
+  assert(await page.isVisible('[data-badge="aravet"].earned'))
+  await shot('aravet-passport')
+  await launch()
+  await click('#open-passport')
+  assert(await page.isVisible('[data-badge="aravet"].earned'))
   assert.deepEqual([...errors], [])
-  console.log('Passport, first visit, shutter, JPEG, album, persistence, deletion, phone and resume passed')
+  console.log('Passport, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
 } finally { await close() }
