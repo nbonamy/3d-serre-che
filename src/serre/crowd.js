@@ -62,6 +62,7 @@ export function cast(course, seed) {
     last = time
     leg = player.leg
     const others = other ? [player, other] : [player]
+    let guestSlot
     for (const r of nearby.slice().sort((a, b) => a.speed - b.speed)) {
       const previous = prior.get(r.id)
       // Some side pistes begin midway down a visible run. Skip a new
@@ -71,20 +72,26 @@ export function cast(course, seed) {
         r.skip = true
         continue
       }
+      // The chase camera culls riders behind us. Keep the costume while
+      // its owner is still nearby, in case we turn or take a selfie.
+      if (previous?.guest) {
+        r.guest = previous.guest
+        guestSlot = r.slot = previous.slot
+      }
       pass(r, others, previous, dt)
       others.push(r)
     }
     const people = []
     const used = new Set()
+    if (guestSlot != null) used.add(guestSlot)
     for (const r of nearby) {
       if (r.skip) continue
       const dx = r.x - x, ds = r.s - s
       const ahead = east * dx + north * ds, aside = north * dx - east * ds
       if (basic && r.distance > 76) continue
       if (!lookout && (ahead < -4 || abs(aside) > ahead * 1.3 + 14)) continue
-      if (hypot(dx, ds) < 1.28 || (ahead < 1 && abs(aside) < 1.53)) continue
+      if (hypot(dx, ds) < 1.28 || (ahead >= -4 && ahead < 1 && abs(aside) < 1.53)) continue
       r.slot = prior.get(r.id)?.slot
-      r.guest = prior.get(r.id)?.guest
       if (r.slot != null) used.add(r.slot)
       r.y = course.height(r.x, r.s)
       people.push(r)
@@ -92,7 +99,7 @@ export function cast(course, seed) {
     }
     // Give a newly arriving skier or boarder a costume before their first
     // visible frame. Never displace a visitor or add another articulated rig.
-    if (time >= nextGuest && !people.some(r => r.guest)) {
+    if (time >= nextGuest && guestSlot == null) {
       for (const r of people) {
         if (r.slot != null || r.lesson || !r.speed) continue
         const favourite = r.id === '0/0/0/0' || r.id === '1/0/0/0'

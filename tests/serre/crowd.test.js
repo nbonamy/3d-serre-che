@@ -25,6 +25,24 @@ test('a seated boarder and standing companion are drawn at the summit in both mo
   }
 })
 
+test('looking away then opening the camera keeps a nearby special rider in costume', () => {
+  for (const [seed, name] of [[5, 'santa'], [2, 'yeti'], [0, 'disco'], [10, 'rex']]) {
+    for (const basic of [true, false]) {
+      const local = cast(course, seed)
+      const player = start('explore', course, 'skis')
+      const guest = local(player, null, basic, false, 0).find(p => p.guest)
+      assert.equal(guest.guest, name)
+      player.heading += Math.PI
+      assert(!local(player, null, basic, false, 0.1).some(p => p.id === guest.id))
+      const people = local(player, null, basic, true, 0.2)
+      const same = people.find(p => p.id === guest.id)
+      assert.equal(same?.guest, name)
+      assert.equal(same.slot, guest.slot)
+      assert.equal(new Set(people.map(p => p.slot)).size, people.length)
+    }
+  }
+})
+
 test('passing riders keep their outfits, move smoothly and leave the chase camera clear', () => {
   const view = cast(course, 4)
   const player = start('explore', course, 'skis')
