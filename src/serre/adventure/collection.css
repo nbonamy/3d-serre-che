@@ -18,6 +18,7 @@
 #slopes:not(.explore) #open-passport,
 body:not([data-run="explore"]) :is(#passport-button,#photo-button),
 body:not([data-state="riding"]) #photo-button,
+body:not([data-run="explore"]) #discovery,
 body:not([data-state="riding"]) #discovery,
 body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
 #passport {
@@ -140,9 +141,10 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   font-weight:680;
   font-size:13px;
   background:transparent;
+  transition-property:transform;
 }
 #badge-filter button:hover {background:#dce6f0}
-#badge-filter [aria-pressed=true] {background:#142f4b;color:white}
+#badge-filter button[aria-pressed=true] {background:#142f4b;color:white}
 #badge-list, #secret-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
 #passport article {
   background:white;
@@ -237,7 +239,7 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
 .star-row .found.jump {color:#1063ca}
 .star-row .found.jump svg {fill:#2eb5ff}
 #passport #secret-list article>p {font-size:12px;margin:14px 0 0;color:#153d61;font-weight:660}
-#discovery:not([hidden]) {
+#discovery > div:not([hidden]) {
   position:fixed;
   z-index:3;
   top:calc(18px + env(safe-area-inset-top));
@@ -253,13 +255,15 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   pointer-events:none;
   animation:found .2s ease-out;
 }
+#jump-star:not([hidden]) + #reward {display:none}
+#jump-star strong {min-width:6.7em;font-variant-numeric:tabular-nums}
 #discovery .pin-art {width:48px}
 #discovery small {font-size:10px;letter-spacing:.11em}
 #passport .clue strong,#discovery strong {display:block;font:800 16px/1.2 'Inter Variable',sans-serif;margin-top:3px}
 @keyframes found {from {opacity:0;transform:translate(-50%,-10px)}}
 @media (max-width:980px) {
   #badge-list {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #discovery:not([hidden]) {top:calc(84px + env(safe-area-inset-top));width:max-content;max-width:76vw}
+  #discovery > div:not([hidden]) {top:calc(84px + env(safe-area-inset-top));width:max-content;max-width:76vw}
 }
 @media (max-width:740px) {
   #passport {width:100%;height:100dvh;border-radius:0;--gutter:14px}
@@ -279,7 +283,7 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   #passport #pages-content {padding-bottom:calc(16px + env(safe-area-inset-bottom))}
   [data-state='riding'] nav :is(#passport-button,#photo-button) {position:absolute;top:50px;right:0}
   [data-state='riding'] nav #photo-button {right:50px}
-  #discovery:not([hidden]) {top:calc(112px + env(safe-area-inset-top));padding:6px 12px 6px 7px}
+  #discovery > div:not([hidden]) {top:calc(112px + env(safe-area-inset-top));padding:6px 12px 6px 7px}
   #discovery .pin-art {width:37px}
   #discovery strong {font-size:14px}
 }
@@ -366,9 +370,9 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
 @media (max-width:740px) and (min-width:521px) {
   [data-state='riding'] nav :is(#passport-button,#photo-button) {position:static}
   #guide {max-width:calc(100vw - 305px)}
-  #discovery:not([hidden]) {top:calc(78px + env(safe-area-inset-top))}
+  #discovery > div:not([hidden]) {top:calc(78px + env(safe-area-inset-top))}
 }
 @media (max-width:520px) {
   [data-run='explore'][data-state='riding'] #route-map {top:calc(110px + env(safe-area-inset-top));right:8px}
-  #discovery:not([hidden]) {left:12px;transform:none;max-width:calc(100vw - 158px);animation:none}
+  #discovery > div:not([hidden]) {left:12px;transform:none;max-width:calc(100vw - 158px);animation:none}
 }

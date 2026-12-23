@@ -52,7 +52,12 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
   const data = { aravet: 0, tour: 0, powder: 0, vertical: 0 }
   for (const key of lists) data[key] = new Set()
   const earned = new Set()
-  let session
+  let session, countdown
+  function jumpCue(metres) {
+    if (metres === countdown) return
+    countdown = metres
+    notify({ type: 'jump', metres })
+  }
   function merge(raw) {
     let source
     try { source = JSON.parse(raw) } catch { return }
@@ -104,6 +109,7 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
     if (!r.course.network || r.dining) return
     const { network } = r.course, log = logFor(r)
     if (session?.r !== r) {
+      jumpCue()
       session = {
         r, leg: 0, boardings: 0, distance: 0, pistes: 0, tour: new Set(),
         trail: treasures(network), deadline: 0, sector: sector(r),
@@ -117,6 +123,7 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
     day.distance = r.travelled
     const warp = r.leg !== day.leg
     if (warp) {
+      jumpCue()
       if (log.boardings - day.boardings !== r.leg - day.leg) {
         day.tour.clear()
         day.deadline = 0
@@ -176,18 +183,24 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
       if (Math.floor(data.powder / 50) !== Math.floor(was / 50)) evaluate()
     }
     if (warp) return
+    let cue
     for (const p of day.trail.near(r.x, r.s)) {
       const set = p.secret ? 'secrets' : 'stars'
       if (data[set].has(p.id)) continue
-      const d2 = (p.x - r.x) ** 2 + (p.s - r.s) ** 2
-      if (p.jump && d2 < 33 ** 2 && !r.air && day.tip !== p.id) {
-        day.tip = p.id
-        notify({ type: 'jump' })
+      const dx = p.x - r.x, ds = p.s - r.s, d2 = dx * dx + ds * ds
+      if (p.jump && d2 < 36 ** 2 && !r.air) {
+        // The skier can mask a star directly ahead. Allow for a key tap
+        // and roughly half a second of flight, even on a fast descent.
+        const sin = Math.sin(r.heading), cos = Math.cos(r.heading)
+        const ahead = dx * sin + ds * cos
+        const toJump = Math.max(0, Math.round(ahead - r.speed * 0.68))
+        if (ahead > 0 && Math.abs(dx * cos - ds * sin) <= 3.6 + toJump * 0.35) cue = toJump
       }
       if (d2 > (p.secret ? 12 : 3.6) ** 2 || (p.jump && !r.air)) continue
       if (!p.secret) notify({ type: 'star', jump: p.jump, count: data.stars.size + 1 })
       add(set, p.id)
     }
+    jumpCue(cue)
   }
   return {
     data, track, shoot, sector, save, merge, earned: id => earned.has(id),

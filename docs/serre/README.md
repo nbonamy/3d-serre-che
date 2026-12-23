@@ -12,7 +12,7 @@ The [crowd renderer](../../src/serre/crowd.js) picks up to 15 nearby riders in H
 
 ## Ski passport and photos
 
-Pick **Passport** on the start map or press **B** in Explore. Filter the collection to see earned or missing badges. The Secrets page tracks 25 stars per sector and offers a clue for each hidden place. Ski through gold stars, jump through blue ones and look for the four special visitors in the crowd. Try Eftanis from the Serre Chevalier cable car for your first star.
+Pick **Passport** on the start map or press **B** in Explore. Filter the collection to see earned or missing badges. The Secrets page tracks 25 stars per sector and offers a clue for each hidden place. Ski through gold stars, jump through blue ones and look for the four special visitors in the crowd. Try Eftanis from the Serre Chevalier cable car for your first star. When approaching a blue star, line up with it and tap **Space** at **Jump now!** The countdown adjusts to your speed.
 
 - **Trail master**, **Black diamond** and **Lift collector** list the pistes or lifts left in each sector across all your outings. The map’s **Unvisited** filter covers the current outing.
 - **Grand tour** counts 30 continuous metres on a piste in each sector. Boarding lifts keeps the tour alive. A teleport or recovery starts a new attempt.
@@ -110,6 +110,7 @@ npm run adventures:test
 npm run adventures:test -- --basic
 npm run adventures:test -- --webkit
 node tests/album.js
+node tests/treasures.js
 npm run map:test
 npm run map:test -- --webkit --basic
 node tests/tour.js alphand
@@ -128,6 +129,8 @@ npm run arcade:test
 ```
 
 Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
+
+The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
 
 The loop runs in a separate build on an ephemeral loopback port with read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
 

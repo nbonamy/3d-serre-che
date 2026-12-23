@@ -35,6 +35,7 @@ export function glyph(name) {
 const colours = ['#b74622','#227a8b','#c77c17','#425f9f','#237163','#914063']
 export function emblem(name) {
   const index = Object.keys(art).indexOf(name)
+  const fill = name === 'jump' ? '#086bc3' : name === 'star' ? '#b97109' : colours[index % colours.length]
   const shape = [
     'M32 2a30 30 0 1 0 .01 0z',
     'M32 2 57 11v22Q57 50 32 62 7 50 7 33V11Z',
@@ -42,7 +43,7 @@ export function emblem(name) {
   ][index%3]
   return `<svg class="pin-art" viewBox="0 0 64 64" aria-hidden="true">
     <path d="${shape}" fill="#142b44" stroke="#142b44" stroke-width="2.5"/>
-    <path d="${shape}" fill="${colours[index%6]}" stroke="#ffdc8d" stroke-width="2" transform="translate(3.2 3.2)scale(.9)"/>
+    <path d="${shape}" fill="${fill}" stroke="#ffdc8d" stroke-width="2" transform="translate(3.2 3.2)scale(.9)"/>
     <path d="${shape}" stroke="#fff4cc" stroke-width="1.25" opacity=".8" stroke-dasharray="2 4" transform="translate(6.4 6.4)scale(.8)"/>
     <path d="${art[name]}" stroke="#fffbec" stroke-width="1.85" transform="translate(16.4 16.4)scale(1.3)"/>
   </svg>`

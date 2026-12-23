@@ -23,7 +23,13 @@ try {
   await shown('#passport[open]')
   const total = await page.locator('#badge-list article').count()
   assert.equal(total, 27)
+  const selectedBackground = () => page.locator('#badge-filter [aria-pressed=true]').evaluate(async button => {
+    await Promise.all(button.getAnimations().map(animation => animation.finished))
+    return getComputedStyle(button).backgroundColor
+  })
+  const selected = await selectedBackground()
   await page.getByRole('button', { name: 'Missing', exact: true }).click()
+  assert.equal(await selectedBackground(), selected, 'Hover must preserve the selected filter contrast')
   assert.equal(await page.locator('#badge-list .missing').count(), total)
   for (const [id, count] of [['pistes', 82], ['blacks', 13], ['lifts', 58]]) {
     await click('[data-badge="' + id + '"] button')

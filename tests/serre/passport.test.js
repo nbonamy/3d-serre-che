@@ -51,6 +51,44 @@ test('stars, jump stars and hidden places persist once, without connecting telep
   assert(!passport({ saved: '{"stars":"not an array","vertical":"99999"}' }).earned('vertical'))
 })
 
+test('a blue star cues a jump at riding speed, clears on a miss and returns on another attempt', () => {
+  const cues = []
+  const book = passport({ notify: event => { if (event.type === 'jump') cues.push(event.metres) } })
+  const r = ride(), p = trail.all.find(p => p.jump)
+  book.track(r)
+  function approach(ahead, speed, side = 0) {
+    r.heading = 0
+    r.speed = speed
+    move(r, p.x + side, p.s - ahead)
+    book.track(r)
+  }
+  approach(30, 12, 24)
+  approach(-20, 12)
+  assert.deepEqual(cues, [])
+  approach(30, 12)
+  assert(cues[0] > 15 && cues[0] < 30)
+  approach(12, 12)
+  assert(cues.at(-1) > 0)
+  approach(12, 24)
+  assert.equal(cues.at(-1), 0)
+  approach(-2, 24)
+  assert.equal(cues.at(-1), undefined)
+  assert(!book.data.stars.has(p.id))
+  approach(24, 15)
+  assert(cues.at(-1) > 0)
+  board(r)
+  book.track(r)
+  assert.equal(cues.at(-1), undefined)
+  approach(8, 15)
+  assert.equal(cues.at(-1), 0)
+  r.air = 0.3
+  approach(1, 15)
+  assert(book.data.stars.has(p.id))
+  assert.equal(cues.at(-1), undefined)
+  approach(24, 15)
+  assert.equal(cues.at(-1), undefined)
+})
+
 test('the real loop earns Last lift home, lift and ski visits, without changing simulation', () => {
   const r = ride(), book = passport()
   book.track(r)
