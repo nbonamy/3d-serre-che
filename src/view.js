@@ -1,3 +1,5 @@
+import { Vector3 } from 'three'
+import { starField } from './serre/adventure/stars.js'
 import { crowd, crowdTracks } from './serre/crowd.js'
 import { tableView } from './serre/echaillon.js'
 import { wayfinding } from './directions.js'
@@ -11,7 +13,7 @@ import { resort } from './tour/resort.js'
 import { rider } from './rider.js'
 import { ghostOpacity, ghostPose } from './ghost.js'
 
-export function createView(canvas) {
+export function createView(canvas, book) {
   const basic = new URLSearchParams(location.search).has('basic')
   const engine = createEngine(canvas, { mode: basic ? 'basic' : 'auto' })
   let current
@@ -24,14 +26,14 @@ export function createView(canvas) {
     ride = 'board',
     multiplayer = false,
   ) => {
-    const view = await loadCourse(engine, course, onProgress, weather, night, ride, multiplayer)
+    const view = await loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book)
     current = view
     view.resize()
     return view.draw
   }
 }
 
-async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer) {
+async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book) {
   const { height, id, terrain } = course
   const signs = terrain && signage(course, night)
   const piste = grooming(course, weather)
@@ -40,7 +42,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   const spray = powder(Math.random, weather, night, 1, piste)
   const tracks = multiplayer ? 2 : 1
   const rivalSpray = powder(Math.random, weather, night, multiplayer ? 1 : 0.24, piste)
-  let player, windowCourse, trace, opponent, rivalTrace, visitors
+  let player, windowCourse, trace, opponent, rivalTrace, visitors, stars
   const world = {
     build() {
       const b = createModelBuilder(64, { seed: 67 })
@@ -49,6 +51,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       if (course.network) {
         const seed = multiplayer ? 21 : Math.floor(Math.random() * 0x7fffffff)
         visitors = crowd(b, course, weather, night, piste, tracks, seed)
+        if (book) stars = starField(b, course, book.data.stars)
       }
       const setup = resort(b, course, night, signs.panel, tracks + (visitors ? crowdTracks : 0), piste)
       if (!course.network) wayfinding(b, course, night, weather === 'fog')
@@ -211,6 +214,15 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     const { e, n, bearing } = r.course.world(r.x, r.s)
     return { ...r, x: e, s: n, course: projected, board: r.board + bearing, heading: r.heading + bearing }
   }
+  const point = new Vector3()
+  function inFrame(r) {
+    const guest = visitors?.guest
+    if (!guest || guest.distance > 35 || r.dining) return
+    point.set(guest.x, guest.y + 1, -guest.s).project(camera)
+    if (Math.abs(point.x) > 0.97 || Math.abs(point.y) > 0.96 || Math.abs(point.z) > 1) return
+    if (guest.distance <= 25 && book?.outing?.r === r) book.meet(guest.guest)
+    return guest
+  }
   let showingGhost = false
   function draw(r, t, delta, brake, ghost, other, lookout, skiTime) {
     const station = r.travelled ?? r.s
@@ -252,6 +264,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       showingGhost = opacity > 0
     }
     if (visitors) extra = visitors(scene, r, other, delta, extra, lookout, skiTime)
+    stars?.(scene.model, r, t)
     lastS = station
     lastLeg = r.leg
     const spread = player.animate(scene, pose, t)
@@ -333,7 +346,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       scene.uniforms.fixtureDirection.value[0].set(dx, clamp(down, -0.92, -0.22), -dz).normalize()
     }
     scene.render(t)
-    lookout?.label(camera)
+    const guest = inFrame(r)
+    lookout?.label(camera, guest, tiles)
     return scene.mode
   }
   return { resize, draw }

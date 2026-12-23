@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
 import { treasures } from '../../src/serre/adventure/trail.js'
+import { createModelBuilder } from '@nbonamy/3d'
+import { hideout } from '../../src/serre/adventure/hideouts.js'
+import { starField } from '../../src/serre/adventure/stars.js'
 
 const g = network()
 const trail = treasures(g)
@@ -41,6 +44,43 @@ test('crossing a cell boundary never hides a star inside the draw radius', () =>
       const nearby = trail.near(p.x+dx, p.s+ds)
       assert(nearby.includes(p))
       assert(nearby.filter(q => !q.secret && Math.hypot(p.x+dx-q.x, p.s+ds-q.s) <= 95).length <= 4)
+    }
+  }
+})
+
+test('each hideout fits one small streamed clearing outside the groomed piste', () => {
+  for (const p of trail.all.filter(p => p.secret)) {
+    const b = createModelBuilder(64)
+    hideout(b, p, terrain.sample)
+    const {position, normal} = b.finish().geometry.attributes
+    assert(position.count > 200 && position.count < 6000, p.id + ' ' + position.count)
+    assert(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite))
+    for (let i=0; i<position.count; i++) {
+      const x = position.getX(i), s = -position.getZ(i)
+      assert(Math.hypot(x - p.x, s - p.s) < 8, p.id)
+      const near = g.locate(x, s)
+      if (near) assert(near.distance > near.edge.width / 2 + 1, p.id)
+    }
+  }
+})
+
+test('the pooled stars disappear on pickup without leaving geometry on the previous piste', () => {
+  const b = createModelBuilder(64), found = new Set()
+  const draw = starField(b, { network: g, ground: terrain.sample }, found)
+  const model = b.finish(), {position} = model.geometry.attributes
+  assert(position.count < 1800)
+  for (const p of trail.all.filter(p => !p.secret)) {
+    const r = {x:p.x, s:p.s-10}
+    for (const collected of [false, true]) {
+      if (collected) found.add(p.id)
+      draw(model, r, 12.5)
+      let close = 0
+      for (let i=0; i<position.count; i++) if (position.getY(i) > 0) {
+        const d = Math.hypot(position.getX(i) - p.x, -position.getZ(i) - p.s)
+        assert(d < 110)
+        if (d < 3) close++
+      }
+      assert.equal(close > 0, !collected)
     }
   }
 })

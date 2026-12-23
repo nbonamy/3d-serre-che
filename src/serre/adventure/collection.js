@@ -1,0 +1,174 @@
+import { badges, guests, passport } from './passport.js'
+import { places, stars } from './trail.js'
+import { emblem, glyph } from './emblems.js'
+import './collection.css'
+
+const key = 'serre-che.passport.v1'
+const $ = s => document.querySelector(s)
+const number = n => Math.floor(n).toLocaleString('en-US')
+
+export function collection(reset, chime) {
+  const view = $('#passport'), pages = $('#pages'), content = $('#pages-content')
+  const toast = $('#discovery'), messages = []
+  let saved, pending, page = 'badges', filter = 'All'
+  try { saved = localStorage.getItem(key) } catch { $('#passport-storage').hidden = false }
+  const book = passport({ saved, changed, notify })
+  const { data } = book
+
+  function flush() {
+    clearTimeout(pending)
+    pending = null
+    try { localStorage.setItem(key, book.save()) } catch { $('#passport-storage').hidden = false }
+  }
+  function changed() {
+    pending ??= setTimeout(flush, 180)
+  }
+  addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
+  addEventListener('storage', e => {
+    if (e.key !== key || !e.newValue) return
+    book.merge(e.newValue)
+    if (view.open) render()
+  })
+
+  function notify(event) {
+    messages.push(event)
+    if (messages.length === 1) announce()
+  }
+  function announce() {
+    if (!messages.length) return
+    const event = messages[0]
+    const badge = event.type === 'badge', jump = event.type === 'jump'
+    if (document.querySelector('dialog[open]')) return
+    const guest = guests.some(g => g.id === event.id)
+    const title = jump ? 'Jump for the blue star' : badge ? event.name : number(event.count) + ' / 100 stars'
+    const label = jump ? 'Shooting star' : guest ? 'Special rider nearby' :
+      badge ? 'Badge earned' : event.jump ? 'Jump star' : 'Star collected'
+    const icon = badge ? event.icon : jump || event.jump ? 'jump' : 'star'
+    toast.innerHTML = emblem(icon) + `<div><small>${label}</small><strong>${title}</strong></div>`
+    toast.hidden = false
+    if (!jump) chime()
+    setTimeout(() => {
+      toast.hidden = true
+      messages.shift()
+      announce()
+    }, badge ? 2850 : 1600)
+  }
+  document.addEventListener('close', () => {
+    if (toast.hidden) announce()
+  }, true)
+
+  function cards() {
+    const box = document.createElement('div')
+    box.id = 'badge-list'
+    const visible = badges.filter(b => filter === 'All' || book.earned(b.id) === (filter === 'Earned'))
+    for (const b of visible) {
+      const have = Math.min(b.goal, b.value(data)), earned = book.earned(b.id)
+      const row = document.createElement('article')
+      row.dataset.badge = b.id
+      row.className = earned ? 'earned' : 'missing'
+      const status = earned ? 'Earned' : 'Missing'
+      const progress = b.goal > 1 ? `<div class="goal"><progress max="${b.goal}" value="${have}" aria-label="${b.name}"></progress>
+        <span>${number(have)} / ${number(b.goal)} ${b.unit}</span></div>` : ''
+      row.innerHTML = `<div class="medal">${emblem(b.icon)}<span aria-label="${status}" role="img">${earned ? '✓' :
+        '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>'}</span></div>
+        <div><h3>${b.name}</h3><p>${b.clue}</p>${progress}</div>`
+      box.append(row)
+    }
+    if (!visible.length) box.innerHTML = `<div class="passport-empty">${emblem('star')}<h3>${filter === 'Earned' ? 'Your first badge awaits' : 'Every badge earned'}</h3>
+      <p>${filter === 'Earned' ? 'Follow Eftanis from the Serre Chevalier cable car and ski through the first star.' : 'You’ve explored every corner of Serre Chevalier.'}</p></div>`
+    return box
+  }
+
+  function secrets() {
+    const intro = document.createElement('div')
+    intro.className = 'secret-intro'
+    intro.innerHTML = glyph('star') + '<p>Ski through gold stars and jump through blue ones. Follow the clues to discover four hidden places.</p>'
+    content.append(intro)
+    const grid = document.createElement('div')
+    grid.id = 'secret-list'
+    for (const place of places) {
+      const { sector, name, spot, clue } = place
+      const found = data.secrets.has(sector)
+      const local = stars.filter(p => p.sector === sector)
+      const count = local.filter(p => data.stars.has(p.id)).length
+      const panel = document.createElement('article')
+      panel.dataset.area = sector
+      panel.innerHTML = `<header><h3>${name}</h3><b>${glyph('star')} ${count} / ${local.length}</b></header>
+        <div class="clue ${found ? 'earned' : 'missing'}">${emblem(sector)}<div>
+          <strong>${found ? spot + ' ✓' : 'Secret place'}</strong><p>${clue}</p></div>
+        </div><div class="star-row"></div>`
+      for (const p of local) {
+        const star = document.createElement('span')
+        if (data.stars.has(p.id)) star.classList.add('found')
+        if (p.point[3]) star.classList.add('jump')
+        star.innerHTML = glyph('star')
+        panel.lastElementChild.append(star)
+      }
+      const next = local.find(p => !data.stars.has(p.id))
+      const edge = next && book.outing?.r.course.network.edges.get(next.id)
+      if (edge) {
+        const hint = document.createElement('p')
+        const side = Math.abs(next.point[2]) < 3 ? 'centre' : next.point[2] > 0 ? 'right' : 'left'
+        hint.textContent = 'Try ' + edge.sign[1] + ' · ' + side + (next.point[3] ? ' · jump' : '')
+        panel.append(hint)
+      }
+      grid.append(panel)
+    }
+    content.append(grid)
+  }
+
+  function render() {
+    const count = badges.filter(b => book.earned(b.id)).length
+    $('#star-tally').innerHTML = glyph('star') + `<b>${data.stars.size}</b> / 100`
+    $('[data-page="badges"] span').textContent = count + ' / ' + badges.length
+    $('[data-page="secrets"] span').textContent = data.secrets.size + ' / 4'
+    for (const button of pages.children) button.setAttribute('aria-pressed', button.dataset.page === page)
+    content.replaceChildren()
+    if (page === 'badges') {
+      const filters = document.createElement('div')
+      filters.id = 'badge-filter'
+      for (const name of ['All', 'Earned', 'Missing']) {
+        const button = document.createElement('button')
+        button.setAttribute('aria-pressed', name === filter)
+        button.textContent = name
+        button.onclick = () => {
+          filter = name
+          for (const option of filters.children) option.setAttribute('aria-pressed', button === option)
+          $('#badge-list').replaceWith(cards())
+          content.scrollTop = 0
+        }
+        filters.append(button)
+      }
+      content.append(filters, cards())
+    } else secrets()
+    content.scrollTop = 0
+  }
+
+  function open() {
+    if (view.open) return
+    reset()
+    page = 'badges'
+    filter = 'All'
+    render()
+    view.showModal()
+  }
+  function close() { view.close() }
+  $('#open-passport').onclick = $('#passport-button').onclick = open
+  $('#close-passport').onclick = close
+  pages.onclick = e => {
+    const button = e.target.closest('button')
+    if (!button) return
+    page = button.dataset.page
+    render()
+  }
+  view.onkeydown = e => {
+    e.stopPropagation()
+    if (e.code === 'KeyB' && !e.repeat) close()
+  }
+  view.onclose = () => {
+    content.replaceChildren()
+    reset()
+  }
+  return { book, open, close, isOpen: () => view.open }
+}

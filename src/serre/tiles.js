@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three'
 import { createModelBuilder } from '@nbonamy/3d'
 import { forest, patches, clearings } from '../tour/forest.js'
+import { hideout } from './adventure/hideouts.js'
+import { treasures } from './adventure/trail.js'
 import { terrainEnd } from '../tour/terrain.js'
 
 // Keep the nearby trees, piste furniture and buildings in a fixed region of
@@ -20,7 +22,15 @@ export function sceneryTiles(b, course, tracks) {
     if (!regions.has(key)) regions.set(key, { key, props: [], trees: [] })
     return regions.get(key)
   }
-  const clear = clearings(course)
+  const usual = clearings(course)
+  const trail = treasures(course.network)
+  function clear(e, n) {
+    if (usual(e, n)) return true
+    for (const p of trail.near(e, n)) {
+      if (p.secret && (e-p.x)**2 + (n-p.s)**2 < 13**2) return true
+    }
+    return false
+  }
   for (const patch of patches(course)) region(patch.x, patch.y).trees.push(patch)
 
   const reserve = new BufferGeometry()
@@ -57,6 +67,10 @@ export function sceneryTiles(b, course, tracks) {
     box: (...args) => local.box(...args),
     cyl: (...args) => local.cyl(...args),
     emit: (...args) => local.emit(...args),
+  }
+
+  for (const p of trail.all) if (p.secret) {
+    region(p.x, p.s).props.push(() => hideout(local, p, course.ground))
   }
 
   function build(tile) {

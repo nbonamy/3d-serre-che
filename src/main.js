@@ -30,6 +30,7 @@ import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from './audio.js'
 import { scoreSnow } from './score-snow.js'
+import { collection } from './serre/adventure/collection.js'
 import { panorama } from './serre/lookout.js'
 import { lunchTable } from './serre/lunch.js'
 import { navigation, showDay } from './serre/navigation.js'
@@ -82,8 +83,12 @@ function stopInput() {
   last = performance.now()
 }
 const guide = navigation($('#route-map'), () => r, stopInput, destination => { teleport = destination })
+const passport = collection(() => { stopInput(); audio.silence() }, audio.serve)
 const lookout = panorama(() => r, stopInput)
-const lunch = lunchTable(() => { dine = true }, audio.serve)
+const lunch = lunchTable(() => { dine = true }, () => {
+  audio.serve()
+  passport.book.lunch()
+})
 const showPiste = pisteDisplay($('#piste'))
 const runCaption = $('#run-caption')
 const runStat = $('#run-stat')
@@ -97,6 +102,7 @@ function change(next) {
   if (!active()) {
     audio.silence()
     lunch(false)
+    passport.close()
     lookout.close()
     guide.close()
   }
@@ -330,7 +336,11 @@ addEventListener('pointerdown', () => {
 })
 addEventListener('keydown', (e) => {
   if (!e.repeat) soloShift = null
-  if (r?.dining && active() || lookout.isOpen() || guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
+      !e.target.closest?.('input,textarea') && !r?.dining && !lookout.isOpen() && !guide.isOpen() &&
+      ((picker.open && pending.run === 'explore' && !$('#arcade').open) ||
+       (!picker.open && (active() || state === 'paused') && r?.course.network))) return passport.open()
+  if (passport.isOpen() || r?.dining && active() || lookout.isOpen() || guide.isOpen() || picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
@@ -655,7 +665,7 @@ async function loadRun(session) {
     const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
     if (canceled()) return
     const heat = multiplayer ? new Heat(session.host, next) : null
-    load ??= createView(canvas)
+    load ??= createView(canvas, passport.book)
     // A canceled room can finish loading after the picker is back. Publish
     // the renderer and both riders together only once the first frame is ready.
     const render = reuse
@@ -742,7 +752,7 @@ function readControls() {
     turn: pointer?.turn ?? heldSpin,
     spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
     flip: heldFlip || pointer?.flip || 0,
-    brake: (back || !!pointer?.brake || lookout.isOpen() || guide.isOpen()) && !r.air,
+    brake: (back || !!pointer?.brake || lookout.isOpen() || guide.isOpen() || passport.isOpen()) && !r.air,
     jump,
     lift,
     teleport,
@@ -773,7 +783,7 @@ function run() {
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
     // Keep the frame clock current while the map pauses a solo ride.
-    if (guide.isOpen() && !match) return requestAnimationFrame(frame)
+    if ((guide.isOpen() || passport.isOpen()) && !match) return requestAnimationFrame(frame)
     const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
     if (lookout.isOpen() && !match) {
       audio.silence()
@@ -802,7 +812,8 @@ function run() {
       }
     }
     if (active()) {
-      if (r.dining) audio.silence()
+      if (r.course.network) passport.book.track(r)
+      if (r.dining || passport.isOpen()) audio.silence()
       else audio.update(r, brake, before !== r.hits)
       updateStats()
       if (r.finished) change('finished')

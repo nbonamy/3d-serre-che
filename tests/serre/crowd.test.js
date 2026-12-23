@@ -103,3 +103,31 @@ test('entering a junction never creates a new group just ahead of the player', (
     for (let j = 0; j < 4; j++) advance(player, steer(player))
   }
 })
+
+test('all four sectors host surprise visitors inside the existing crowd budget', () => {
+  const legends = new Set()
+  for (const [j, id] of ['hub/depart','villeneuve/cucumelle-high','monetier/yret-crest','briancon/prorel'].entries()) {
+    const basic = j % 2 === 0
+    const player = start('explore', course, 'skis')
+    course.place(player, graph.edges.get(id))
+    const local = cast(course, 100 + j)
+    let sightings = 0, prior = new Map()
+    for (let i = 0; i < 1800; i++) {
+      const people = local(player, null, basic, false, i / 3)
+      assert(people.length <= (basic ? 9 : 15))
+      assert(people.filter(p => p.guest).length <= 1)
+      for (const p of people) {
+        if (prior.has(p.id)) assert.equal(p.guest, prior.get(p.id))
+        if (p.guest) {
+          legends.add(p.guest)
+          sightings++
+          assert(!p.lesson && !p.seated)
+          assert.equal(p.ride, ['yeti', 'rex'].includes(p.guest) ? 'board' : 'skis')
+        }
+      }
+      prior = new Map(people.map(p => [p.id, p.guest]))
+    }
+    assert(sightings > 0 && sightings < 900, id + ' sightings ' + sightings)
+  }
+  assert.deepEqual(legends, new Set(['santa','yeti','disco','rex']))
+})

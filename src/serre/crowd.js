@@ -1,6 +1,7 @@
 import { clamp } from '../courses.js'
 import { powder, track } from '../spray.js'
 import { traffic } from './traffic.js'
+import { guests } from './adventure/passport.js'
 import { visitor } from './visitors.js'
 
 const { sin, cos, abs, hypot, min, max } = Math
@@ -47,14 +48,17 @@ function pass(r, others, previous, dt) {
 // Matching bibs have their own slots so a class can enter as a group.
 export function cast(course, seed) {
   const local = traffic(course, seed)
-  let prior = new Map(), last = -1, leg
+  let prior = new Map(), last = -1, leg, nextGuest = 0
   return (player, other, basic, lookout, time) => {
     const { x, s, heading } = player
     const east = sin(heading), north = cos(heading)
     const nearby = local(x, s, time)
     const dt = time - last
     const reset = dt < 0 || dt > 0.5 || leg !== player.leg
-    if (reset) prior.clear()
+    if (reset) {
+      prior.clear()
+      nextGuest = time
+    }
     last = time
     leg = player.leg
     const others = other ? [player, other] : [player]
@@ -80,10 +84,28 @@ export function cast(course, seed) {
       if (!lookout && (ahead < -4 || abs(aside) > ahead * 1.3 + 14)) continue
       if (hypot(dx, ds) < 1.28 || (ahead < 1 && abs(aside) < 1.53)) continue
       r.slot = prior.get(r.id)?.slot
+      r.guest = prior.get(r.id)?.guest
       if (r.slot != null) used.add(r.slot)
       r.y = course.height(r.x, r.s)
       people.push(r)
       if (people.length === (basic ? 9 : 15)) break
+    }
+    // Give a newly arriving skier or boarder a costume before their first
+    // visible frame. Never displace a visitor or add another articulated rig.
+    if (time >= nextGuest && !people.some(r => r.guest)) {
+      for (const r of people) {
+        if (r.slot != null || r.lesson || !r.speed) continue
+        const favourite = r.id === '0/0/0/0' || r.id === '1/0/0/0'
+        const odds = favourite ? 0.26 : 0.043
+        if (r.look >= odds) continue
+        const guest = guests[(r.ride === 'board' ? 1 : 0) + (r.look < odds / 2 ? 0 : 2)]
+        if (used.has(guest.slot)) continue
+        r.slot = guest.slot
+        r.guest = guest.id
+        used.add(r.slot)
+        nextGuest = time + 35
+        break
+      }
     }
     for (const r of people) {
       if (r.slot != null) continue
@@ -104,9 +126,10 @@ export function crowd(b, course, weather, night, piste, start, seed) {
     spray: powder(Math.random, weather, night, 0.13, piste),
   }))
   const pool = outfits.map(({ ride, lesson }, i) => visitor(b, i, ride, lesson))
-  return (scene, player, other, delta, extra = [], lookout, time = player.time) => {
+  return function drawCrowd(scene, player, other, delta, extra = [], lookout, time = player.time) {
     const basic = scene.mode === 'basic'
     const people = local(player, other, basic, lookout, time)
+    drawCrowd.guest = null
     const active = []
     for (const r of people) {
       const strength = abs(r.turn)
@@ -118,6 +141,7 @@ export function crowd(b, course, weather, night, piste, start, seed) {
         air: 0, braking: 0, settle: 0, spin: 0, spinRate: 0, flipRate: 0,
         impact: 0, stumble: 0, grab: 0,
       })
+      if (r.guest) drawCrowd.guest = r
       active[r.slot] = r
     }
     for (const [i, draw] of pool.entries()) {

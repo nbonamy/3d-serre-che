@@ -1,4 +1,6 @@
 import { Matrix4 } from 'three'
+import { guests } from './adventure/passport.js'
+import { costume } from './adventure/costumes.js'
 import { skier } from '../skier.js'
 import { snowboarder } from '../snowboard.js'
 import { forearm, hinge, legSegment, pose, segment, upperArm, v } from '../rig.js'
@@ -9,9 +11,9 @@ const wine = [0.24, 0.022, 0.074, 26], pine = [0.013, 0.109, 0.097, 26], navy = 
 const cherry = [1.32, 0.016, 0.043, 26], lemon = [1.68, 0.96, 0.013, 26], mint = [0.017, 0.9, 0.64, 26]
 const coral = [1.83, 0.053, 0.26, 26], iris = [0.4, 0.13, 0.84, 26], teal = [0.004, 0.42, 0.51, 26]
 const kits = [
-  [cherry, navy, ink], [mint, pine, cream], [lemon, ink, navy], [teal, navy, lemon],
+  [cherry, cherry, cherry], [mint, pine, cream], [lemon, iris, mint], [teal, navy, lemon],
   [iris, wine, cream], [cream, cherry, cherry], [pine, slate, mint], [coral, wine, ink],
-  [navy, teal, cream], [wine, slate, coral], [mint, navy, ink], [lemon, pine, ink],
+  [navy, teal, cream], [wine, slate, coral], [cream, cream, cream], [mint, pine, mint],
   [teal, slate, cream], [coral, navy, cream], [iris, ink, mint], [cherry, wine, cream],
 ]
 const buried = new Matrix4().makeTranslation(0, -400, 0)
@@ -105,12 +107,16 @@ export function visitor(b, index, ride, lesson) {
   }
   const skis = ride === 'skis'
   const suit = kit(b, part, index, skis, lesson)
+  const special = guests.find(g => g.slot === index)
+  const extras = special && costume(b, part, special.id)
+  let dressed = !!extras
   const size = new Matrix4(), scaled = new Matrix4()
   let draw, last, hidden = false
   return (scene, r) => {
     const put = scene.model.updateTransform
     if (!r) {
       if (!hidden) for (const item of parts) put(item, buried)
+      dressed = false
       hidden = true
       last = null
       return
@@ -129,12 +135,21 @@ export function visitor(b, index, ride, lesson) {
         l.pole = segment(l.hand, tip, -1)
       }
     }
-    const scale = r.lesson === 'pupil' ? 0.72 + r.look * 0.1 : 0.91 + r.look * 0.17
+    const scale = r.guest === 'yeti' ? 1.36 : r.guest ? 1.11 : r.lesson === 'pupil' ? 0.72 + r.look * 0.1 : 0.91 + r.look * 0.17
     size.makeScale(scale, scale, scale).setPosition((1 - scale) * r.x, (1 - scale) * r.y, (scale - 1) * r.s)
     const place = (part, matrix) => put(part, scaled.multiplyMatrices(size, matrix))
     place(suit.pelvis, body.pelvis)
     place(suit.torso, body.torso)
     place(suit.head, body.head)
+    if (extras && r.guest) {
+      place(extras.head, body.head)
+      place(extras.torso, body.torso)
+      dressed = true
+    } else if (dressed) {
+      put(extras.head, buried)
+      put(extras.torso, buried)
+      dressed = false
+    }
     if (!skis) place(suit.board, body.base)
     for (const [i, l] of body.limbs.entries()) {
       const part = suit.limbs[i]

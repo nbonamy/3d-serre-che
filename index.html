@@ -16,6 +16,9 @@
     </div>
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
     <nav>
+      <button id="passport-button" title="Ski passport (B)" aria-label="Ski passport" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24"><path d="M4 20V5q0-3 3-3h13v17H7a2 2 0 0 0 0 4h13v-4 M12 6l1.5 3 3.5.5-2.5 2.4.6 3.5-3.1-1.6-3.1 1.6.6-3.5L7 9.5l3.5-.5z"/></svg>
+      </button>
       <button id="peaks" title="Look around (V)" aria-label="Look around" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24"><path d="M1 19 10 4l5 8 3-5 5 12ZM6 11l3 1 2-2 2 1m2 1 2 3" /></svg>
       </button>
@@ -88,6 +91,10 @@
             <div id="start-results" hidden></div>
           </div>
           <div id="start-group" hidden></div>
+          <button id="open-passport" aria-haspopup="dialog" title="Ski passport (B)">
+            <svg viewBox="0 0 24 24"><path d="M12 2l9 3v7q0 6-9 10-9-4-9-10V5Z M6 15l5-8 3 5 2-3 3 6Z"/></svg>
+            Passport
+          </button>
           <div id="map-tools">
             <button id="map-in" aria-label="Zoom in">+</button>
             <button id="map-out" aria-label="Zoom out">−</button>
@@ -107,6 +114,7 @@
                 <span class="explore-keys"><kbd>L</kbd> Map</span>
                 <span class="explore-keys"><kbd>E</kbd> Lift / lunch</span>
                 <span class="explore-keys"><kbd>V</kbd> Look around</span>
+                <span class="explore-keys"><kbd>B</kbd> Passport</span>
                 <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
                 <span class="air-keys"><kbd>↑</kbd><kbd>↓</kbd> Flip</span>
                 <span class="air-keys">Hold in air · Release to land</span>
@@ -178,6 +186,23 @@
           </button>
         </footer>
       </section>
+    </dialog>
+    <div id="discovery" role="status" hidden></div>
+    <dialog id="passport" aria-labelledby="passport-title">
+      <header>
+        <div>
+          <small>Serre Chevalier</small>
+          <h2 id="passport-title">Ski passport</h2>
+        </div>
+        <div id="star-tally"></div>
+        <button id="close-passport" aria-label="Close passport" autofocus>×</button>
+      </header>
+      <div id="pages" role="group" aria-label="Passport pages">
+        <button data-page="badges">Badges <span></span></button>
+        <button data-page="secrets">Secrets <span></span></button>
+      </div>
+      <section id="pages-content" tabindex="0"></section>
+      <div id="passport-storage" hidden>Storage unavailable. Progress lasts until you close this page.</div>
     </dialog>
     <dialog id="lookout" aria-label="Mountain panorama">
       <div id="compass" tabindex="-1"></div>

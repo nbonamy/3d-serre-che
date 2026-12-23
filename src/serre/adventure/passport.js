@@ -2,10 +2,10 @@ import { logFor } from '../ski-day.js'
 import { places, stars, treasures } from './trail.js'
 
 export const guests = [
-  { id: 'santa', name: 'Santa', ride: 'skis', hint: 'Look for a red coat and a sack of presents on skis.' },
-  { id: 'yeti', name: 'The Yeti', ride: 'board', hint: 'White fur, blue horns and one very large snowboard.' },
-  { id: 'disco', name: 'Disco 86', ride: 'skis', hint: 'Follow the neon stripes and the purple mohawk.' },
-  { id: 'rex', name: 'T-Rex', ride: 'board', hint: 'A green tail cuts wide turns across the piste.' },
+  { id: 'santa', name: 'Santa', ride: 'skis', slot: 0, hint: 'Look for a red coat and a sack of presents on skis.' },
+  { id: 'yeti', name: 'The Yeti', ride: 'board', slot: 10, hint: 'White fur, blue horns and one very large snowboard.' },
+  { id: 'disco', name: 'Disco 86', ride: 'skis', slot: 2, hint: 'Follow the neon stripes and the purple mohawk.' },
+  { id: 'rex', name: 'T-Rex', ride: 'board', slot: 11, hint: 'A green tail cuts wide turns across the piste.' },
 ]
 
 const air = stars.filter(p => p.point[3])
@@ -14,12 +14,12 @@ function badge(id, name, clue, icon, goal = 1, value = stamp(id), unit = '') {
   return { id, name, clue, icon, goal, value, unit }
 }
 export const badges = [
-  badge('first', 'Lucky star', 'Ski through a gold star.', 'star', 1, d => d.stars.size),
+  badge('first', 'Lucky star', 'Collect your first star.', 'star', 1, d => d.stars.size),
   badge('portrait', 'Wish you were here', 'Take a selfie on the mountain.', 'camera'),
   badge('lunch', 'À table !', 'Order lunch at L’Échaillon in Villeneuve.', 'lunch'),
   badge('tour', 'Grand tour', 'Ride 30 m in each sector in one outing. Lifts count. Teleporting or restarting breaks the tour.', 'peaks', 4, d => d.tour),
   badge('sprint', 'Last lift home', 'Board Forêt, then catch the Serre Chevalier cable car within 4 minutes. No shortcuts.', 'clock'),
-  badge('rides', 'Triple threat', 'Ride 30 m each on skis, snowboard and sled.', 'snow', 3, d => d.rides.size),
+  badge('rides', 'Triple threat', 'Ride 30 m each on skis, snowboard and snowmobile.', 'snow', 3, d => d.rides.size),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
   badge('vertical', 'Vertical madness', 'Descend 10,000 m in one outing.', 'drop', 10000, d => d.vertical, 'm'),
   badge('blacks', 'Black diamond', 'Ride at least 30 m on every black piste.', 'diamond', 13, d => d.blacks.size),
@@ -86,6 +86,8 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
     const { network } = r.course
     const here = network.edges.get(r.line)?.sector
     if (network.catalog.sectors[here]) return here
+    if (r.line === 'hub/queue') return 'villeneuve'
+    if (here === 'hub') return 'chantemerle'
     if (session?.r === r && session.sector) return session.sector
     const exit = network.edges.get(r.exit)
     return exit?.sign ? exit.sector : exit?.id.split('/')[0]
