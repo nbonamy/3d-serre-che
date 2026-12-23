@@ -102,7 +102,8 @@ export function startMap(destinations, choose) {
       pin.classList.toggle('main-pin', prominent.has(id) || prominent.has(starts[id]?.lift))
       pin.classList.toggle('left-edge', u < 90)
       pin.classList.toggle('right-edge', u > w - 90)
-      pin.classList.toggle('below', v < 90)
+      // On phones the search box takes up the row below the title.
+      pin.classList.toggle('below', v < (w <= 520 ? 150 : 90))
       pin.dataset.count = options.length > 1 ? '+' : ''
       pin.ariaHasPopup = options.length > 1 ? 'true' : 'false'
     }

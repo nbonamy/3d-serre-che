@@ -244,6 +244,7 @@ body:not([data-run='explore']) :is(#guide,#board),
 }
 @media (max-width:740px) {
   #guide {top:14px;left:12px;padding:8px 10px;gap:7px;max-width:calc(100vw - 175px);font-size:13px}
+  #guide span {text-wrap:balance}
   #guide svg {flex-shrink:0;width:16px}
   #board {font-size:15px;bottom:calc(95px + env(safe-area-inset-bottom))}
   #resort-map {padding:14px}

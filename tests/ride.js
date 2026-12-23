@@ -66,8 +66,11 @@ async function landing(page) {
         '#rides',
         '#multiplayer',
         '#slopes-title',
-        '#start-search',
-        '#credits',
+        '#summit-search',
+        '#routes [aria-pressed=true] b',
+        '#map-links',
+        '#open-passport',
+        '#passport-welcome',
         '#map-tools',
       ]
       const boxes = ui
@@ -83,6 +86,9 @@ async function landing(page) {
         }
       }
       const selected = document.querySelector('#routes [aria-pressed=true]')
+      const multiplayer = document.querySelector('#multiplayer')
+      if (!parseFloat(getComputedStyle(multiplayer).fontSize) && !multiplayer.querySelector('svg').clientWidth)
+        problems.push('empty multiplayer button')
       const rect = selected.getBoundingClientRect()
       if (!selected.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)))
         problems.push('selected pin covered')
@@ -90,7 +96,7 @@ async function landing(page) {
       return problems
     })
     assert.deepEqual(issue, [], width + '×' + height + ' ' + issue)
-    if ([1440, 665, 390].includes(width)) await shot(page, 'start-' + width)
+    if ([1440, 665, 390, 320].includes(width)) await shot(page, 'start-' + width)
   }
   await page.setViewportSize({ width: 1180, height: 742 })
   await settle(page)

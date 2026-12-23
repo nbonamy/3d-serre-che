@@ -27,7 +27,7 @@
 }
 #setup > header :is(button,#rides,#room-strip) {pointer-events:auto}
 #setup #multiplayer, #setup #leave-lobby {position:static; min-height:42px}
-#setup #multiplayer svg {stroke:none}
+#setup #multiplayer svg {display:block;stroke:none}
 #setup header img {width:clamp(34px,3.8vw,60px)}
 #setup h2 {
   font:var(--display);
