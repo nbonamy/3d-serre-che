@@ -6,6 +6,8 @@ In **Explore**, follow other skiers through a junction, pass a snowboarder or ca
 
 Open **Passport** or press **B** in Explore to see your badges, check which pistes and lifts you have left and find clues. Look out for four surprise riders, a secret place in each sector and 100 hidden stars. Ski through gold stars and jump through blue ones. Try a clean run through the twelve alternating gates at **Stade Aravet**.
 
+For **Side hits**, follow ski tracks out past the poles and carve back over a powder bump. Carry some speed and you’ll get a little air automatically. Land back on the piste at all 16 spots to earn the badge.
+
 Press **C** for the camera, **F** to switch between selfie and scenery, and **Space** to take a photo. Your passport and album stay in this browser between rides. Download favourite photos from **Passport → Photos**.
 
 Open the resort map with **L** or the upper-left button. Zoom with the wheel, pinch or **+** and **−**. Drag to pan and press **0** to see the whole resort.

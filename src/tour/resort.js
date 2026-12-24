@@ -13,7 +13,7 @@ export function resort(b, course, night, panel, tracks = 1, piste) {
   const shape = relief(b, course, tracks, piste)
   outcrops(b, course)
   if (course.fork) outcrops(b, course.fork.loop)
-  const tiles = course.network && sceneryTiles(b, course, tracks)
+  const tiles = course.network && sceneryTiles(b, course, tracks, piste)
   const props = tiles ? tiles.builder : b
   if (!tiles) forest(b, course)
   if (course.terrain.blocks) townscape(b, course.terrain.blocks)

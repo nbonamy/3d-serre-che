@@ -1,5 +1,5 @@
 import { clamp, dt } from '../courses.js'
-import { crossingSnow } from './crossings.js'
+import { groomedSnow } from './crossings.js'
 import { textureAxis } from './landscape.js'
 import { skyline } from './peaks.js'
 import { depart, recordSnow } from './ski-day.js'
@@ -9,7 +9,7 @@ import { travelMap } from './teleport.js'
 // navigation and names. It never writes the skier's velocity at a junction.
 export function openCourse(network, grid, departure) {
   const { locate, edges, lifts } = network
-  const { sample, crossesLip, canPop } = crossingSnow(network, grid.sample)
+  const { sample, crossesLip, canPop, bumps, crossed } = groomedSnow(network, grid.sample)
   const start = edges.get(departure)
   if (!start) throw Error('Unknown start ' + departure)
   const stations = []
@@ -50,12 +50,16 @@ export function openCourse(network, grid, departure) {
     Object.assign(r, { x, s, y, vy, board: heading, heading, line: edge.id, label: edge.sign ? edge.id : '', exit: edge.id, exitAt: offset })
     depart(r, lines[liftNumber - 1])
   }
-  function follow(r) {
+  function follow(r, x, s) {
     const at = locate(r.x, r.s, r.line, r.heading)
     r.line = at?.edge.id ?? ''
     if (!at || at.distance > at.edge.width / 2 + 5) r.label = ''
     else if (at.edge.sign) r.label = r.line
-    recordSnow(r, r.label && r.label === r.line ? at.edge.piste : null)
+    // Both an automatic hop and an early jump can clear the lip. Only a
+    // landing between the poles on the same line completes the side hit.
+    const bank = r.air && r.air < 0.25 && crossed(x, s, r.x - x, r.s - s)?.edge
+    const inside = at && at.distance <= at.edge.width / 2
+    recordSnow(r, r.label && r.label === r.line ? at.edge.piste : null, bank, inside && at.edge)
   }
   function canDine(r) {
     const door = network.restaurant?.from.point
@@ -99,7 +103,7 @@ export function openCourse(network, grid, departure) {
   }
   return {
     id: 'serre', network, terrain, departure, place, follow, boarding, approachStation, canDine, lunch, depth,
-    crossesLip, canPop,
+    crossesLip, canPop, bumps,
     get travel() { return travel ??= travelMap(network, sample) },
     settings: { signs, resort: 'Serre Chevalier', country: 'France' },
     piste: r => edges.get(r.label)?.sign,

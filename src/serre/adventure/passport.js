@@ -1,5 +1,6 @@
 import { aravetGates, aravetRun } from '../stadium.js'
 import { logFor, pisteMetres } from '../ski-day.js'
+import { sideHits } from '../side-hits.js'
 import { places, stars, treasures } from './trail.js'
 
 export const rideNames = { skis: 'Skis', board: 'Snowboard', sled: 'Snowmobile' }
@@ -13,6 +14,7 @@ export const guests = [
 ]
 
 const air = stars.filter(p => p.point[3])
+const banks = Object.keys(sideHits)
 const stamp = id => d => Number(d.stamps.has(id))
 function badge(id, name, clue, icon, goal = 1, value = stamp(id), unit = '') {
   return { id, name, clue, icon, goal, value, unit }
@@ -25,6 +27,7 @@ export const badges = [
   badge('sprint', 'Last lift home', 'Board Forêt, then catch the Serre Chevalier cable car within 4 minutes. No shortcuts.', 'clock'),
   badge('rides', 'Triple threat', `Ride ${rideGoal / 1000} km on each.`, 'snow', 3, d => d.rides.size),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
+  badge('bumps', 'Side hits', 'Follow the tracks into powder. Carve back over each bump and land on the piste.', 'bank', banks.length, d => d.bumps.size),
   badge('vertical', 'Vertical madness', 'Descend 10,000 m in one outing.', 'drop', 10000, d => d.vertical, 'm'),
   badge('aravet', 'Aravet ace', 'Clear all 12 gates and cross the finish at Stade Aravet in one descent.', 'gates', aravetGates, d => d.aravet),
   badge('blacks', 'Black diamond', `Ride ${pisteMetres} m in one stretch on each black piste.`, 'diamond', 13, d => d.blacks.size),
@@ -42,11 +45,11 @@ export const badges = [
   badge('constellation', 'Constellation', 'Find all 100 stars.', 'sky', stars.length, d => d.stars.size),
 ]
 
-const lists = ['stars', 'secrets', 'guests', 'photos', 'rides', 'pistes', 'blacks', 'lifts', 'stamps']
+const lists = ['stars', 'secrets', 'guests', 'photos', 'rides', 'pistes', 'blacks', 'lifts', 'stamps', 'bumps']
 const highScores = { aravet: aravetGates, tour: 4, powder: 5000, vertical: 10000 }
 const known = {
   stars: stars.map(p => p.id), secrets: places.map(p => p.sector), photos: places.map(p => p.sector),
-  guests: guests.map(g => g.id), rides: Object.keys(rideNames), stamps: badges.map(b => b.id),
+  guests: guests.map(g => g.id), rides: Object.keys(rideNames), stamps: badges.map(b => b.id), bumps: banks,
 }
 
 // Only persist a bounded set of discoveries and personal bests. No rider,
@@ -123,7 +126,7 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
     if (session?.r !== r) {
       jumpCue()
       session = {
-        r, leg: 0, boardings: 0, distance: 0, pistes: 0, tour: new Set(),
+        r, leg: 0, boardings: 0, distance: 0, pistes: 0, bumps: 0, tour: new Set(),
         trail: treasures(network), deadline: 0, sector: sector(r),
       }
     }
@@ -155,6 +158,15 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
       day.aravet = r.line === 'villeneuve/stade-aravet' ? aravetRun(r) : null
       day.line = r.line
       day.sector = sector(r)
+    }
+    if (log.bumps.size !== day.bumps) {
+      day.bumps = log.bumps.size
+      for (const id of log.bumps) if (!data.bumps.has(id)) {
+        add('bumps', id)
+        if (data.bumps.size < banks.length) {
+          notify({ type: 'bump', name: network.pistes[id].name, count: data.bumps.size, total: banks.length })
+        }
+      }
     }
     if (!moved) return
     if (day.aravet) {

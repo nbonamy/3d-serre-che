@@ -74,7 +74,7 @@ export function advance(r, input) {
   move(r, input)
   if (course.network) {
     r.travelled += Math.hypot(r.x - x, r.s - s)
-    course.follow(r)
+    course.follow(r, x, s)
   }
   const fork = course.fork
   if (fork && s < fork.split && r.s >= fork.split) {

@@ -38,7 +38,7 @@ try {
   await shown('#passport[open]')
   assert(!await intro.isVisible())
   const total = await page.locator('#badge-list article').count()
-  assert.equal(total, 27)
+  assert.equal(total, 28)
   const rides = page.locator('[data-badge=rides]')
   const progress = () => rides.locator('progress').evaluateAll(bars =>
     bars.map(bar => [bar.getAttribute('aria-label'), bar.value, bar.max]))
@@ -52,12 +52,16 @@ try {
   await page.getByRole('button', { name: 'Missing', exact: true }).click()
   assert.equal(await selectedBackground(), selected, 'Hover must preserve the selected filter contrast')
   assert.equal(await page.locator('#badge-list .missing').count(), total)
-  for (const [id, count] of [['pistes', 82], ['blacks', 13], ['lifts', 58]]) {
+  for (const [id, count] of [['pistes', 82], ['blacks', 13], ['lifts', 58], ['bumps', 16]]) {
     await click('[data-badge="' + id + '"] button')
     await shown('#remaining-list li')
     assert.equal(await page.locator('#remaining-list li').count(), count)
     assert.equal(await page.locator('#remaining-list h3').count(), 4)
     if (id === 'pistes') await shot('pistes')
+    if (id === 'bumps') {
+      assert.match(await page.innerText('#remaining-list [data-id="chantemerle/draye"]'), /Left · 2,280 m/)
+      await shot('side-hits')
+    }
     if (id === 'blacks') await press('Escape')
     else await click('#remaining-back')
     assert.equal(await page.getByRole('button', { name: 'Missing', exact: true }).getAttribute('aria-pressed'), 'true')

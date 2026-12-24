@@ -27,6 +27,7 @@ const art = {
   moon: 'M17 19A9 9 0 0 1 7 4q-3 13 10 15z M16 3l1.5 4.5L22 9l-4.5 1.5L16 15l-1.5-4.5L10 9l4.5-1.5z',
   gates: 'M3 21V4h7v5H3 M14 21V7h7v5h-7 M2 21h3 M13 21h3',
   sky: 'M3 8l7 3 4-6 7 9-12 6-6-12 M3 6v4 M1 8h4 M14 3v4 M12 5h4 M9 18v4 M7 20h4 M19 14h4 M21 12v4',
+  bank: 'M2 19q5 0 8-5l4 5h8 M2 14l3-1 M8 10l2-2 M13 6l2-1 M18 5l4 3-1-5 M22 8l-5 1',
 }
 
 export function glyph(name) {

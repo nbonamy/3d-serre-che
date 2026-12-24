@@ -1,9 +1,11 @@
 import { clamp } from '../courses.js'
+import { sideHits } from './side-hits.js'
 
 const { abs, floor, hypot, max, min } = Math
 const blend = 12
 const rounding = 0.24
-const takeoffSpeed = 45 / 3.6
+const crossingSpeed = 45 / 3.6
+const bumpSpeed = 32 / 3.6
 const key = (i, j) => i * 65536 + j
 const cell = x => floor(x / 32)
 const smooth = t => t * t * (3 - 2 * t)
@@ -70,6 +72,7 @@ export function pisteCrossings(network, sample) {
     const patch = {
       node, steep: steep.edge, traverse: flat.edge, e, n, lip, span, radius,
       de: flat.de, dn: flat.dn, side: Math.sign(cross), slope,
+      takeoff: lip - rounding / 2, takeoffSpan: span - blend / 2,
     }
     if (clear(network, patch)) result.push(patch)
   }
@@ -84,9 +87,30 @@ function shelf(d, lip) {
   return (lip - rounding / 2) * smooth(1 - (d - lip) / blend)
 }
 
-export function crossingSnow(network, ground) {
+// A low, narrow bank just outside the poles. Angle it 12° out from the
+// boundary so a return carve meets the rising face even at cruising speed.
+function shoulderBump(edge, site) {
+  const { at } = site
+  const { e, n, bearing } = edge.at(at)
+  const side = site.side === 'left' ? 1 : -1 // inward
+  const offset = -side * (edge.width / 2 + 0.75)
+  const axis = bearing - side * Math.PI / 15
+  return {
+    edge, e: e + offset * Math.cos(bearing), n: n - offset * Math.sin(bearing), bearing,
+    de: Math.sin(axis), dn: Math.cos(axis), side,
+    radius: 11, span: 11, run: 2.75, rise: 0.88,
+    takeoff: -0.4, takeoffSpan: 7,
+  }
+}
+
+export function groomedSnow(network, ground) {
   const bins = new Map()
-  for (const p of pisteCrossings(network, ground)) {
+  const bumps = []
+  for (const site of Object.values(sideHits)) {
+    const edge = network.edges.get(site.edge)
+    if (edge) bumps.push(shoulderBump(edge, site))
+  }
+  for (const p of pisteCrossings(network, ground).concat(bumps)) {
     const { radius } = p
     for (let i = cell(p.e - radius); i <= cell(p.e + radius); i++)
       for (let j = cell(p.n - radius); j <= cell(p.n + radius); j++) {
@@ -104,6 +128,12 @@ export function crossingSnow(network, ground) {
       const x = e - p.e, y = n - p.n
       const along = abs(x * p.de + y * p.dn)
       const d = p.side * (x * p.dn - y * p.de)
+      if (p.rise) {
+        // Both the height and slope correction vanish at the perimeter.
+        const weight = 1 - (along / p.span) ** 2 - (d / p.run) ** 2
+        if (weight > 0) height += p.rise * weight ** 2
+        continue
+      }
       if (along >= p.span || d <= -blend || d >= p.lip + blend) continue
       height += p.slope * shelf(d, p.lip) * smooth(min(1, (p.span - along) / blend))
     }
@@ -112,28 +142,29 @@ export function crossingSnow(network, ground) {
 
   // Intersect the actual downhill lip, not a circle around the junction.
   // Follow the same line a little farther ahead for a held jump release.
-  function crosses(e, n, de, dn) {
+  function crossed(e, n, de, dn) {
     const local = bins.get(key(cell(e), cell(n)))
-    if (!local) return false
+    if (!local) return
     const length = hypot(de, dn)
     for (const p of local) {
       const across = p.side * (de * p.dn - dn * p.de)
       if (across <= 0.4 * length) continue
       const x = e - p.e, y = n - p.n
-      const ahead = p.lip - rounding / 2 - p.side * (x * p.dn - y * p.de)
+      const ahead = p.takeoff - p.side * (x * p.dn - y * p.de)
       if (ahead <= 0 || ahead > across) continue
       const t = ahead / across
       const along = (x + t * de) * p.de + (y + t * dn) * p.dn
-      if (abs(along) <= p.span - blend / 2) return true
+      if (abs(along) <= p.takeoffSpan) return p
     }
-    return false
   }
   function crossesLip(r, x, s) {
-    return r.speed >= takeoffSpeed && crosses(x, s, r.x - x, r.s - s)
+    if (r.speed < bumpSpeed) return false
+    const p = crossed(x, s, r.x - x, r.s - s)
+    return !!p && r.speed >= (p.rise ? bumpSpeed : crossingSpeed)
   }
   function canPop(r) {
     const ahead = r.speed * 0.65
-    return crosses(r.x, r.s, ahead * Math.sin(r.heading), ahead * Math.cos(r.heading))
+    return !!crossed(r.x, r.s, ahead * Math.sin(r.heading), ahead * Math.cos(r.heading))
   }
-  return { sample, crossesLip, canPop }
+  return { sample, crossesLip, canPop, bumps, crossed }
 }

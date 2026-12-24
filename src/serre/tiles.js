@@ -4,6 +4,7 @@ import { terrainEnd } from '@nbonamy/3d-engine-snow/terrain.js'
 import { forest, patches, clearings } from '../tour/forest.js'
 import { hideout } from './adventure/hideouts.js'
 import { treasures } from './adventure/trail.js'
+import { bumpTracks } from './bump-tracks.js'
 
 // Keep the nearby trees, piste furniture and buildings in a fixed region of
 // the shared terrain mesh. Rolling into another sector changes no physics,
@@ -14,7 +15,7 @@ const maxIndices = 510000
 const attributes = { position: 3, normal: 3, uv: 2, pigment: 4 }
 const index = (i, j) => i * 65536 + j
 
-export function sceneryTiles(b, course, tracks) {
+export function sceneryTiles(b, course, tracks, piste) {
   const regions = new Map()
   function region(e, n) {
     const i = Math.floor(e / span), j = Math.floor(n / span)
@@ -32,6 +33,11 @@ export function sceneryTiles(b, course, tracks) {
     return false
   }
   for (const patch of patches(course)) region(patch.x, patch.y).trees.push(patch)
+  for (const bump of course.bumps) {
+    const tile = region(bump.e, bump.n)
+    tile.bumps ??= []
+    tile.bumps.push(bump)
+  }
 
   const reserve = new BufferGeometry()
   for (const [name, size] of Object.entries(attributes)) {
@@ -75,12 +81,15 @@ export function sceneryTiles(b, course, tracks) {
 
   function build(tile) {
     const chunk = createModelBuilder(1, { seed: tile.key ^ 10942 })
+    const traces = tile.bumps && bumpTracks(chunk, tile.bumps, course, piste)
     const trees = forest(chunk, course, tile.trees, clear)
-    if (!trees && !tile.props.length) return null
+    if (!trees && !tile.props.length && !traces) return null
     withBuilder(chunk, () => {
       for (const draw of tile.props) draw()
     })
-    return chunk.finish().geometry
+    const model = chunk.finish()
+    traces?.(model)
+    return model.geometry
   }
 
   const { vertex, first } = terrainEnd(tracks, course.terrain)

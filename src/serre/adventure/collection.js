@@ -4,10 +4,20 @@ import { album } from './photos.js'
 import { passportKey as key } from './storage.js'
 import { emblem, glyph } from './emblems.js'
 import { grades } from '../atlas.js'
+import { sideHits } from '../side-hits.js'
 import './collection.css'
 
 const $ = s => document.querySelector(s)
 const number = n => Math.floor(n).toLocaleString('en-US')
+const remainingLabels = { blacks: 'black pistes', pistes: 'pistes', lifts: 'lifts', bumps: 'side hits' }
+
+function rewardText(event) {
+  const { type, name, icon, jump, count, total } = event
+  if (type === 'badge') return [icon, 'Badge earned', name]
+  if (type === 'bump') return ['bank', name, count + ' / ' + total + ' side hits']
+  if (type === 'aravet') return ['gates', 'Stade Aravet', count + ' / ' + total + ' gates']
+  return [jump ? 'jump' : 'star', jump ? 'Jump star' : 'Star collected', number(count) + ' / 100 stars']
+}
 
 export function collection(reset, chime) {
   const view = $('#passport'), pages = $('#pages'), content = $('#pages-content')
@@ -88,21 +98,15 @@ export function collection(reset, chime) {
       if (!messages.length) return
     }
     const event = messages[0]
-    const badge = event.type === 'badge'
-    const gates = event.type === 'aravet'
-    const title = gates ? event.count + ' / ' + event.total + ' gates' :
-      badge ? event.name : number(event.count) + ' / 100 stars'
-    const label = gates ? 'Stade Aravet' :
-      badge ? 'Badge earned' : event.jump ? 'Jump star' : 'Star collected'
-    const icon = gates ? 'gates' : badge ? event.icon : event.jump ? 'jump' : 'star'
+    const [icon, label, title] = rewardText(event)
     toast.innerHTML = emblem(icon) + `<div><small>${label}</small><strong>${title}</strong></div>`
     toast.hidden = false
-    secondsLeft = badge ? 4 : 1.6
+    secondsLeft = event.type === 'badge' ? 4 : 1.6
     chime()
   }
 
   // The day map counts today's visits, including the extra practice pistes.
-  // These three badges use the official inventory across all outings.
+  // These badges use the official inventory across all outings.
   async function remaining(badge, button) {
     const scroll = content.scrollTop
     const cards = [...content.children]
@@ -131,7 +135,8 @@ export function collection(reset, chime) {
       grid.textContent = ''
     }
     const items = Object.entries(id === 'lifts' ? catalog.lifts : catalog.pistes)
-      .filter(([key, p]) => !data[id].has(key) && (id !== 'blacks' || p.colour === 'black'))
+      .filter(([key, p]) => !data[id].has(key) &&
+        (id !== 'blacks' || p.colour === 'black') && (id !== 'bumps' || sideHits[key]))
       .sort(([,a], [,b]) => a.name.localeCompare(b.name, 'fr'))
     for (const [sector, title] of Object.entries(catalog.sectors)) {
       const local = items.filter(([key]) => key.startsWith(sector + '/'))
@@ -147,6 +152,13 @@ export function collection(reset, chime) {
           row.setAttribute('aria-label', name + ' · ' + colour)
         }
         row.textContent = name
+        if (id === 'bumps') {
+          const { side, altitude } = sideHits[key]
+          const clue = document.createElement('span')
+          clue.textContent = (side === 'left' ? 'Left' : 'Right') + ' · ' + number(altitude) + ' m'
+          row.append(clue)
+          row.setAttribute('aria-label', name + ' · ' + colour + ' · ' + clue.textContent)
+        }
         panel.lastElementChild.append(row)
       }
       grid.append(panel)
@@ -183,10 +195,9 @@ export function collection(reset, chime) {
       row.innerHTML = `<div class="medal">${emblem(b.icon)}<span aria-label="${status}" role="img">${earned ? '✓' :
         '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>'}</span></div>
         <div><h3>${b.name}</h3><p>${b.clue}</p>${progress}</div>`
-      if (!earned && ['blacks', 'pistes', 'lifts'].includes(b.id)) {
+      if (!earned && remainingLabels[b.id]) {
         const button = document.createElement('button')
-        const label = { blacks: 'black pistes', pistes: 'pistes', lifts: 'lifts' }[b.id]
-        button.textContent = 'See remaining ' + label + ' ›'
+        button.textContent = 'See remaining ' + remainingLabels[b.id] + ' ›'
         button.onclick = () => remaining(b, button)
         row.lastElementChild.append(button)
       }

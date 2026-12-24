@@ -35,6 +35,12 @@ Switch to **Teleport** to move immediately. Lift dots now mark the upper exits. 
 
 Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets a new **R** recovery point. Only your rider moves in multiplayer. Each client builds the same list of valid destinations in survey order, including points spaced eight metres apart along named runs. The input carries a single index. Boarding and recovery remain separate actions.
 
+## Side hits
+
+Start **Explore** on skis at **Orée du Bois** in Chantemerle. At about 45 km/h, hold **←** for half a second. Follow the ski tracks past the red poles on the left of Draye. As the tracks curl back, hold **→** to cross the powder bump about 105 m below the lift. The crest gives you a short hop without pressing **Space**. Land between the poles to score it. Press **R** to try again.
+
+Each sector has four spots, two on each side. **Passport → Side hits → See remaining side hits** gives you the piste, side facing downhill and approximate altitude. At 32 km/h or more, a turn across the bank can lift you off the snow. A sharper turn gives more air. Stay in the middle to pass by. Land all 16 over as many outings as you like to earn the badge.
+
 ## Jumping a piste crossing
 
 In Villeneuve, press **L → Teleport → Pistes** and search for **Casse du Bœuf**. Zoom in on the lower black run beside the chairlift. Click the line about 120 m uphill of the last blue Marteau crossing, near 1,570 m elevation. Glide straight through. Press **R** to try again.
@@ -109,6 +115,7 @@ The following extract illustrates the actual foundation schema.
 
 - Define nodes and edges with `sector/local-slug` IDs. Reuse hub nodes by reference. A node is a coordinate pair or [survey line key, vertex index]. An edge joins two nodes in the direction of skiing. Its endpoints are included automatically.
 - Use `path` for intermediate pairs, single survey vertices or [survey line key, first index, last index] slices. Indices start at zero and both ends are included. Reverse a slice with descending indices. Use full groomed width in metres from 4 to 120. Keep crossings explicit by splitting lines at genuine junctions.
+- [Side hits](../../src/serre/side-hits.js) use the piste ID for Passport progress. Each spot specifies a ski edge, metres along it, side facing downhill and elevation rounded to 10 m. Place the bank between marker poles with space for a 50 m approach and a clear landing. Terrain and ski contact use the same surface.
 - Use the catalog piste ID, or `null` for a short unmarked connector. Only named ski edges can supply the current piste label and grade. Avoid renaming spurs, abandoned runs or lift lines as pistes.
 - A lift uses a catalog lift ID. Place the boarding node within 26 m of the surveyed lower end and a safe exit within 48 m of the upper end. Keep the rider clear of structures. The exit edge must start at the upper node and point toward a skiable approach. Ensure downhill access to boarding and a way out after every lift. Document approximate reconstruction and flat links.
 - Scenery uses `{"landmarks":[{"name":"Example","type":"hut","at":[40,80]}],"villages":[[200,500,90]]}`. Types are hut, summit, village and picnic. Village triples are east, north and radius in metres. Keep structures clear of skiing and boarding areas.
@@ -134,6 +141,9 @@ npm run adventures:test -- --basic
 npm run adventures:test -- --webkit
 node tests/album.js
 node tests/treasures.js
+node tests/side-hits.js
+node tests/side-hits.js --basic --board
+node tests/side-hits.js --basic --sled
 node tests/crossings.js
 node tests/crossings.js --basic --board
 node tests/crossings.js --basic --all
@@ -162,6 +172,8 @@ Use `npm run smoke -- --local-engine` to test the resolution controls against a 
 Run the audio checks after building. They verify audible output through turns on Rouge Yret with skis and a snowboard. They also check that the mute key, sound button, Passport and pause menu silence and restore the game. The snow engine tests the mix and stereo panning.
 
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
+
+The side hit check selects a point uphill of each bank on the map, carves through powder with the arrow keys and verifies the automatic jump, landing, progress notification and saved badge after reload.
 
 The crossing check selects both sides of the Pylônes and Casse du Bœuf crossings on the map. It measures airtime and clearance, then repeats Casse du Bœuf with different key presses. It checks the piste label, difficulty and rider orientation through touchdown. Add `--all` to ride both pistes at every shaped crossing using the arrow keys.
 

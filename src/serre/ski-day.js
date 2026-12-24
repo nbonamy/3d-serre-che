@@ -8,7 +8,7 @@ export function logFor(r) {
   let log = logs.get(r)
   if (!log) {
     log = {
-      pistes: new Set(), lifts: new Set(), boardings: 0, vertical: 0,
+      pistes: new Set(), lifts: new Set(), bumps: new Set(), boardings: 0, vertical: 0,
       leg: 0, travelled: 0, altitude: r.y, piste: null, length: 0,
     }
     logs.set(r, log)
@@ -27,16 +27,22 @@ export function depart(r, lift) {
   log.leg = r.leg
   log.altitude = r.y
   log.piste = null
+  log.bank = null
   log.length = 0
 }
 
-export function recordSnow(r, piste) {
+export function recordSnow(r, piste, bank, inside) {
   const log = logFor(r)
   const distance = r.travelled - log.travelled
   if (distance <= 0 || r.leg < log.leg) return
   log.travelled = r.travelled
+  // Stumble fades gradually, so even a recovered rider can have a small
+  // nonzero value. Use the same threshold as a clean turn.
+  if (bank && !inside && r.stumble < 0.1) log.bank = bank
   // Measure from snow contact to snow contact so a jump adds no descent.
   if (!r.air) {
+    if (log.bank && log.bank === inside && r.stumble < 0.1) log.bumps.add(log.bank.piste)
+    log.bank = null
     log.vertical += Math.max(0, log.altitude - r.y)
     log.altitude = r.y
   }

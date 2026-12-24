@@ -13,10 +13,12 @@ function photo(id, value, blob = false) {
 test('backups keep legacy stamps, use best progress per ride and never count the same file twice', async () => {
   const here = await snapshot(JSON.stringify({
     guests: ['disco'], stamps: ['lunch'], rides: ['skis'], rideMetres: { board: 3100, sled: 180 },
+    bumps: ['chantemerle/draye'],
     pistes: ['chantemerle/draye'], stars: ['hub/eftanis'], tour: 4, aravet: 6, vertical: 8800, powder: 3150,
   }), [])
   const other = await snapshot(JSON.stringify({
     guests: ['disco', 'santa'], stamps: ['portrait'], rides: ['board', 'sled'],
+    bumps: ['chantemerle/draye', 'villeneuve/foret'],
     rideMetres: { skis: 3500, board: 500, sled: 3000 }, pistes: ['chantemerle/eftanis'],
     lifts: ['villeneuve/foret'], stars: ['hub/eftanis', 'monetier/yret-high'], tour: 1, aravet: 12, vertical: 3300,
   }), [])
@@ -29,6 +31,7 @@ test('backups keep legacy stamps, use best progress per ride and never count the
   assert.equal(data.pistes.size, 2)
   assert.equal(data.stars.size, 2)
   assert.equal(data.lifts.size, 1)
+  assert.deepEqual([...data.bumps], ['chantemerle/draye', 'villeneuve/foret'])
   assert.deepEqual([...data.stamps], ['lunch', 'portrait'])
   assert.deepEqual([data.tour, data.aravet, data.vertical, data.powder], [4, 12, 8800, 3150])
   assert.equal(compare(await snapshot(change.next, []), file).changed, false)
