@@ -1,4 +1,4 @@
-import { clamp } from './run.js'
+import { clamp } from './courses.js'
 
 const { sin, cos, random, abs } = Math
 const cross = [-0.32, -0.24, -0.19, -0.15, -0.115, -0.09, -0.03, 0.04, 0.08, 0.105, 0.15, 0.205, 0.26, 0.33]
@@ -23,6 +23,8 @@ export function track(b, index = 0, piste) {
     leg,
     gap = true
   return (scene, r, spread = 0.202) => {
+    // On an open mountain s is northing. Use path length to space cuts,
+    // and break the trail at each lift exit or change of rider.
     const station = r.travelled ?? r.s
     if (station < last || !r.time || leg !== r.leg) {
       leg = r.leg
@@ -31,8 +33,8 @@ export function track(b, index = 0, piste) {
       last = 0
       gap = true
     } else if (station - last < 0.15) return
-    const { height } = r.course
-    const buried = !!(r.air || r.ice)
+    const { height, ground = height } = r.course
+    const buried = !!(r.air || r.rail || r.ice)
     // Keep the takeoff intact while airborne, and never bridge across ice.
     if (r.time && (!buried || !gap)) {
       const skis = r.ride === 'skis',
@@ -47,8 +49,7 @@ export function track(b, index = 0, piste) {
       const cut = groomed ? 0.31 : 1
       let nx, nz
       if (groomed) {
-        const { e, n } = r.course.world(r.x, r.s)
-        const { ground } = r.course
+        const { e, n } = r.course.world?.(r.x, r.s) ?? { e: r.x, n: r.s }
         nx = ground(e - 0.5, n) - ground(e + 0.5, n)
         nz = ground(e, n + 0.5) - ground(e, n - 0.5)
       }
@@ -69,11 +70,11 @@ export function track(b, index = 0, piste) {
         if (groomed) {
           // On hardpack the edge scores the ribs without shovelling up
           // snow. Keep the two narrow ski cuts centred under each foot.
-          const { e, n } = r.course.world(x, s)
+          const { e, n } = r.course.world?.(x, s) ?? { e: x, n: s }
           const rise = profile > 0 ? 0.006 + profile * 0.12 : profile
           const tone = skis ? (index === 3 ? 0.54 : 1) : sled ? 0.9 + 0.08 * cos(29 * s) : shade[j]
           const light = 0.65 * (0.37 + 0.59 * tone + 0.08 * random())
-          section.push({ x: e, y: r.course.ground(e, n) + rise, s: n, light, nx, nz, groomed })
+          section.push({ x: e, y: ground(e, n) + rise, s: n, light, nx, nz, groomed })
           continue
         }
         const ramp = profile > 0.03
@@ -169,23 +170,26 @@ function snowfall(sprites, r, t) {
 }
 
 export function powder(random = Math.random, weather = 'sunny', night = false, density = 1, piste) {
-  let particles = [], leg,
+  const wispCount = weather === 'sunny' ? 0 : 24
+  let particles = [],
+    leg,
     last = 0
   return (scene, r, t, delta, brake, spread = 0.202, extra) => {
     const { height } = r.course
     const dt = r.time - last
     if (dt < 0 || dt >= 0.2 || leg !== r.leg) particles = []
     leg = r.leg
-    const open = !!r.course.network
-    const east = sin(r.heading), north = cos(r.heading)
     last = r.time
+    const open = !!r.course.network
+    const east = sin(r.heading),
+      north = cos(r.heading)
     const speed = r.speed / 23
-    // Open ridges catch low sunlight. In the lee of the trees
+    // Open ridges catch low sunlight. In the lee of the gorge and trees
     // most of the light in the airborne snow comes from the blue sky.
     const depth = r.course.depth(r.x, r.s)
     const packed = r.ride === 'sled' ? 0 : clamp((0.55 - depth) / 0.47)
-    const shade = 0.26 + depth * 0.45
-    const twilight = night
+    const shade = r.course.spray?.shade(r.s) ?? 0.26 + depth * 0.45
+    const twilight = night || r.course.spray?.twilight
     const force = clamp(
       (r.ride === 'sled' ? 0.23 + 0.21 * r.tuck : 0.14) +
         r.pressure * 0.6 +
@@ -194,7 +198,7 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
         r.impact +
         Number(brake) * 0.58,
     )
-    if (!r.air && dt > 0 && dt < 0.2) {
+    if (!r.air && !r.rail && dt > 0 && dt < 0.2) {
       // A hard brake still throws some crystals on a groomed run.
       const loose = piste?.contains(r.x, r.s, r.course) ? 0.3 + 0.29 * force : 1
       const count = Math.floor(
@@ -215,8 +219,8 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
         const tail = r.ride === 'sled' ? 1.09 + random() * 0.23 : random() * 0.98 - 0.32
         const drift = random() * r.speed * dt
         const trackOffset = r.ride === 'skis' ? side * spread : spray * 0.127
-        const x = r.x - tail * sin(board) + trackOffset * cos(board) - drift * sin(r.heading)
-        const s = r.s - tail * cos(board) - trackOffset * sin(board) - drift * cos(r.heading)
+        const x = r.x - tail * sin(board) + trackOffset * cos(board) - drift * east
+        const s = r.s - tail * cos(board) - trackOffset * sin(board) - drift * north
         const forward = r.speed * ((curl ? 0.44 : 0.14) + random() * 0.46)
         const lift = curl ? 0.8 + random() * 2.2 : cloud ? 1.7 + random() * 4.7 : random() ** 2 * 8.5
         // Each particle inherits board momentum, then flies independently
@@ -225,8 +229,8 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
           x,
           y: height(x, s) + 0.085,
           z: -s,
-          vx: lateral * cos(board) + forward * sin(r.heading),
-          vz: lateral * sin(board) - forward * cos(r.heading),
+          vx: lateral * cos(board) + forward * east,
+          vz: lateral * sin(board) - forward * north,
           vy: (0.53 + random() * 0.91 + force * lift * (1 - 0.32 * packed)) * loose + r.vy * (forward / r.speed),
           life: curl ? 0.16 + 0.13 * random() : 0.26 + random() * 0.41,
           rotation: spray * (0.25 + 0.49 * random()),
@@ -265,12 +269,13 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
         p.rotation += delta * (p.curl ? 0.4 : 2)
       }
       const trail = open ? (p.z + r.s) * north - (p.x - r.x) * east : p.z + r.s
-      const depth = 4.25 - trail
       const lens = clamp((3.72 - trail) / 2.34)
-      const spread = open ? abs((p.x - r.x) * north + (p.z + r.s) * east) : abs(p.x - r.x + trail * sin(r.heading * 0.57))
+      const spread = open
+        ? abs((p.x - r.x) * north + (p.z + r.s) * east)
+        : abs(p.x - r.x + trail * sin(r.heading * 0.57))
       const veil = p.textured
         ? (p.curl ? 0.82 : 0.09 + 0.91 * clamp(spread / 0.9)) * lens * lens
-        : clamp(depth / 1.45)
+        : clamp((4.25 - trail) / 1.45)
       p.opacity = p.alpha * clamp(1 - p.age / p.life) * veil
     }
     // The second rider contributes only a plume. Project both trails and
@@ -278,17 +283,17 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
     if (!scene) return particles.slice(-560)
     const sprites = particles.slice(-1550)
     if (extra) sprites.push(...extra)
-    // Wisps across the run and individual spindrift crystals.
-    function drift(s, offset) {
-      if (!open) return [r.course.centre(r.s + s) + offset, r.s + s]
-      return [r.x + east * s + north * offset, r.s + north * s - east * offset]
+    const station = r.travelled ?? r.s
+    function drift(distance, offset, rise) {
+      const s = r.s + (open ? north * distance - east * offset : distance)
+      const x = open ? r.x + east * distance + north * offset : r.course.centre(s) + offset
+      return { x, y: height(x, s) + rise, z: -s }
     }
-    for (let i = 0; i < 24; i++) {
-      const s = ((i * 17.2 - (r.travelled ?? r.s) % 120 + 24000) % 120) + 10
-      const [x, n] = drift(s, sin(i * 4.37 + t * 0.15) * 23)
+    // Broad wisps belong to fog and snowfall. Clear runs still catch individual crystals.
+    for (let i = 0; i < wispCount; i++) {
+      const s = ((i * 17.2 - (station % 120) + 120) % 120) + 10
       sprites.push({
-        x, y: height(open ? x : r.course.centre(n), n) + 2 + sin(t + i) * 1.5,
-        z: -n,
+        ...drift(s, sin(i * 4.37 + t * 0.15) * 23, 2 + sin(t + i) * 1.5),
         size: 5 + 4 * sin(i * 57),
         aspect: 4,
         opacity: (twilight ? 0.03 : 0.082) * clamp((s - 10) / 20) * clamp((130 - s) / 30),
@@ -297,11 +302,9 @@ export function powder(random = Math.random, weather = 'sunny', night = false, d
     if (weather === 'snow') snowfall(sprites, r, t)
     else
       for (let i = 0; i < 115; i++) {
-        const s = ((i * 3.71 - (r.travelled ?? r.s) % 24 + 24000) % 24) - 3
-        const [x, n] = drift(s, sin(i * 73 + t * 0.21) * 9)
+        const s = ((i * 3.71 - (station % 24) + 24) % 24) - 3
         sprites.push({
-          x, y: height(open ? x : r.course.centre(n), n) + 3 + cos(t * 0.65 + i * 17) * 3,
-          z: -n,
+          ...drift(s, sin(i * 73 + t * 0.21) * 9, 3 + cos(t * 0.65 + i * 17) * 3),
           size: 0.016 + 0.008 * cos(i),
           opacity: 0.61 * clamp((s + 3) * 0.5),
           textured: false,
