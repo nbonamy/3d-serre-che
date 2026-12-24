@@ -32,6 +32,8 @@ npm run dev
 
 Open [the game](http://127.0.0.1:5198/). Carve with ← and →, brake with ↓, tap Space to jump or hold to tuck. Tap Shift to switch stance or hold it through a turn to drift. On touch, drag to steer and pull down to brake.
 
+In **Freestyle**, a clean hop without a trick earns no points but keeps your combo if you land within one second. Longer jumps without a trick and bad landings break the combo.
+
 Run `npm test` for the simulation and data checks. Run `npm run build -- --base=./` and `npm run preview` to play the [production build](http://127.0.0.1:4198/).
 
 Based on [3D Snow](https://github.com/nbonamy/3d-snow) and [3D](https://github.com/nbonamy/3d). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
