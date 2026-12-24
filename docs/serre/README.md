@@ -125,6 +125,8 @@ npm run validate
 npm run validate -- --full
 npm test
 npm run build -- --base=./
+node tests/audio.js
+node tests/audio.js --webkit --basic
 npm run preview
 npm run smoke
 npm run adventures:test
@@ -156,6 +158,8 @@ npm run arcade:test
 Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
 
 Use `npm run smoke -- --local-engine` to test the resolution controls against a sibling `../3d` checkout without changing the installed engine. Pause to choose **Auto**, **100%**, **85%**, **70%** or **50%**. The engine remembers the choice on this browser. Percentages scale the 3D scene relative to the device’s maximum render size. The HUD stays sharp.
+
+Run the audio checks after building. They steer skis and a snowboard on Rouge Yret, measure turn sounds separately from wind, and check stereo panning, mute, pause and Passport. An MP3 request fails the test.
 
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
 

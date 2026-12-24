@@ -1,6 +1,7 @@
 // Filtered noise for air, edges and the low thump of a landing.
 export function sound() {
   let lastMove = -1,
+    lastRail = 0,
     ctx,
     master,
     wind,
@@ -51,14 +52,14 @@ export function sound() {
     crust = band('bandpass', 2200, pan)
     rumble = band('lowpass', 110, pan)
   }
-  function tone(freq, delay) {
+  function tone(freq, delay, level = 0.09, decay = 0.55) {
     const src = ctx.createOscillator(),
       gain = ctx.createGain(),
       t = ctx.currentTime + delay
     src.frequency.value = freq
     gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(0.09, t + 0.009)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
+    gain.gain.linearRampToValueAtTime(level, t + 0.009)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + decay)
     src.connect(gain).connect(master)
     src.start(t)
     src.stop(t + 0.6)
@@ -87,14 +88,22 @@ export function sound() {
     // Slip peaks just as the tail breaks loose. Sweep down to a soft
     // low-frequency rush as the edge catches and the plume settles.
     const skid = Math.min(1, Math.abs(r.slip) / 7)
-    const throwSnow = r.air ? 0 : Math.min(1, pressure * 0.55 + skid * 0.63 + Math.abs(r.lean) * 0.38)
+    const throwSnow =
+      r.air || r.rail ? 0 : Math.min(1, pressure * 0.55 + skid * 0.63 + Math.abs(r.lean) * 0.38)
+    const box = r.rail && r.course.rails[r.rail - 1].kind === 'box'
+    if (r.rail && r.rail !== lastRail) {
+      // Short attack on the deck, longer metallic ring on a hollow rail.
+      tone(box ? 106 : 374, 0, 0.16, box ? 0.09 : 0.21)
+      if (!box) tone(1023, 0, 0.055, 0.34)
+    }
+    lastRail = r.rail
     const panTo = -Math.tanh(r.slip * 0.21 + r.lean)
     pan.pan.setTargetAtTime(0.68 * panTo, ctx.currentTime, 0.087)
     // Fine chatter over compressed patches breaks up the steady hiss.
     const texture = 0.76 + 0.13 * Math.sin(r.s * 1.22) + 0.12 * Math.sin(r.s * 2.83) + 0.19 * Math.random()
     crust(
-      r.air ? 0 : (r.ice ? 0.4 : 0.105 + 0.27 * throwSnow) * texture * speed,
-      r.ice ? 4300 : 2450 + texture * 720,
+      r.air ? 0 : (r.rail ? 0.3 + r.slide * 0.16 : r.ice ? 0.4 : 0.105 + 0.27 * throwSnow) * texture * speed,
+      r.rail ? (box ? 450 : 1510) + speed * 780 : r.ice ? 4300 : 2450 + texture * 720,
     )
     rumble(r.air ? 0 : (0.41 + throwSnow * 0.76) * speed * texture, 115 + skid * 93)
 
@@ -108,8 +117,12 @@ export function sound() {
       220 + airflow * 235 + r.boost * 100 + Math.sin(r.time * 5) * 25,
     )
     edge(
-      r.air ? 0 : (0.22 + 0.19 * pressure) * speed,
-      r.ice ? 3400 : 750 + pressure * 517 + Math.random() * 270,
+      r.air ? 0 : (r.rail ? 0.47 * texture : 0.22 + 0.19 * pressure) * speed,
+      r.rail
+        ? (box ? 270 : 650) * (1 + r.slide * 0.25)
+        : r.ice
+          ? 3400
+          : 750 + pressure * 517 + Math.random() * 270,
     )
     low(r.air ? 0 : r.impact * 2.7 + 0.3 * speed, 135 + r.impact * 80)
     if (gate) {
@@ -137,11 +150,6 @@ export function sound() {
   return {
     wake,
     update,
-    serve() {
-      if (!ctx) return
-      tone(1046.5, 0)
-      tone(1568, 0.075)
-    },
     silence() {
       if (ctx) {
         motor?.(0, 0, false)
@@ -153,6 +161,12 @@ export function sound() {
         crust(0, 2200)
         rumble(0, 110)
       }
+    },
+    // Serre Che uses this chime for the passport and restaurant.
+    serve() {
+      if (!ctx) return
+      tone(1046.5, 0)
+      tone(1568, 0.075)
     },
     mute() {
       muted = !muted
