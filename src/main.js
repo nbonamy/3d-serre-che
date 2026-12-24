@@ -844,6 +844,7 @@ function run() {
     const playing = active() && !menu && !camera && !r.dining
     const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other,
       camera, match?.heat ? match.heat.tick * dt : r.time, playing)
+    if (playing && r.course.network) passport.showRewards(delta)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }

@@ -1,4 +1,4 @@
-import { badges, guests, passport, rideGoal, rideNames } from './passport.js'
+import { badges, passport, rideGoal, rideNames } from './passport.js'
 import { places, stars } from './trail.js'
 import { album } from './photos.js'
 import { emblem, glyph } from './emblems.js'
@@ -12,6 +12,7 @@ const number = n => Math.floor(n).toLocaleString('en-US')
 export function collection(reset, chime) {
   const view = $('#passport'), pages = $('#pages'), content = $('#pages-content')
   const toast = $('#reward'), cue = $('#jump-star'), messages = []
+  let secondsLeft = 0
   let saved, pending, page = 'badges', filter = 'All'
   try { saved = localStorage.getItem(key) } catch { $('#passport-storage').hidden = false }
   const book = passport({ saved, changed, notify })
@@ -63,7 +64,6 @@ export function collection(reset, chime) {
     if (event.type === 'jump') {
       if (event.metres === undefined) {
         cue.hidden = true
-        if (toast.hidden) announce()
         return
       }
       if (!cue.firstChild) {
@@ -75,32 +75,31 @@ export function collection(reset, chime) {
       return
     }
     messages.push(event)
-    if (messages.length === 1) announce()
   }
-  function announce() {
-    if (!messages.length || !cue.hidden) return
+  // Only spend the announcement's time while the rider can see it.
+  // Opening a menu or approaching a jump star leaves the current badge in place.
+  function showRewards(delta) {
+    if (!messages.length || !cue.hidden || document.hidden || document.body.classList.contains('cinematic')) return
+    if (!toast.hidden) {
+      secondsLeft -= delta
+      if (secondsLeft > 0) return
+      toast.hidden = true
+      messages.shift()
+      if (!messages.length) return
+    }
     const event = messages[0]
     const badge = event.type === 'badge'
-    if (document.querySelector('dialog[open]')) return
-    const guest = guests.some(g => g.id === event.id)
     const gates = event.type === 'aravet'
     const title = gates ? event.count + ' / ' + event.total + ' gates' :
       badge ? event.name : number(event.count) + ' / 100 stars'
-    const label = gates ? 'Stade Aravet' : guest ? 'Special rider nearby' :
+    const label = gates ? 'Stade Aravet' :
       badge ? 'Badge earned' : event.jump ? 'Jump star' : 'Star collected'
     const icon = gates ? 'gates' : badge ? event.icon : event.jump ? 'jump' : 'star'
     toast.innerHTML = emblem(icon) + `<div><small>${label}</small><strong>${title}</strong></div>`
     toast.hidden = false
+    secondsLeft = badge ? 4 : 1.6
     chime()
-    setTimeout(() => {
-      toast.hidden = true
-      messages.shift()
-      announce()
-    }, badge ? 2850 : 1600)
   }
-  document.addEventListener('close', () => {
-    if (toast.hidden) announce()
-  }, true)
 
   // The day map counts today's visits, including the extra practice pistes.
   // These three badges use the official inventory across all outings.
@@ -300,5 +299,5 @@ export function collection(reset, chime) {
     photos.clear()
     content.replaceChildren()
   }
-  return { book, album: photos, introduce, open, close, isOpen: () => view.open }
+  return { book, album: photos, introduce, open, close, showRewards, isOpen: () => view.open }
 }

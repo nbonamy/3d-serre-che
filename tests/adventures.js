@@ -4,10 +4,18 @@ import { network, terrain } from './serre/data.js'
 import { slalom } from './serre/driver.js'
 import { trainingLines } from '../src/serre/stadium.js'
 import { browserRide } from './serre/browser.js'
+import { driverBuild } from './driving.js'
 
 const basic = process.argv.includes('--basic')
 const safari = process.argv.includes('--webkit')
 const folder = '.check/adventures-test' + (safari ? '-webkit' : '') + (basic ? '-basic' : '')
+// Crowd seed zero puts Disco 86 in sight on Eftanis at the start.
+driverBuild.plugins.push({
+  name: 'disco-at-the-summit',
+  transform(code, id) {
+    if (id.endsWith('/src/view.js')) return code.replace('Math.floor(Math.random() * 0x7fffffff)', '0')
+  },
+})
 const { page, url, errors, close, shot, read, controls } = await browserRide(folder, safari ? webkit : undefined)
 const launch = () => page.goto(url + (basic ? '?basic' : ''))
 const press = key => page.keyboard.press(key)
@@ -65,6 +73,23 @@ try {
   assert(!await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/welcome.webp'))))
   await click('#start')
   await page.waitForSelector('body[data-state=riding]')
+  await shown('#reward')
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 250))
+  const reward = page.locator('#reward')
+  assert.equal(await reward.locator('strong').textContent(), 'Disco 86')
+  assert.equal(await reward.locator('small').textContent(), 'Badge earned')
+  await shot('disco')
+  await press('b')
+  assert(await page.isVisible('[data-badge=disco].earned'))
+  assert(!await reward.isVisible())
+  await page.clock.fastForward(6000)
+  await press('b')
+  await page.clock.fastForward(100)
+  assert(await reward.isVisible(), 'Reading the Passport must not use up the badge announcement')
+  for (let i = 0; i < 25; i++) await page.clock.fastForward(100)
+  assert(await reward.isVisible())
+  assert.equal(await reward.locator('strong').textContent(), 'Disco 86')
+  await page.clock.resume()
   await press('c')
   await shown('#lookout.photograph[open]')
   const position = await read()
@@ -107,6 +132,8 @@ try {
   await shown('#download-shot[href]')
   await press('c')
   await page.waitForFunction(t => window.readLine().time > t+0.3, position.time, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('#reward strong')?.textContent === 'Wish you were here')
+  assert(await reward.isVisible(), 'A selfie badge earned in the camera should follow the encounter')
   await launch()
   await click('#open-passport')
   assert(await page.isVisible('[data-badge="portrait"].earned'))
@@ -130,6 +157,8 @@ try {
   await page.setViewportSize({ width: 375, height: 724 })
   await click('#start')
   await page.waitForSelector('body[data-state=riding]')
+  await page.waitForFunction(() => window.readLine().time > 0.4)
+  assert(!await reward.isVisible(), 'A saved badge should not be announced again')
   await click('#photo-button')
   await click('#shutter')
   await shown('#download-shot[href]')
@@ -211,5 +240,5 @@ try {
   await press('b')
   assert.deepEqual(await progress(), [['Skis', metres, 5000], ['Snowboard', 5000, 5000], ['Snowmobile', 5000, 5000]])
   assert.deepEqual([...errors], [])
-  console.log('Passport, ride progress, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
+  console.log('Passport, badge announcements, ride progress, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
 } finally { await close() }
