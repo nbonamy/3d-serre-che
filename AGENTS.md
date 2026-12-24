@@ -1,3 +1,11 @@
+# Engine ownership
+
+- `3d` provides the generic 3D engine.
+- `3d-snow` owns the shared ski physics and snow rendering, plus the Alpenglow game.
+- `3d-serre-che` is a fork of `3d-snow`. It owns the resort maps, course data and Serre Che gameplay.
+
+Implement and test shared ski engine changes in Snow first. Follow the [upstream sync procedure](docs/serre/README.md#sources-and-sync) to bring them into the fork. Pass resort inputs through course data and keep one implementation of each physics and rendering rule.
+
 # Local development
 
 Use the sibling `../3d` checkout when developing the game alongside the engine. Keep `@nbonamy/3d` pinned to GitHub in `package.json` and `package-lock.json`.

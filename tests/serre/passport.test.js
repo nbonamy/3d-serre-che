@@ -254,18 +254,21 @@ test('powder and equipment carry across outings without combining separate tours
     const book = passport({ saved, notify: e => { if (e.type === 'badge') earned.push(e.id) } })
     const before = book.data.powder
     book.track(r)
-    // Holding tuck from the summit carries the rider straight through
-    // the bend on Eftanis and into unmarked snow.
-    for (let i = 1; i <= 90 * 120; i++) {
+    // Cover the same 1.3 km per outing at every speed. Holding tuck
+    // through the bend on Eftanis puts about 880 m of it in powder.
+    for (let i = 1; i <= 180 * 120 && r.travelled < 1300; i++) {
       advance(r, { tuck: true })
       if (i % 12 === 0) book.track(r)
     }
+    book.track(r)
+    assert.ok(r.travelled >= 1300)
     assert(book.data.powder > before && book.data.powder - before < r.travelled)
     assert(!book.earned('tour'))
     saved = book.save()
   }
   const reopened = passport({ saved })
   assert(reopened.earned('powder'))
+  assert.equal(reopened.data.powder, 5000)
   assert.equal(earned.filter(name => name === 'powder').length, 1)
   assert(!reopened.earned('rides'))
   for (const metres of Object.values(reopened.data.rideMetres)) assert(metres > 2000 && metres < 5000)

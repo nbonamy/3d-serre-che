@@ -160,6 +160,8 @@ Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio, Shapely 2 and reque
 
 `origin/main` is Serre Che. The fetch-only remote `upstream/main` tracks [Alpenglow (3D Snow)](https://github.com/nbonamy/3d-snow) from `6fe25b8e04f7160d629368d3a8abfe5c4510c9b5`.
 
-For improvements that apply to both games, ask the 3D Snow maintainer to implement and test the change in Alpenglow first. Describe any Serre Che requirements up front, such as skiing in every direction. Then bring the shared code and tests into this fork unchanged. Keep resort behaviour in `src/serre/` and pass it to shared code through course data.
+The [generic 3D engine](https://github.com/nbonamy/3d) supports both games. Snow owns ski physics, snow rendering and the Alpenglow game. This fork inherits the ski engine and supplies the Serre Che maps, course data and gameplay in `src/serre/`.
+
+Ask the Snow maintainer to implement and test shared ski engine changes in Alpenglow first. Describe Serre Che requirements up front, such as skiing in any direction. Bring the shared modules and tests into the fork unchanged. Use course data for resort-specific values. For example, Explore reports the local snow depth and an unbounded course width. Snow decides how much drag to apply.
 
 Run `git fetch upstream`, then review `git log --oneline HEAD..upstream/main` and `git diff HEAD...upstream/main`. Integrate only the relevant changes, preserving the shared file layout, Serre Che features and GitHub engine pin. Leave out other mountain packs and external arcade configuration. After syncing, compare the shared files with the source revision and repeat the simulation, browser and full-network checks above.
