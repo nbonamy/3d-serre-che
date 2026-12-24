@@ -1,33 +1,13 @@
 import { caption } from './lens.js'
 import { unobstructed } from '../sightlines.js'
 import { emblem } from './emblems.js'
+import { albumLimit as capacity, photoTransaction, readPhotos } from './storage.js'
 import './photos.css'
 
-const capacity = 24
 const $ = s => document.querySelector(s)
 const altitude = n => n.toLocaleString('en-US') + ' m'
 const filename = photo => 'serre-che-' + new Date(photo.date).toISOString().replace(/[:.]/g, '-') + '.jpg'
 const imageURL = data => URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'image/jpeg' }))
-
-// Keep the JPEGs out of localStorage. Count and insert in one transaction
-// so concurrent tabs cannot evict each other's photos or exceed the cap.
-async function transaction(mode, action) {
-  const db = await new Promise((resolve, reject) => {
-    const req = indexedDB.open('serre-che.album', 1)
-    req.onupgradeneeded = () => req.result.createObjectStore('photos', { keyPath: 'id', autoIncrement: true })
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction('photos', mode)
-      let result
-      tx.oncomplete = () => resolve(result)
-      tx.onabort = () => reject(tx.error)
-      action(tx.objectStore('photos'), value => { result = value })
-    })
-  } finally { db.close() }
-}
 
 function jpeg(canvas, quality) {
   return new Promise((resolve, reject) => {
@@ -62,7 +42,7 @@ export function album() {
       // Private WebKit stores IndexedDB bytes but rejects Blob records.
       // Finish both reads before opening the short, atomic transaction.
       const [file, thumbnail] = await Promise.all([photo.file.arrayBuffer(), photo.thumbnail.arrayBuffer()])
-      return await transaction('readwrite', (photos, done) => {
+      return await photoTransaction('readwrite', (photos, done) => {
         const count = photos.count()
         count.onsuccess = () => {
           used += count.result
@@ -80,10 +60,7 @@ export function album() {
   async function list() {
     let photos = []
     try {
-      photos = await transaction('readonly', (store, done) => {
-        const req = store.getAll()
-        req.onsuccess = () => done(req.result)
-      })
+      photos = await readPhotos()
     } catch { /* A private browser may only allow session photos. */ }
     return [...photos, ...unsaved.values()].sort((a,b) => b.date - a.date)
   }
@@ -148,7 +125,7 @@ export function album() {
         }
         try {
           if (photo.id < 0) unsaved.delete(photo.id)
-          else await transaction('readwrite', store => store.delete(photo.id))
+          else await photoTransaction('readwrite', store => store.delete(photo.id))
           detail.close()
           if (version === revision) {
             content.focus()

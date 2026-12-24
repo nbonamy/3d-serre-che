@@ -1,0 +1,96 @@
+@import '@fontsource/barlow-condensed/latin-800-italic.css';
+@import '@fontsource-variable/inter/index.css';
+
+:root {
+  font: 520 15px/1.5 'Inter Variable', system-ui, sans-serif;
+  color: #102d4a;
+  background: #eaf1f7;
+  --pad: clamp(18px, 5vw, 36px);
+}
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { max-width: 700px; margin: clamp(18px, 9vh, 105px) auto; padding: 0 16px }
+main { overflow: hidden; background: white; border-radius: 24px; box-shadow: 0 14px 52px #0f39511a }
+header {
+  background: linear-gradient(90deg, #082241ed, #07244263 80%, #071d3878), url('/serre/panorama.webp') center 38% / cover;
+  padding: 24px var(--pad) 35px;
+  color: white;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+}
+header div, header a, button { display: flex; align-items: center; gap: 9px }
+header div { font-size: 12px; text-transform: uppercase; letter-spacing: .13em; font-weight: 850 }
+header img { width: 30px }
+header a { background: #0c2648b8; color: white; font-size: 13px; font-weight: 680; padding: 9px 14px; border-radius: 20px; text-decoration: none }
+header a:hover { background: #112d4d }
+h1 { grid-column: 1 / -1; margin-top: 24px; font: italic 800 clamp(38px, 8.6vw, 66px)/.98 'Barlow Condensed', sans-serif; text-transform: uppercase }
+section { padding: 26px var(--pad) 32px }
+h2, h3 { font-size: 21px; font-weight: 790; letter-spacing: -.03em }
+h3 { margin-top: 22px; font-size: 18px }
+p { color: #49647d; margin-top: 8px; line-height: 1.55 }
+#totals { display: grid; grid-template-columns: repeat(3, 1fr); margin: 18px 0 20px; padding: 18px 0; border-block: 1px solid #dce6ee }
+#totals div {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  column-gap: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #506781;
+}
+#totals div + div { border-left: 1px solid #dce6ee }
+.pin-art { fill: none; stroke-linecap: round; stroke-linejoin: round; width: 34px; height: auto }
+#totals svg { width: 49px; grid-row: span 2 }
+#totals strong { color: #102d4a; font-size: 27px; letter-spacing: -.04em; font-weight: 820; line-height: 1.1 }
+.actions { display: flex; gap: 12px; margin-top: 24px }
+button { flex: 1; justify-content: center; background: #ffcc61; color: #102b46; border: 0; padding: 15px 8px; border-radius: 13px; font: inherit; font-weight: 760; cursor: pointer }
+button svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.secondary { background: #102e4c; color: white }
+button:hover { filter: brightness(.94) }
+button:disabled { filter: grayscale(1); opacity: .46; cursor: default }
+#status:not(:empty), #error:not(:empty) { margin: 0 var(--pad) var(--pad); border-radius: 10px; padding: 12px; font-size: 14px }
+#status { background: #e6f7ee; color: #075c47 }
+#error { background: #feeee9; color: #922b19 }
+footer { text-align: center; color: #526a80; font-size: 13px; margin: 20px auto }
+table { width: 100%; margin-top: 20px; border-spacing: 0; font-variant-numeric: tabular-nums }
+td, th { padding: 8px; text-align: right }
+th { font-weight: 650; color: #46617d }
+th:first-child { text-align: left; padding-left: 0 }
+thead th { font-size: 13px }
+tbody td, tbody th { border-top: 1px solid #e6edf2 }
+td { font-weight: 710 }
+tr > :last-child { color: #005b46; background: #e6f7ee }
+thead th:last-child { border-radius: 10px 10px 0 0 }
+tbody tr:last-child td:last-child { border-radius: 0 0 10px 10px }
+#badges { display: flex; flex-wrap: wrap; gap: 7px }
+#badges:not(:empty) { margin-top: 18px }
+#badges span { font-size: 13px; font-weight: 720; display: inline-flex; align-items: center; gap: 7px; border-radius: 24px; background: #fff8e6; border: 1px solid #efcc84; padding: 3px 12px 3px 5px }
+#grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-top: 14px }
+#grid label { display: block; position: relative; cursor: pointer }
+#grid input { position: absolute; top: 6px; left: 6px; width: 21px; height: 21px; accent-color: #036e54 }
+#grid img { display: block; width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 10px }
+#grid label:has(input:checked) img { outline: 3px solid #078867; outline-offset: 1px }
+#grid b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 6px; font-size: 13px }
+#grid a { font-size: 13px; color: #12528a; text-underline-offset: 3px }
+#cancel { flex: 0 0 30%; background: #eaf1f7; color: #102e4c }
+@media (max-width: 540px) {
+  body { margin: 18px auto; padding: 0 10px }
+  header { padding-block: 18px 26px }
+  header div { letter-spacing: .06em; font-size: 11px; gap: 6px }
+  header img { width: 23px }
+  header a { padding-inline: 9px; font-size: 12px; gap: 4px }
+  #totals div { grid-template-columns: 1fr; justify-items: center; gap: 4px }
+  #totals svg { width: 40px }
+  .actions { gap: 8px }
+  button { font-size: 14px; gap: 6px }
+  td, th { padding: 7px 4px; font-size: 13px }
+  #grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 360px) {
+  .actions { flex-direction: column }
+  #cancel { flex: auto }
+  header img { display: none }
+  td, th { font-size: 12px }
+}

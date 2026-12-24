@@ -1,11 +1,11 @@
 import { badges, passport, rideGoal, rideNames } from './passport.js'
 import { places, stars } from './trail.js'
 import { album } from './photos.js'
+import { passportKey as key } from './storage.js'
 import { emblem, glyph } from './emblems.js'
 import { grades } from '../atlas.js'
 import './collection.css'
 
-const key = 'serre-che.passport.v1'
 const $ = s => document.querySelector(s)
 const number = n => Math.floor(n).toLocaleString('en-US')
 

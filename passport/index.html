@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'" />
+    <title>Passport backup · Serre Chevalier</title>
+    <link rel="icon" href="/peak.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div><img src="/peak.svg" alt="" />Serre Chevalier</div>
+        <a href="../">Open game <span aria-hidden="true">↗</span></a>
+        <h1>Passport backup</h1>
+      </header>
+      <section id="home">
+        <h2>On this browser</h2>
+        <div id="totals">
+          <div data-icon="peaks"><strong id="earned">–</strong>Badges</div>
+          <div data-icon="star"><strong id="stars">–</strong>Stars</div>
+          <div data-icon="camera"><strong id="count">–</strong>Photos</div>
+        </div>
+        <p id="description">Save your progress and photos in one JSON file, or bring them over from another browser.</p>
+        <div class="actions">
+          <button id="export" disabled>
+            <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            Export file
+          </button>
+          <button id="import" class="secondary" disabled>
+            <svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+            Import file
+          </button>
+          <input type="file" id="file" accept=".json,application/json" hidden />
+        </div>
+      </section>
+      <section id="review" hidden>
+        <h2 tabindex="-1">Review import</h2>
+        <p id="summary"></p>
+        <table aria-label="Passport comparison">
+          <thead><tr><th></th><th>Current</th><th>File</th><th>After</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="badges"></div>
+        <div id="photos" hidden>
+          <h3>New photos</h3>
+          <p id="space" role="status"></p>
+          <div id="grid"></div>
+        </div>
+        <div class="actions">
+          <button id="apply">Add missing items</button>
+          <button id="cancel" class="secondary">Cancel</button>
+        </div>
+      </section>
+      <p id="status" role="status"></p>
+      <p id="error" role="alert"></p>
+    </main>
+    <footer>Files are handled on this device. Nothing is uploaded.</footer>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
