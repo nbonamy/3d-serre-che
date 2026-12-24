@@ -109,15 +109,6 @@
             <svg viewBox="0 0 24 24"><path d="M12 2l9 3v7q0 6-9 10-9-4-9-10V5Z M6 15l5-8 3 5 2-3 3 6Z"/></svg>
             Passport
           </button>
-          <div id="passport-welcome" hidden>
-            <button id="discover-passport" aria-haspopup="dialog">
-              <span class="patches" aria-hidden="true"></span>
-              <span><b>Explore with your ski passport ›</b>
-                <span>Meet surprise riders, hunt 100 stars and earn 27 badges. Your collection stays in this browser between rides.</span>
-              </span>
-            </button>
-            <button id="dismiss-passport" aria-label="Dismiss passport introduction">×</button>
-          </div>
           <div id="map-tools">
             <button id="map-in" aria-label="Zoom in">+</button>
             <button id="map-out" aria-label="Zoom out">−</button>
@@ -210,6 +201,29 @@
           </button>
         </footer>
       </section>
+    </dialog>
+    <dialog id="passport-welcome" aria-labelledby="welcome-title" aria-describedby="welcome-intro welcome-guide">
+      <header>
+        <img alt="" width="1942" height="809" />
+        <h2 id="welcome-title"><span>Welcome to</span> Serre Chevalier</h2>
+        <button id="dismiss-passport" aria-label="Close welcome">×</button>
+      </header>
+      <div id="welcome-body">
+        <p id="welcome-intro">From Briançon to Le&nbsp;Monêtier, 82&nbsp;pistes are yours to explore. Pick a starting point on the map and enjoy the ride!</p>
+        <section id="welcome-guide">
+          <div class="patches" aria-hidden="true"></div>
+          <div>
+            <h3>Your ski passport</h3>
+            <p>In Explore, hunt for 100&nbsp;stars, spot the Yeti and earn 27&nbsp;badges. <span>Your passport saves your progress and photos in this browser.</span></p>
+          </div>
+        </section>
+        <footer>
+          <button id="discover-passport" aria-haspopup="dialog">Open passport</button>
+          <button id="welcome-map" autofocus>Choose a start
+            <svg viewBox="0 0 28 20" aria-hidden="true"><path d="M1 10h25M18 2l8 8-8 8" /></svg>
+          </button>
+        </footer>
+      </div>
     </dialog>
     <div id="discovery">
       <div id="jump-star" hidden></div>

@@ -25,6 +25,7 @@ const chosen = process.argv.slice(2)
 try {
   await mkdir('.check', { recursive: true })
   await page.goto(url)
+  if (await page.isVisible('#welcome-map')) await page.click('#welcome-map')
   await page.click('[data-run=freeride]')
   await page.waitForSelector('#routes [data-slope=alphand]:visible')
   const ids = await page

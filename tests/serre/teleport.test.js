@@ -43,9 +43,9 @@ test('map departures put all riders on the chosen lift exit or the named piste, 
 })
 
 test('a map move keeps the ski day and recovery point without adding distance, descent or visits', () => {
-  const r = start('explore', course, 'skis')
+  const r = start('explore', openCourse(g, terrain, 'hub/draye-middle'), 'skis')
   const day = logFor(r)
-  for (let i = 0; i < 480; i++) advance(r, {})
+  for (let i = 0; i < 10 * 120; i++) advance(r, {})
   assert.ok(day.pistes.size > 0 && day.vertical > 0)
   const { time, peak, leg, travelled } = r
   const { vertical } = day

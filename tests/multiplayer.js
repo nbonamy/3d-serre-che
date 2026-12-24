@@ -74,6 +74,7 @@ async function pair(staticCopy = false) {
         }
       })
       await page.goto(url + (staticCopy ? '' : '?basic'))
+      if (await page.isVisible('#welcome-map')) await page.click('#welcome-map')
       await page.click('#multiplayer')
     })
     await host.click('#create-game')

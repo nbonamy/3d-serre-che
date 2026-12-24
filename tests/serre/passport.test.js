@@ -106,8 +106,93 @@ test('the real loop earns Last lift home, lift and ski visits, without changing 
   assert.equal(book.data.lifts.size, 2)
   assert.equal(book.data.tour, 2)
   assert(book.data.pistes.has('chantemerle/draye'))
+  assert(!book.data.pistes.has('chantemerle/lievre-blanc'))
+  assert.equal(book.data.pistes.size, 4)
+  assert.equal(book.data.rides.size, 0)
+  assert.ok(Math.abs(book.data.rideMetres.skis - r.travelled) < 0.001)
   assert(book.data.stars.has('hub/eftanis'))
   assert(!book.earned('tour'))
+})
+
+test('piste stamps need 100 continuous metres, including across sections of the same piste', () => {
+  const book = passport(), r = ride()
+  function ski(line, metres) {
+    r.line = line
+    move(r, r.x, r.s + metres, metres)
+    book.track(r)
+  }
+  ski('hub/depart', 25)
+  ski('hub/eftanis', 74)
+  assert.equal(book.data.pistes.size, 0)
+  assert.equal(book.data.tour, 1)
+  ski('hub/eftanis', 1)
+  assert.deepEqual([...book.data.pistes], ['chantemerle/eftanis'])
+  const black = 'chantemerle/mur-chevalier'
+  ski(black, 80)
+  ski('hub/draye-high', 5)
+  ski(black, 80)
+  board(r)
+  ski(black, 99)
+  assert(!book.data.pistes.has(black))
+  assert(!book.data.blacks.has(black))
+  ski(black, 1)
+  assert(book.data.pistes.has(black))
+  assert(book.data.blacks.has(black))
+})
+
+test('Triple threat banks 5 km separately per ride across outings, reloads and replays', () => {
+  const earned = []
+  const notify = e => { if (e.type === 'badge') earned.push(e.id) }
+  const first = passport({ notify })
+  for (const [type, metres] of [['skis', 5100], ['board', 2000], ['sled', 4999.5]]) {
+    const r = start('explore', course, type)
+    first.track(r)
+    r.travelled = metres
+    first.track(r)
+    advance(r, { recover: true })
+    first.track(r)
+    r.travelled -= 100
+    first.track(r)
+    r.travelled += 100
+    first.track(r)
+  }
+  assert.deepEqual(first.data.rideMetres, { skis: 5000, board: 2000, sled: 4999.5 })
+  assert.deepEqual([...first.data.rides], ['skis'])
+  const saved = first.save()
+  const book = passport({ saved, notify })
+  const boarder = start('explore', course, 'board')
+  boarder.travelled = 3000
+  book.track(boarder)
+  book.merge(saved)
+  assert.equal(book.data.rideMetres.board, 5000)
+  assert(!book.earned('rides'))
+  const sled = start('explore', course, 'sled')
+  sled.travelled = 0.5
+  book.track(sled)
+  assert(book.earned('rides'))
+  sled.travelled += 100
+  book.track(sled)
+  assert.equal(book.data.rideMetres.sled, 5000)
+  assert(passport({ saved: book.save(), notify }).earned('rides'))
+  assert.equal(earned.filter(name => name === 'rides').length, 1)
+})
+
+test('old passports retain completed badges and individual stamps without inventing mileage', () => {
+  const black = 'chantemerle/mur-chevalier'
+  const old = { rides: ['board'], pistes: [black], blacks: [black], stamps: ['lunch'], stars: ['hub/eftanis'] }
+  const book = passport({ saved: JSON.stringify(old) })
+  const r = ride()
+  r.travelled = 50
+  book.track(r)
+  book.merge(JSON.stringify({ rideMetres: { skis: -500, board: '5000', sled: null, bike: 9000 } }))
+  const restored = passport({ saved: book.save() })
+  assert.deepEqual(restored.data.rideMetres, { skis: 50, board: 0, sled: 0 })
+  assert.deepEqual([...restored.data.rides], ['board'])
+  assert(restored.data.pistes.has(black) && restored.data.blacks.has(black))
+  assert(restored.earned('first') && restored.earned('lunch'))
+  assert(!restored.earned('rides'))
+  restored.merge(JSON.stringify({ rides: ['skis', 'sled'] }))
+  assert(passport({ saved: restored.save() }).earned('rides'))
 })
 
 test('the tour requires real skiing in four sectors and the clock excludes shortcuts', () => {
@@ -148,7 +233,7 @@ test('the passport is finite and awards only catalogued pistes, rides and lifts'
     for (const e of g.edges.values()) {
       if (!e.piste) continue
       r.line = e.id
-      move(r, r.x, r.s + 31, 31)
+      move(r, r.x, r.s + 100, 100)
       book.track(r)
     }
     for (const id of g.lifts.keys()) { board(r, id); book.track(r) }
@@ -180,8 +265,8 @@ test('powder and equipment carry across outings without combining separate tours
     saved = book.save()
   }
   const reopened = passport({ saved })
-  for (const id of ['powder', 'rides']) {
-    assert(reopened.earned(id))
-    assert.equal(earned.filter(name => name === id).length, 1)
-  }
+  assert(reopened.earned('powder'))
+  assert.equal(earned.filter(name => name === 'powder').length, 1)
+  assert(!reopened.earned('rides'))
+  for (const metres of Object.values(reopened.data.rideMetres)) assert(metres > 2000 && metres < 5000)
 })

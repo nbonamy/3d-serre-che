@@ -14,7 +14,8 @@ The [crowd renderer](../../src/serre/crowd.js) picks up to 15 nearby riders in H
 
 Pick **Passport** on the start map or press **B** in Explore. Filter the collection to see earned or missing badges. The Secrets page tracks 25 stars per sector and offers a clue for each hidden place. Ski through gold stars, jump through blue ones and look for the four special visitors in the crowd. Try Eftanis from the Serre Chevalier cable car for your first star. When approaching a blue star, line up with it and tap **Space** at **Jump now!** The countdown adjusts to your speed.
 
-- **Trail master**, **Black diamond** and **Lift collector** list the pistes or lifts left in each sector across all your outings. The map’s **Unvisited** filter covers the current outing.
+- **Trail master** requires 100 continuous metres on each of the 82 official pistes. The same stretch on a black piste counts towards **Black diamond**. Both badges and **Lift collector** list what's left in each sector across all your outings.
+- **Triple threat** tracks 5 km each on skis, snowboard and snowmobile. Each distance carries over between outings. A completed ride shows **Done**.
 - **Grand tour** counts 30 continuous metres on a piste in each sector. Boarding lifts keeps the tour alive. A teleport or recovery starts a new attempt.
 - **Last lift home** starts when you board Forêt. Catch the Serre Chevalier cable car within four minutes of riding time.
 - **Aravet ace** requires all twelve gates and the finish in one descent. Press **L**, select **Teleport → Pistes** and search for **Stade Aravet** to practise. Control your speed before each turn and carve through the seven-metre openings. Watch the count beside your altitude for missed gates. Your best finish stays in the passport.
@@ -36,7 +37,7 @@ Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets 
 
 ## Tracking a ski day
 
-Pause to see time, distance, descent, unique pistes and total lift rides. Open **L** and switch on **Unvisited** to find fresh lines. The map counts distinct destinations. Skiing 30 continuous metres on a named piste marks it visited, so briefly crossing another piste rarely counts. Only boarding marks a lift. Taking it again adds a ride. Recovery, lunch and lift transfers add no distance or descent. Each new start begins a new log. The log stays in memory on this device.
+Pause to see time, distance, descent, unique pistes and total lift rides. Open **L** and switch on **Unvisited** to find fresh lines. The map counts distinct destinations in the current outing. Riding 100 continuous metres on a named piste marks it visited. Only boarding marks a lift. Taking it again adds a ride. Recovery, lunch and lift transfers add no distance or descent. Each new start begins a new log. The log stays in memory on this device.
 
 ## Shared loop
 

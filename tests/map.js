@@ -9,6 +9,7 @@ const { page, url, errors, close, read, shot } = await browserRide('.check/map-'
 try {
   page.setDefaultTimeout(16000)
   await page.goto(url + (process.argv.includes('--basic') ? '?basic' : ''))
+  await page.click('#welcome-map')
   await page.click('#start')
   await page.waitForSelector('body[data-state=riding] #guide')
   const map = page.locator('#resort-map')

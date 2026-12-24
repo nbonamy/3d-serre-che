@@ -1,6 +1,9 @@
 import { aravetGates, aravetRun } from '../stadium.js'
-import { logFor } from '../ski-day.js'
+import { logFor, pisteMetres } from '../ski-day.js'
 import { places, stars, treasures } from './trail.js'
+
+export const rideNames = { skis: 'Skis', board: 'Snowboard', sled: 'Snowmobile' }
+export const rideGoal = 5000
 
 export const guests = [
   { id: 'santa', name: 'Santa', ride: 'skis', slot: 0, hint: 'Look for a red coat and a sack of presents on skis.' },
@@ -20,12 +23,12 @@ export const badges = [
   badge('lunch', 'À table !', 'Order lunch at L’Échaillon in Villeneuve.', 'lunch'),
   badge('tour', 'Grand tour', 'Ride 30 m in each sector in one outing. Lifts count. Teleporting or restarting breaks the tour.', 'peaks', 4, d => d.tour),
   badge('sprint', 'Last lift home', 'Board Forêt, then catch the Serre Chevalier cable car within 4 minutes. No shortcuts.', 'clock'),
-  badge('rides', 'Triple threat', 'Ride 30 m each on skis, snowboard and snowmobile.', 'snow', 3, d => d.rides.size),
+  badge('rides', 'Triple threat', `Ride ${rideGoal / 1000} km on each.`, 'snow', 3, d => d.rides.size),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
   badge('vertical', 'Vertical madness', 'Descend 10,000 m in one outing.', 'drop', 10000, d => d.vertical, 'm'),
   badge('aravet', 'Aravet ace', 'Clear all 12 gates and cross the finish at Stade Aravet in one descent.', 'gates', aravetGates, d => d.aravet),
-  badge('blacks', 'Black diamond', 'Ride at least 30 m on every black piste.', 'diamond', 13, d => d.blacks.size),
-  badge('pistes', 'Trail master', 'Ride 30 m on each of the 82 official pistes.', 'pistes', 82, d => d.pistes.size),
+  badge('blacks', 'Black diamond', `Ride ${pisteMetres} m in one stretch on each black piste.`, 'diamond', 13, d => d.blacks.size),
+  badge('pistes', 'Trail master', `Ride ${pisteMetres} m in one stretch on each of the 82 official pistes.`, 'pistes', 82, d => d.pistes.size),
   badge('lifts', 'Lift collector', 'Board all 58 lifts at their stations.', 'lift', 58, d => d.lifts.size),
   badge('postcards', 'Four postcards', 'Take a photo in each sector.', 'postcard', 4, d => d.photos.size),
   ...guests.map(g => badge(g.id, g.name, 'Get within 25 m. ' + g.hint, g.id, 1, d => Number(d.guests.has(g.id)))),
@@ -43,13 +46,14 @@ const lists = ['stars', 'secrets', 'guests', 'photos', 'rides', 'pistes', 'black
 const highScores = { aravet: aravetGates, tour: 4, powder: 5000, vertical: 10000 }
 const known = {
   stars: stars.map(p => p.id), secrets: places.map(p => p.sector), photos: places.map(p => p.sector),
-  guests: guests.map(g => g.id), rides: ['skis', 'board', 'sled'], stamps: badges.map(b => b.id),
+  guests: guests.map(g => g.id), rides: Object.keys(rideNames), stamps: badges.map(b => b.id),
 }
 
 // Only persist a bounded set of discoveries and personal bests. No rider,
 // simulation clock, position or multiplayer checkpoint goes into storage.
 export function passport({ saved, changed = () => {}, notify = () => {} } = {}) {
   const data = { aravet: 0, tour: 0, powder: 0, vertical: 0 }
+  data.rideMetres = Object.fromEntries(known.rides.map(ride => [ride, 0]))
   for (const key of lists) data[key] = new Set()
   const earned = new Set()
   let session, countdown
@@ -69,6 +73,14 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
     }
     for (const [key, limit] of Object.entries(highScores)) {
       if (Number.isFinite(source[key])) data[key] = Math.max(data[key], Math.min(source[key], limit))
+    }
+    // Older passports only stored completed ride IDs. Keep those stamps
+    // without assigning a distance to rides we never measured.
+    for (const ride of known.rides) {
+      const metres = source.rideMetres?.[ride]
+      if (!Number.isFinite(metres)) continue
+      data.rideMetres[ride] = Math.max(data.rideMetres[ride], Math.min(metres, rideGoal))
+      if (data.rideMetres[ride] === rideGoal) data.rides.add(ride)
     }
     evaluate(false)
   }
@@ -155,7 +167,13 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
         }
       }
     }
-    if (r.travelled >= 30) add('rides', r.ride)
+    const before = data.rideMetres[r.ride]
+    if (before < rideGoal && !data.rides.has(r.ride)) {
+      const metres = Math.min(rideGoal, before + moved)
+      data.rideMetres[r.ride] = metres
+      if (metres === rideGoal) add('rides', r.ride)
+      else if (Math.floor(before / 50) !== Math.floor(metres / 50)) changed()
+    }
     if (log.pistes.size !== day.pistes) {
       day.pistes = log.pistes.size
       for (const id of log.pistes) {

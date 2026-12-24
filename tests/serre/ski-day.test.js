@@ -4,6 +4,7 @@ import { start, advance } from '../../src/run.js'
 import { openCourse } from '../../src/serre/course.js'
 import { logFor } from '../../src/serre/ski-day.js'
 import { network, terrain } from './data.js'
+import { driver } from './driver.js'
 
 const graph = network()
 const skier = (line) => start('explore', openCourse(graph, terrain, line), 'skis')
@@ -14,10 +15,12 @@ const coast = (r, seconds) => {
 test('the day counts skiing along a piste, ignores brief crossings and separates namesake lifts', () => {
   const r = skier('hub/foret-high')
   const day = logFor(r)
-  coast(r, 1)
-  assert.ok(r.travelled < 30)
+  coast(r, 4)
+  assert.ok(r.travelled > 30 && r.travelled < 100)
   assert.equal(day.pistes.size, 0)
-  coast(r, 3)
+  const steer = driver(graph, ['foret-high'])
+  for (let i = 0; i < 5 * 120; i++) advance(r, steer(r))
+  assert.ok(r.travelled > 100)
   assert.deepEqual([...day.pistes], ['villeneuve/foret'])
   assert.equal(day.lifts.size, 0)
   assert.equal(day.boardings, 0)

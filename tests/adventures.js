@@ -18,11 +18,24 @@ try {
   await page.setViewportSize({ width: 1180, height: 742 })
   await launch()
   await shown('#passport-welcome')
+  const intro = page.getByRole('dialog', { name: /welcome to serre chevalier/i })
+  assert(await intro.isVisible())
+  assert(await intro.evaluate(el => el.matches(':modal')))
+  assert(await page.isVisible('#slopes[open]'))
+  assert(await page.isVisible('#welcome-map:focus'))
+  assert.match(await intro.innerText(), /ski passport/i)
+  await page.waitForFunction(() => document.querySelector('#passport-welcome img').naturalWidth > 1000)
   await shot('welcome')
   await click('#discover-passport')
   await shown('#passport[open]')
+  assert(!await intro.isVisible())
   const total = await page.locator('#badge-list article').count()
   assert.equal(total, 27)
+  const rides = page.locator('[data-badge=rides]')
+  const progress = () => rides.locator('progress').evaluateAll(bars =>
+    bars.map(bar => [bar.getAttribute('aria-label'), bar.value, bar.max]))
+  assert.deepEqual(await progress(), [['Skis', 0, 5000], ['Snowboard', 0, 5000], ['Snowmobile', 0, 5000]])
+  for (const id of ['pistes', 'blacks']) assert.match(await page.textContent(`[data-badge=${id}] p`), /100 m/)
   const selectedBackground = () => page.locator('#badge-filter [aria-pressed=true]').evaluate(async button => {
     await Promise.all(button.getAnimations().map(animation => animation.finished))
     return getComputedStyle(button).backgroundColor
@@ -49,6 +62,7 @@ try {
   await launch()
   await shown('#open-passport')
   assert(!await page.isVisible('#passport-welcome'))
+  assert(!await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/welcome.webp'))))
   await click('#start')
   await page.waitForSelector('body[data-state=riding]')
   await press('c')
@@ -164,6 +178,38 @@ try {
   // Stade Aravet has a slalom badge but is one of the additional map
   // labels, outside the 82 official pistes.
   assert.equal(await page.locator('#remaining-list [data-id="villeneuve/stade-aravet"]').count(), 0)
+  await press('Escape')
+  const [[, metres]] = await progress()
+  assert.ok(metres > 300 && metres < 5000)
+  // A pre-distance snowboard stamp and partial snowmobile mileage can
+  // coexist with real progress from the run, including after a reload.
+  await page.evaluate(() => {
+    const key = 'serre-che.passport.v1'
+    const saved = JSON.parse(localStorage.getItem(key))
+    saved.rides.push('board')
+    saved.rideMetres.sled = 4999.8
+    localStorage.setItem(key, JSON.stringify(saved))
+  })
+  await launch()
+  await click('#open-passport')
+  assert.deepEqual(await progress(), [['Skis', metres, 5000], ['Snowboard', 5000, 5000], ['Snowmobile', 4999, 5000]])
+  assert.match(await rides.innerText(), /Done/)
+  assert(!await page.isVisible('[data-badge=rides].earned'))
+  for (const width of [1180, 375, 320]) {
+    await page.setViewportSize({ width, height: 750 })
+    await rides.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    assert(await rides.evaluate(el => el.scrollWidth <= el.clientWidth))
+    await shot('ride-progress-' + width)
+  }
+  await press('Escape')
+  await page.clock.resume()
+  await page.setViewportSize({ width: 1180, height: 750 })
+  await click('[data-ride=sled]')
+  await click('#start')
+  await page.waitForSelector('body[data-state=riding]')
+  await page.waitForFunction(() => window.readLine().travelled > 1)
+  await press('b')
+  assert.deepEqual(await progress(), [['Skis', metres, 5000], ['Snowboard', 5000, 5000], ['Snowmobile', 5000, 5000]])
   assert.deepEqual([...errors], [])
-  console.log('Passport, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
+  console.log('Passport, ride progress, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
 } finally { await close() }

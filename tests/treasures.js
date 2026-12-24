@@ -73,6 +73,7 @@ try {
   await page.setViewportSize({ width: 1250, height: 802 })
   await page.clock.install()
   await page.goto(url + (basic ? '?basic' : ''))
+  await page.click('#welcome-map')
   await page.click('[data-ride=' + ride + ']')
   await page.click('#start')
   await page.waitForSelector('body[data-state=riding]')

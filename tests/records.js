@@ -23,6 +23,7 @@ page.on('request', (req) => {
 try {
   await page.clock.install()
   await page.goto(url + '?basic')
+  await page.click('#welcome-map')
   await page.click('#modes [data-run=race]')
   await page.click('#records')
   await page.waitForFunction(() => document.querySelector('#board-status').textContent === 'No records yet.')

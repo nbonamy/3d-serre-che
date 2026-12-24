@@ -1,3 +1,5 @@
+export const pisteMetres = 100
+
 // Per rider, bounded by the resort inventory. A multiplayer checkpoint
 // carries only the simulation state. Replaying inputs must not add visits.
 const logs = new WeakMap()
@@ -43,8 +45,8 @@ export function recordSnow(r, piste) {
     log.length = 0
   }
   // Crossing another run or skiing past a sign is not a visit.
-  if (piste && log.length < 30) {
+  if (piste && log.length < pisteMetres) {
     log.length += distance
-    if (log.length >= 30) log.pistes.add(piste)
+    if (log.length >= pisteMetres) log.pistes.add(piste)
   }
 }

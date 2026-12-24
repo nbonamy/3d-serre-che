@@ -183,7 +183,12 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
 .goal progress::-webkit-progress-bar {background:transparent}
 .goal progress::-webkit-progress-value {background:#ef6029;border-radius:4px}
 .goal progress::-moz-progress-bar {background:#ef6029;border-radius:4px}
-.earned .goal progress::-webkit-progress-value {background:#16826a}
+.ride-goal {display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;gap:6px;margin-top:6px}
+.ride-goal span:last-child {text-align:right;font-variant-numeric:tabular-nums}
+.ride-goal.complete span:last-child {color:#047656;font-weight:750}
+.earned .goal progress::-webkit-progress-value,.goal.complete progress::-webkit-progress-value {background:#16826a}
+.earned .goal progress::-moz-progress-bar,.goal.complete progress::-moz-progress-bar {background:#16826a}
+#badge-list [data-badge=rides] > div:last-child {flex:1;min-width:0}
 #badge-list article button {
   background:none;
   color:#135994;
@@ -323,49 +328,151 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   #setup #map-tools button {width:34px}
   #setup:has(#close:not([hidden])) h2 {font-size:17px}
 }
-#slopes.explore #passport-welcome:not([hidden]) {
-  position:absolute;
-  bottom:14px;
-  left:50%;
-  transform:translateX(-50%);
-  display:flex;
-  align-items:flex-start;
-  width:min(475px,calc(100% - 35px));
-  border-radius:17px;
-  background:#0b2542f5;
-  box-shadow:0 6px 26px #08172754;
-  border:1px solid #fff4;
-  z-index:5;
+#passport-welcome {
+  --inset:clamp(20px,4.6vw,34px);
+  width:min(680px,calc(100vw - 32px));
+  max-width:none;
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin:auto;
+  padding:0;
+  border:none;
+  border-radius:24px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  color:#112d49;
+  background:white;
+  box-shadow:0 24px 96px #02152a91;
 }
-#passport-welcome button {padding:0;background:transparent;transform:none}
-#passport-welcome #discover-passport {
+#passport-welcome::backdrop {background:#061a32a6;backdrop-filter:blur(5px)}
+#passport-welcome header {
+  position:relative;
+  width:100%;
+  display:flex;
+  align-items:flex-end;
+  aspect-ratio:2.4;
+  max-height:42dvh;
+  background:#15446f;
+  isolation:isolate;
+}
+#passport-welcome header img,#passport-welcome header::after {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  pointer-events:none;
+  z-index:-1;
+}
+#passport-welcome header::after {
+  content:'';
+  background:linear-gradient(20deg,#051d40cf 1%,#06204580 29%,transparent 55%);
+}
+#welcome-title {
+  color:white;
+  margin:0 var(--inset) calc(var(--inset) * .8);
+  font:var(--display);
+  font-size:clamp(27px,8.1vw,58px);
+  text-transform:uppercase;
+  letter-spacing:-.02em;
+  text-shadow:0 2px 8px #08234980;
+}
+#welcome-title span {
+  display:block;
+  margin:0 0 7px 3px;
+  color:#ffdd93;
+  font:850 13px/1 'Inter Variable',sans-serif;
+  letter-spacing:.18em;
+}
+#passport-welcome button {transform:none;min-height:44px}
+#passport-welcome button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+#passport-welcome #welcome-map:focus-visible {outline-color:var(--orange)}
+#dismiss-passport {
+  position:absolute;
+  right:14px;
+  top:14px;
+  width:44px;
+  padding:0 0 3px;
+  font-size:26px;
+  line-height:1;
+  font-weight:450;
+  border-radius:50%;
+  background:#071e39b8;
+}
+#dismiss-passport:hover {background:#071e39}
+#welcome-body {padding:24px var(--inset) 28px}
+#welcome-intro {font-size:17px;line-height:1.5;font-weight:560;text-wrap:balance}
+#welcome-guide {
   display:flex;
   align-items:center;
-  text-align:left;
-  padding:15px 0 15px 16px;
-  gap:17px;
-  line-height:1.42;
-  font-size:12px;
-  font-weight:550;
-  color:#e0e9f4;
+  gap:20px;
+  margin:20px 0 24px;
+  padding:18px 20px;
+  border-radius:16px;
+  background:#edf4fa;
 }
-#discover-passport b {display:block;color:white;font-size:16px;margin-bottom:3px}
-#discover-passport:hover b {color:#ffd47d}
-#passport-welcome #dismiss-passport {width:40px;height:40px;flex:none;font-size:22px;color:#c3d6e8}
-#passport-welcome #dismiss-passport:hover {color:white}
+#welcome-guide h3 {font-size:18px;font-weight:800;letter-spacing:-.026em}
+#welcome-guide p {margin-top:5px;font-size:14px;line-height:1.48;font-weight:520;color:#395471;text-wrap:pretty}
 .patches {display:flex;flex:none;align-items:center}
-.patches svg {width:52px;transform:rotate(-12deg);filter:drop-shadow(0 2px 3px #01152580)}
-.patches svg+svg {margin-left:-19px;transform:translateY(4px) rotate(13deg)}
-@media (max-width:980px) {
-  #slopes.explore #passport-welcome:not([hidden]) {bottom:60px}
+.patches svg {width:53px;transform:rotate(-15deg);filter:drop-shadow(0 3px 2px #01152540)}
+.patches svg+svg {margin-left:-17px;transform:rotate(14deg)}
+.patches svg:nth-child(2) {transform:translateY(-5px);z-index:1}
+#passport-welcome footer {display:flex;gap:12px}
+#passport-welcome footer button {border-radius:30px;flex:1;min-height:50px}
+#discover-passport {background:white;color:#183a5b;border:1px solid #bfd0e1;font-weight:750}
+#discover-passport:hover {background:#edf4fa}
+#welcome-map {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:13px;
+  background:var(--orange);
+  text-transform:uppercase;
+  font:var(--display);
+  font-size:22px;
 }
-@media (max-width:600px), (max-height:490px) {
-  #slopes.explore #passport-welcome:not([hidden]) {width:min(394px,calc(100% - 22px));bottom:54px}
-  #passport-welcome #discover-passport {padding:11px 0 11px 12px;font-size:11px;gap:11px}
-  #discover-passport b {font-size:14px;line-height:1.2}
-  .patches svg {width:42px}
-  .patches svg+svg {display:none}
-  #passport-welcome #dismiss-passport {width:33px;height:33px}
+#welcome-map:hover {background:#e94715}
+@media (max-width:600px), (max-height:650px) {
+  #welcome-body {padding-block:18px 20px}
+  #welcome-intro {font-size:15px}
+  #welcome-guide {gap:12px;padding:14px;margin:15px 0 18px}
+  #welcome-guide h3 {font-size:16px}
+  #welcome-guide p {font-size:13px}
+  #passport-welcome footer {gap:8px}
+  #passport-welcome footer button {min-height:46px}
+  #discover-passport {font-size:13px}
+  #welcome-map {font-size:18px;gap:6px}
+  #welcome-map svg {width:16px}
+}
+@media (max-width:600px), (max-height:550px) {
+  #welcome-title span {font-size:10px;margin-bottom:4px}
+  .patches {flex-direction:column}
+  .patches svg {width:40px}
+  .patches svg+svg {margin:-9px 0 0}
+  .patches svg:nth-child(2) {transform:none}
+}
+@media (max-width:560px) {
+  #passport-welcome {width:calc(100vw - 24px);border-radius:19px}
+  #passport-welcome header {aspect-ratio:2}
+  #dismiss-passport {right:7px;top:7px}
+}
+@media (max-width:360px) {
+  #welcome-map svg {display:none}
+  #welcome-intro {font-size:14px}
+}
+@media (max-height:550px) and (min-width:561px) {
+  #passport-welcome[open] {display:grid;grid-template-columns:36% 1fr;width:min(760px,94vw);--inset:17px}
+  #passport-welcome header {aspect-ratio:auto;max-height:none}
+  #passport-welcome header img {object-position:80% center}
+  #passport-welcome header::after {background:linear-gradient(transparent 35%,#051d40e6)}
+  #welcome-title {font-size:clamp(35px,6.8vw,48px)}
+  #welcome-body {padding:18px}
+  #welcome-intro {font-size:14px}
+  #welcome-guide {margin:12px 0;padding:12px;gap:10px}
+  #welcome-guide p {font-size:12px}
+  .patches svg {width:36px}
+  #passport-welcome footer button {min-height:44px}
+  #dismiss-passport {top:8px;left:8px}
 }
 @media (max-width:740px) and (min-width:521px) {
   [data-state='riding'] nav :is(#passport-button,#photo-button) {position:static}

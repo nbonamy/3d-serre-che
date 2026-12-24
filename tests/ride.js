@@ -41,7 +41,7 @@ async function choose(page, start) {
 async function landing(page) {
   await page.waitForSelector('#slopes[open]')
   await page.waitForFunction(() => document.querySelector('#panorama').naturalWidth > 1000)
-  for (const [width, height] of [
+  const sizes = [
     [1440, 900],
     [1175, 658],
     [992, 720],
@@ -54,7 +54,27 @@ async function landing(page) {
     [390, 844],
     [375, 724],
     [320, 568],
-  ]) {
+  ]
+  const welcome = page.locator('#passport-welcome')
+  assert(await welcome.isVisible())
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    await settle(page)
+    const fits = await welcome.evaluate(dialog => {
+      const art = dialog.querySelector('header').getBoundingClientRect()
+      const bounds = dialog.getBoundingClientRect()
+      const covered = document.elementFromPoint(innerWidth - 8, innerHeight - 8)
+      return dialog.contains(covered) && dialog.scrollWidth <= dialog.clientWidth &&
+        dialog.scrollHeight <= dialog.clientHeight && (Math.abs(art.width - bounds.width) < 1 ||
+          Math.abs(art.height - bounds.height) < 1)
+    })
+    assert(fits, 'Welcome layout at ' + width + '×' + height)
+    if ([1440, 665, 390, 320].includes(width)) await shot(page, 'welcome-' + width)
+  }
+  await page.keyboard.press('Escape')
+  await welcome.waitFor({ state: 'hidden' })
+  assert(await page.isVisible('#slopes[open]'))
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     await settle(page)
     const issue = await page.evaluate(() => {
@@ -70,7 +90,6 @@ async function landing(page) {
         '#routes [aria-pressed=true] b',
         '#map-links',
         '#open-passport',
-        '#passport-welcome',
         '#map-tools',
       ]
       const boxes = ui
@@ -243,6 +262,8 @@ async function explore(page) {
 
 async function touch(page) {
   await page.goto(url + '?basic')
+  await page.tap('#welcome-map')
+  assert(!await page.isVisible('#passport-welcome'))
   for (const [start, weather, night, ride] of [
     [starts.prorel, 'snow', false, 'skis'],
     [starts.yret, 'fog', false, 'board'],

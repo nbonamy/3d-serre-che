@@ -19,6 +19,7 @@ try {
     const shot = name => page.screenshot({path:outDir + '/' + name + (basic ? '-basic' : '') + '.jpg',quality:94})
     await page.clock.install()
     await page.goto(server.resolvedUrls.local[0] + (basic ? '?basic' : ''))
+    await page.click('#welcome-map')
     await page.fill('#start-search', 'Cucumelle')
     await page.click('#start-results [data-start="monetier-cucumelle"]')
     await page.click('#start')

@@ -30,6 +30,7 @@ const tick = () => page.clock.fastForward(100)
 try {
   await page.clock.install()
   await page.goto(url + (process.argv.includes('--basic') ? '?basic' : ''))
+  await page.click('#welcome-map')
   await page.fill('#start-search', 'echaillon')
   await page.click('[data-start=echaillon]')
   await page.click('#start')

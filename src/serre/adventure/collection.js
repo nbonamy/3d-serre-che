@@ -1,4 +1,4 @@
-import { badges, guests, passport } from './passport.js'
+import { badges, guests, passport, rideGoal, rideNames } from './passport.js'
 import { places, stars } from './trail.js'
 import { album } from './photos.js'
 import { emblem, glyph } from './emblems.js'
@@ -19,20 +19,17 @@ export function collection(reset, chime) {
   let written = book.save()
   const photos = album()
   const welcome = $('#passport-welcome')
-  const intro = key + '.welcome'
-  let first = true
-  try { first = !localStorage.getItem(intro) } catch { /* Session only */ }
-  if (first) {
-    welcome.querySelector('.patches').innerHTML = [emblem('star'), emblem('yeti')].join('')
-    welcome.hidden = false
-    try { localStorage.setItem(intro, 'seen') } catch { /* Session only */ }
-    const hide = () => { welcome.hidden = true }
-    $('#dismiss-passport').onclick = hide
+  function introduce() {
+    const intro = key + '.welcome'
+    try { if (localStorage.getItem(intro)) return } catch { /* Session only */ }
+    welcome.querySelector('img').src = 'serre/welcome.webp'
+    welcome.querySelector('.patches').innerHTML = ['star', 'yeti', 'camera'].map(emblem).join('')
+    $('#dismiss-passport').onclick = $('#welcome-map').onclick = () => welcome.close()
     $('#discover-passport').onclick = () => open()
-    $('#slopes').addEventListener('pointerdown', e => {
-      if (!welcome.contains(e.target)) hide()
-    }, { once: true })
-    $('#slopes').addEventListener('close', hide, { once: true })
+    welcome.showModal()
+    try { localStorage.setItem(intro, 'seen') } catch {
+      $('#welcome-guide span').textContent = 'Progress lasts until you close this page.'
+    }
   }
 
   function flush() {
@@ -157,6 +154,20 @@ export function collection(reset, chime) {
     }
   }
 
+  function rideProgress() {
+    return Object.entries(rideNames).map(([id, name]) => {
+      const done = data.rides.has(id)
+      const metres = done ? rideGoal : Math.floor(data.rideMetres[id])
+      const distance = metres < 1000 ? metres + ' m' : (Math.floor(metres / 10) / 100).toFixed(2) + ' km'
+      const status = done ? 'Done' : distance
+      return `<div class="goal ride-goal${done ? ' complete' : ''}">
+        <span>${name}</span>
+        <progress max="${rideGoal}" value="${metres}" aria-label="${name}" aria-valuetext="${status}"></progress>
+        <span>${status}</span>
+      </div>`
+    }).join('')
+  }
+
   function cards() {
     const box = document.createElement('div')
     box.id = 'badge-list'
@@ -167,7 +178,8 @@ export function collection(reset, chime) {
       row.dataset.badge = b.id
       row.className = earned ? 'earned' : 'missing'
       const status = earned ? 'Earned' : 'Missing'
-      const progress = b.goal > 1 ? `<div class="goal"><progress max="${b.goal}" value="${have}" aria-label="${b.name}"></progress>
+      const progress = b.id === 'rides' ? rideProgress() :
+        b.goal > 1 ? `<div class="goal"><progress max="${b.goal}" value="${have}" aria-label="${b.name}"></progress>
         <span>${number(have)} / ${number(b.goal)} ${b.unit}</span></div>` : ''
       row.innerHTML = `<div class="medal">${emblem(b.icon)}<span aria-label="${status}" role="img">${earned ? '✓' :
         '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>'}</span></div>
@@ -254,7 +266,7 @@ export function collection(reset, chime) {
   }
 
   function open(tab = 'badges') {
-    welcome.hidden = true
+    welcome.close()
     if (view.open) return
     reset()
     page = tab
@@ -288,5 +300,5 @@ export function collection(reset, chime) {
     photos.clear()
     content.replaceChildren()
   }
-  return { book, album: photos, open, close, isOpen: () => view.open }
+  return { book, album: photos, introduce, open, close, isOpen: () => view.open }
 }

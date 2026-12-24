@@ -37,6 +37,7 @@ async function step() {
 try {
   await page.clock.install()
   await page.goto(url + (basic ? '?basic' : ''))
+  await page.click('#welcome-map')
   if (crossing) {
     await page.fill('#start-search', start.name)
     await page.click('#start-results [data-start="briancon-prorel-1"]')
