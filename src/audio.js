@@ -1,8 +1,13 @@
-// Filtered noise for air, edges and the low thump of a landing.
+import { snowAudio } from './snow-audio.js'
+
 export function sound() {
   let lastMove = -1,
+    lastRail = 0,
     ctx,
     master,
+    loading,
+    snow,
+    playing,
     wind,
     edge,
     low,
@@ -13,15 +18,29 @@ export function sound() {
     motor,
     pan,
     muted = false
-  function wake() {
-    if (ctx) {
-      ctx.resume()
-      return
+  function wake(ride) {
+    if (ctx) ctx.resume()
+    else {
+      ctx = new AudioContext()
+      master = ctx.createGain()
+      master.gain.value = muted ? 0 : 0.74
+      master.connect(ctx.destination)
     }
-    ctx = new AudioContext()
-    master = ctx.createGain()
-    master.gain.value = muted ? 0 : 0.74
-    master.connect(ctx.destination)
+    // Load alongside the mountain. A slow connection or missing decoder
+    // leaves the original surface sounds available without delaying play.
+    if (ride !== 'sled' && !loading) {
+      loading = snowAudio(ctx, master).then(
+        (mix) => {
+          snow = mix
+        },
+        () => {
+          loading = null
+        },
+      )
+    }
+    return loading
+  }
+  function buildNoise() {
     const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -51,20 +70,20 @@ export function sound() {
     crust = band('bandpass', 2200, pan)
     rumble = band('lowpass', 110, pan)
   }
-  function tone(freq, delay) {
+  function tone(freq, delay, level = 0.09, decay = 0.55) {
     const src = ctx.createOscillator(),
       gain = ctx.createGain(),
       t = ctx.currentTime + delay
     src.frequency.value = freq
     gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(0.09, t + 0.009)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
+    gain.gain.linearRampToValueAtTime(level, t + 0.009)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + decay)
     src.connect(gain).connect(master)
     src.start(t)
     src.stop(t + 0.6)
   }
-  function update(r, brake, gate) {
-    if (!ctx) return
+  function filtered(r, brake) {
+    if (!pan) buildNoise()
     if (r.ride === 'sled' && !motor) {
       const oscillator = ctx.createOscillator(),
         gain = ctx.createGain(),
@@ -84,17 +103,25 @@ export function sound() {
     const speed = r.speed / 24,
       pressure = r.pressure + (brake ? 0.8 : 0) + r.impact
     if (r.ride === 'sled') motor(brake ? 0 : r.tuck, speed, r.air)
+    else motor?.(0, 0, false)
     // Slip peaks just as the tail breaks loose. Sweep down to a soft
     // low-frequency rush as the edge catches and the plume settles.
     const skid = Math.min(1, Math.abs(r.slip) / 7)
-    const throwSnow = r.air ? 0 : Math.min(1, pressure * 0.55 + skid * 0.63 + Math.abs(r.lean) * 0.38)
+    const throwSnow =
+      r.air || r.rail ? 0 : Math.min(1, pressure * 0.55 + skid * 0.63 + Math.abs(r.lean) * 0.38)
+    const box = r.rail && r.course.rails[r.rail - 1].kind === 'box'
+    if (r.rail && r.rail !== lastRail) {
+      // Short attack on the deck, longer metallic ring on a hollow rail.
+      tone(box ? 106 : 374, 0, 0.16, box ? 0.09 : 0.21)
+      if (!box) tone(1023, 0, 0.055, 0.34)
+    }
     const panTo = -Math.tanh(r.slip * 0.21 + r.lean)
     pan.pan.setTargetAtTime(0.68 * panTo, ctx.currentTime, 0.087)
     // Fine chatter over compressed patches breaks up the steady hiss.
     const texture = 0.76 + 0.13 * Math.sin(r.s * 1.22) + 0.12 * Math.sin(r.s * 2.83) + 0.19 * Math.random()
     crust(
-      r.air ? 0 : (r.ice ? 0.4 : 0.105 + 0.27 * throwSnow) * texture * speed,
-      r.ice ? 4300 : 2450 + texture * 720,
+      r.air ? 0 : (r.rail ? 0.3 + r.slide * 0.16 : r.ice ? 0.4 : 0.105 + 0.27 * throwSnow) * texture * speed,
+      r.rail ? (box ? 450 : 1510) + speed * 780 : r.ice ? 4300 : 2450 + texture * 720,
     )
     rumble(r.air ? 0 : (0.41 + throwSnow * 0.76) * speed * texture, 115 + skid * 93)
 
@@ -103,15 +130,39 @@ export function sound() {
 
     // Let the snow carry the sharp edge change. Wind builds with the glide.
     const airflow = (speed + Math.sqrt(speed)) * 0.5
-    wind(
-      airflow * 0.64 + r.boost * 0.055,
-      220 + airflow * 235 + r.boost * 100 + Math.sin(r.time * 5) * 25,
-    )
+    wind(airflow * 0.64 + r.boost * 0.055, 220 + airflow * 235 + r.boost * 100 + Math.sin(r.time * 5) * 25)
     edge(
-      r.air ? 0 : (0.22 + 0.19 * pressure) * speed,
-      r.ice ? 3400 : 750 + pressure * 517 + Math.random() * 270,
+      r.air ? 0 : (r.rail ? 0.47 * texture : 0.22 + 0.19 * pressure) * speed,
+      r.rail
+        ? (box ? 270 : 650) * (1 + r.slide * 0.25)
+        : r.ice
+          ? 3400
+          : 750 + pressure * 517 + Math.random() * 270,
     )
     low(r.air ? 0 : r.impact * 2.7 + 0.3 * speed, 135 + r.impact * 80)
+  }
+  function silence() {
+    if (playing === filtered) {
+      motor?.(0, 0, false)
+      sweep(0, 300)
+      hiss(0, 2400)
+      wind(0, 240)
+      edge(0, 980)
+      low(0, 125)
+      crust(0, 2200)
+      rumble(0, 110)
+    } else if (playing) snow.silence()
+    playing = null
+  }
+  function update(r, brake, gate, piste) {
+    if (!ctx) return
+    const surface = r.ride === 'sled' || r.rail || !snow ? filtered : snow.update
+    if (surface !== playing) {
+      silence()
+      playing = surface
+    }
+    surface(r, brake, piste)
+    lastRail = r.rail
     if (gate) {
       tone(880, 0)
       tone(1320, 0.075)
@@ -137,22 +188,12 @@ export function sound() {
   return {
     wake,
     update,
+    silence,
+    // Serre Che uses this chime for the passport and restaurant.
     serve() {
       if (!ctx) return
       tone(1046.5, 0)
       tone(1568, 0.075)
-    },
-    silence() {
-      if (ctx) {
-        motor?.(0, 0, false)
-        sweep(0, 300)
-        hiss(0, 2400)
-        wind(0, 240)
-        edge(0, 980)
-        low(0, 125)
-        crust(0, 2200)
-        rumble(0, 110)
-      }
     },
     mute() {
       muted = !muted
