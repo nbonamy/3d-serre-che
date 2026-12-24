@@ -128,7 +128,7 @@ function change(next) {
       capture = recorder()
       finish = null
     }
-    audio.wake(r.ride)
+    audio.wake()
     last = performance.now()
     updateStats()
     return
@@ -668,7 +668,7 @@ addEventListener('pagehide', () => match?.room.leave())
 $('#start').onclick = () => (match ? match.start() : loadRun())
 async function loadRun(session) {
   picker.close()
-  audio.wake(pending.ride)
+  audio.wake()
   const multiplayer = !!session
   const round = session?.round
   const canceled = () =>
@@ -855,7 +855,7 @@ function run() {
     if (active()) {
       if (r.course.network) passport.book.track(r)
       if (r.dining || passport.isOpen()) audio.silence()
-      else audio.update(r, brake, before !== r.hits, draw.piste)
+      else audio.update(r, brake, before !== r.hits)
       updateStats()
       if (r.finished) change('finished')
     } else if (state === 'finished' && !match) {
