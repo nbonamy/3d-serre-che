@@ -123,6 +123,7 @@ npm run loop -- --basic --snow --repeat=2
 npm run endurance
 npm run day -- --traverse
 npm run day
+node tests/serre/skyline.test.js --full
 node tests/lookout.js
 node tests/lunch.js
 npm run multiplayer:test

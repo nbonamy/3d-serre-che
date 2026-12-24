@@ -83,7 +83,7 @@ export function sceneryTiles(b, course, tracks) {
     return chunk.finish().geometry
   }
 
-  const { vertex, first } = terrainEnd(tracks)
+  const { vertex, first } = terrainEnd(tracks, course.terrain)
   function setup(model) {
     const { attributes: target, index: indices } = model.geometry
     let visible = new Map(), col, row, lastCount = 0

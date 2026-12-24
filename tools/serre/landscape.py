@@ -14,9 +14,9 @@ from shapely.geometry import LineString
 from valley import records, transform, TARGET
 from sources import glo_grid
 
-# Linear in the valley at 4 m per pixel, then quadratic toward the horizon.
+# Linear in the valley at 4 m per pixel, then progressively coarser.
 # The inverse mapping is applied to terrain UVs in src/serre/landscape.js.
-MAP = [1075, 2550, 16384, 6208, 208]
+MAP = [1075, 2550, 16384, 4520, 4070]
 WEST, SOUTH, EAST, NORTH = -6144, -3072, 8192, 8192
 CELL = 2
 SIDE = 64
@@ -77,12 +77,13 @@ def sat(values):
     return np.clip(values, 0, 1)
 
 
-def landscape(spec, coord, ground, canopy):
+def landscape(spec, coord, ground, canopy, canopy_bounds):
     field = floor()
     resolution = spec["resolution"]
     x0, y0, size, limit, bend = MAP
     u = (np.arange(resolution, dtype=np.float32) + 0.5 - resolution / 2) * size / resolution
-    axis = u + np.sign(u) * np.maximum(0, np.abs(u) - limit) ** 2 / bend
+    far = np.maximum(0, np.abs(u) - limit)
+    axis = u + np.sign(u) * far**2 / (bend - far)
     x, y = np.meshgrid(x0 + axis, y0 - axis)
     height = glo_grid(coord, x, y)
     west, south, east, north = spec["bounds"]
@@ -94,6 +95,12 @@ def landscape(spec, coord, ground, canopy):
     print("Sampled valley and horizon", flush=True)
     step = np.gradient(axis)
     sy, sx = np.gradient(height, axis, axis)
+    # A texel can span a whole couloir in the distance. Use the original
+    # GLO-30 spacing to shade those faces, before applying the winter cover.
+    for gradient, pitch, dx, dy in [(sx, step[None, :], 24, 0), (sy, step[:, None], 0, -24)]:
+        outer = np.broadcast_to(pitch > 30, x.shape)
+        e, n = x[outer], y[outer]
+        gradient[outer] = (glo_grid(coord, e + dx, n + dy) - glo_grid(coord, e - dx, n - dy)) / 48
     slope = np.hypot(sx, sy)
     # Local relief and measured crowns carry through to the opposite slope.
     rng = np.random.default_rng(9074)
@@ -105,17 +112,26 @@ def landscape(spec, coord, ground, canopy):
     grain = noise()
     patch = 0.61 * noise(4) + 0.43 * noise(16) + 0.2 * noise(64)
     forest = sat((spec["treeline"] - height + patch * 140) / 290)
-    forest[inside] += weight * (canopy(x[inside], y[inside], z) - forest[inside])
+    west, south, east, north = canopy_bounds
+    border = np.minimum.reduce([x - west, east - x, y - south, north - y])
+    trees = border > 0
+    forest[trees] += sat(border[trees] / 260) * (canopy(x[trees], y[trees], height[trees]) - forest[trees])
     forest *= sat((1.1 - slope) * 2.5)
+    # Snow collects in the couloirs. Steep convex ribs shed it first.
+    # Use the measured slope and aspect at texture resolution so gullies
+    # smaller than a triangle on the far side of the valley still read.
+    sun = spec["sun"]
+    incident = (sun[1] - sun[0] * sx - sun[2] * sy) / np.hypot(1, slope)
     relief = height - gaussian_filter(height, 2.1)
     cell = np.sqrt(step[:, None] * step[None, :])
     crest = np.clip(relief / cell, -1, 1)
-    rock = sat((slope - 0.47 + patch * 0.11 + grain * 0.08 - crest * 0.11) * 4.5)
-    base = np.maximum(0.11, 0.96 - rock * 0.73 + 0.096 * grain + 0.07 * patch + 0.21 * crest)
-    wood = sat((0.9 + grain * 0.21) * forest + 0.38 * gaussian_filter(forest, 1.3))
-    light = base * (1 - 0.82 * wood)
+    rock = sat((slope - 0.56 + patch * 0.06 + grain * 0.045 + crest * 0.31) * 7)
+    snow = 0.97 + 0.055 * grain + 0.038 * patch
+    stone = 0.083 + 0.022 * grain + 0.017 * patch
+    wood = sat((1 + grain * 0.17) * forest + 1.74 * gaussian_filter(forest, 1.9))
+    light = (snow + rock * (stone - snow)) * (1 - 0.95 * wood)
+    light *= 0.46 + 0.57 * sat(1.43 * incident + 0.18)
     # Terrain self-shadow and short shadows cast by crowns and roof masses.
-    sun = spec["sun"]
     shade = np.zeros_like(height)
     skyline = height + forest * 13
     for d in (1, 2, 3, 4, 6, 9, 14, 22, 32, 49, 78, 123, 185, 276, 398):
@@ -123,11 +139,12 @@ def landscape(spec, coord, ground, canopy):
         obstacle = np.roll(skyline, (dy, dx), axis=(0, 1))
         gap = np.hypot(dx * step[None, :], dy * step[:, None])
         shadow = sat(((obstacle - height - forest * 10) / gap - sun[1] + 0.052) * 9)
-        shadow[:dy, :] = 0
+        # Afternoon sun in the southwest. Suppress wrap at both borders.
+        shadow[dy:, :] = 0
         shadow[:, :dx] = 0
         shade = np.maximum(shade, shadow)
     print("Baked slopes and shadows", flush=True)
-    rgb = np.stack((light * (0.99 - 0.20 * wood), light * (1 - 0.12 * wood), light * 1.04), axis=2)
+    rgb = np.stack((light * (0.90 - 0.30 * wood), light * (0.96 - 0.16 * wood), light * 1.08), axis=2)
     # Use separate channels for road and water near bridges.
     coords = [(NORTH - y) / CELL - 0.5, (x - WEST) / CELL - 0.5]
     for mask, colour in [
@@ -137,7 +154,7 @@ def landscape(spec, coord, ground, canopy):
         cover = map_coordinates(gaussian_filter(mask, 0.83), coords, order=1).astype("float32") / 120
         cover *= sat((1770 - height) / 90)
         rgb += cover[:, :, None] * (np.array(colour, dtype="float32") - rgb)
-    rgb *= 1 - shade[:, :, None] * np.array([0.59, 0.48, 0.29], dtype="float32")
+    rgb *= 1 - shade[:, :, None] * np.array([0.62, 0.48, 0.24], dtype="float32")
     path = Path("src/tour/data/serre.webp")
     Image.fromarray((sat(rgb) ** (1 / 2.2) * 255).astype("uint8")).save(path, quality=89)
     print(path, path.stat().st_size, flush=True)

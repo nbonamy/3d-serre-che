@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { starField } from './serre/adventure/stars.js'
 import { crowd, crowdTracks } from './serre/crowd.js'
 import { tableView } from './serre/echaillon.js'
+import { mountainFaces } from './serre/landscape.js'
 import { wayfinding } from './directions.js'
 import { track, plume, powder } from './spray.js'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
@@ -41,6 +42,7 @@ export function createView(canvas, book, resolution) {
 
 async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book) {
   const { height, id, terrain } = course
+  const clearValley = course.network && weather === 'sunny' && !night
   const signs = terrain && signage(course, night)
   const piste = grooming(course, weather)
   const projected = terrain && { height: course.ground }
@@ -69,7 +71,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       windowCourse(n, e, e, n - 4, 0)
       return model
     },
-    sky: alpineSky(terrain.sun),
+    sky: alpineSky(terrain.sun, clearValley),
     aperture: 0,
     environment: { center: [0, 2, 0], resolution: 64 },
     lighting: {
@@ -125,7 +127,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     world.rendering.basicSky = true
     world.textures.signs = signs.texture
     world.textures.landscape = new URL(`./tour/data/${id}.webp`, import.meta.url).href
-    materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
+    if (clearValley) mountainFaces(materials)
+    else materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
     materials.surfaces.push({
       id: 30,
       texture: 'signs',
@@ -139,8 +142,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       ambient: 0.44,
     })
     world.rendering.haze = {
-      color: [0.41, 0.56, 0.78],
-      density: course.network ? 0.000078 : 0.000104,
+      color: course.network ? [0.27, 0.4, 0.62] : [0.41, 0.56, 0.78],
+      density: course.network ? 0.000036 : 0.000104,
       sunGlow: 0.27,
     }
     // Keep windows and signs distinct from their backing 13 km down the valley.
@@ -325,8 +328,10 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     )
     const tiles = windowCourse(r.s, r.x, x, -z, t, r.course)
     camera.position.set(x, y, z)
+    // Let the opposite ridge clear the top edge on a sunny descent.
+    const headroom = clearValley ? 0.045 * clamp(grade * 4) * (1 - 0.5 * portrait) : 0
     camera.rotation.set(
-      (frame ? 0.023 - grade * 0.91 : -0.199) -
+      (frame ? 0.023 - grade * 0.91 + headroom : -0.199) -
         0.024 * speed -
         moving * 0.071 +
         low * 0.022 +
@@ -342,8 +347,9 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       'YXZ',
     )
     camera.fov = 52 + speed * 6 + rush * 0.75 + portrait * 11
+    camera.near = world.rendering.camera.near
     if (atTable) tableView(course, camera)
-    lookout?.aim(camera, tiles)
+    lookout?.aim(camera, tiles, scene.uniforms.cutoutMap?.value?.image)
     camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) {
       // Follow the rider's gaze and aim down the approaching pitch.

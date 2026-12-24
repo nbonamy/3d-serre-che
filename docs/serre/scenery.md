@@ -29,7 +29,7 @@ The renderer reserves space for the sector buildings, pistes, boarding areas and
 
 [Landscape generation](../../tools/serre/landscape.py) uses the same WFS windows for surfaced roads, the Guisane, the Durance and the Grand Tabuc. Widths outside measured sections and the appearance of snow at bridge crossings are approximate. The [valley floor](../../public/serre/valley-floor.bin) is a gzip stream of occupied tiles with signed little-endian 16-bit east and north indices, then 64×64 unsigned bytes from south to north at 2 m spacing. Values below 128 encode road coverage, 128 and above encode water. Ground height and ski physics are independent of this field.
 
-The 4,096² winter texture covers the full horizon. Texels are 4 m across the centre. The outer spacing expands quadratically as recorded in the terrain header. `node --test tests/serre/landscape.test.js` verifies the inverse projection and sample positions along the river and the D1091.
+The 4,096² winter texture covers the [mountain panorama](skyline.md). Texels are 4 m across the centre. Spacing increases toward the outer ridges using the curve in the terrain header. `node --test tests/serre/landscape.test.js` verifies the inverse projection and sample positions along the river and the D1091.
 
 ## Ski school stadiums
 

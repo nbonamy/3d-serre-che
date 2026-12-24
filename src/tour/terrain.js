@@ -11,16 +11,28 @@ const { sin, cos, round, sqrt, min } = Math
 const cells = 128,
   row = cells + 1,
   vertices = row * row
-const steps = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
 const faceCount = 6 * cells * cells
 const rimCount = faceCount * 0.75
 const street = [0.16, 0.19, 0.23], water = [0.023, 0.135, 0.17]
 
-export function terrainEnd(tracks) {
-  return {
-    vertex: tracks * stripVertices + vertices * steps.length,
-    first: tracks * stripIndices + faceCount + rimCount * (steps.length - 1),
+// Both the rolling grid and the scenery that follows it use this layout.
+// The outer ring can lag the camera by four cells as the grid scrolls.
+function layout(tracks, terrain) {
+  const levels = []
+  let vertex = tracks * stripVertices, first = tracks * stripIndices
+  for (let step = 0.5; ; step *= 2) {
+    const extra = terrain?.ridges?.capacity(step) ?? 0
+    levels.push({ step, base: vertex, first, extra })
+    vertex += vertices + extra
+    first += (step === 0.5 ? faceCount : rimCount) + extra * 6
+    if (step >= 256 && step * (cells / 2 - 4) >= (terrain?.sight ?? 0)) break
   }
+  return { levels, vertex, first }
+}
+
+export function terrainEnd(tracks, terrain) {
+  const { vertex, first } = layout(tracks, terrain)
+  return { vertex, first }
 }
 
 // Invert the optional near-field sampling in tools/tour/relief.py.
@@ -56,16 +68,16 @@ function summit(b, terrain, project) {
 
 export function relief(b, course, tracks = 1, piste) {
   const grid = new BufferGeometry()
-  const count = vertices * steps.length
+  const { levels, vertex, first: end } = layout(tracks, course.terrain)
+  const count = vertex - tracks * stripVertices
   for (const name of ['position', 'normal'])
     grid.setAttribute(name, new BufferAttribute(new Float32Array(count * 3), 3))
-  grid.setIndex(new BufferAttribute(new Uint32Array(faceCount + rimCount * (steps.length - 1)), 1))
+  grid.setIndex(new BufferAttribute(new Uint32Array(end - tracks * stripIndices), 1))
   b.emit(grid, [1, 1, 1, 23])
   const { terrain, ground } = course
   const { sample, treeline } = terrain
   const project = landscapeUV(terrain)
   if (terrain.summit) summit(b, terrain, project)
-  const levels = steps.map((step) => ({ step }))
   const heights = new Float32Array(vertices)
   return (model) => {
     const {
@@ -192,17 +204,22 @@ export function relief(b, course, tracks = 1, piste) {
           dst[cursor++] = p + row + 1
           dst[cursor++] = p + row
         }
+      if (level.extra) {
+        const used = terrain.ridges.refine(model.geometry, project, cells, level, u, v)
+        for (const attr of [position, normal, pigment, uv]) upload(attr, base + vertices, used)
+        dst.fill(base, cursor + used * 6, cursor + level.extra * 6)
+        cursor += level.extra * 6
+      }
       upload(index, first, cursor - first)
     }
     return (e, n) => {
-      let first = tracks * stripIndices
       for (let i = 0; i < levels.length; i++) {
         const level = levels[i],
           step = level.step,
           prev = levels[i - 1]
         const x = (round(e / (8 * step)) * 8 - cells / 2) * step
         const y = (round(n / (8 * step)) * 8 - cells / 2) * step
-        const base = tracks * stripVertices + i * vertices
+        const { base, first } = level
         level.changed = x !== level.x || y !== level.y
         if (level.changed) {
           level.x = x
@@ -211,23 +228,22 @@ export function relief(b, course, tracks = 1, piste) {
         }
         if (!level.ready || (prev && (level.changed || prev.changed))) connect(level, prev, base, first)
         level.ready = true
-        first += prev ? rimCount : faceCount
       }
     }
   }
 }
 
-export function alpineSky(sun) {
+export function alpineSky(sun, clear = false) {
   return `
 vec3 atmosphere(vec3 d){
   vec3 ray=normalize(vec3(${sun.map((v) => v.toFixed(5)).join(',')}));
-  float high=smoothstep(-.05,.55,d.y);
-  vec3 c=mix(vec3(.64,.77,.94),vec3(.09,.29,.62),sqrt(high));
+  float high=smoothstep(-.05,${clear ? '.46' : '.55'},d.y);
+  vec3 c=mix(${clear ? 'vec3(.39,.59,.9),vec3(.018,.13,.42)' : 'vec3(.64,.77,.94),vec3(.09,.29,.62)'},sqrt(high));
   float a=length(ray-d);
   vec2 p=d.xz/max(.075,d.y+.03);
   p*=vec2(1.6,4.);
   float clouds=.56*noise(p)+.28*noise(p*2.7)+.16*noise(p*6.6);
-  float veil=smoothstep(.43,.88,clouds)*smoothstep(.0,.13,d.y);
+  float veil=smoothstep(${clear ? '.55' : '.43'},.88,clouds)*smoothstep(.0,.13,d.y);
   c=mix(c,vec3(1.,.945,.94),veil*.64);
   return c+vec3(1.,.78,.53)*(.58*exp(-a*3.2)+2.4*exp(-a*21.)+11.*(1.-smoothstep(.011,.013,a)));
 }`

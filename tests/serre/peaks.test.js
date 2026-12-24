@@ -13,7 +13,8 @@ const look = id => {
 
 test('published spot heights are labels, each crest samples real terrain', () => {
   const { peaks } = world
-  assert.equal(peaks.length, 25)
+  assert.ok(peaks.length >= 55)
+  assert.equal(new Set(peaks.map(p => p.name)).size, peaks.length)
   assert.equal(new Set(peaks.map(p => p.ign)).size, peaks.length)
   for (const p of peaks) {
     assert.equal(p.height, terrain.sample(...p.at))
@@ -35,12 +36,54 @@ test('intervening ridges and the camera far plane hide peaks', () => {
   assert.ok(views('monetier/yret').includes('La Cucumelle'))
   assert.ok(!views('briancon/prorel-2').includes('La Cucumelle'))
   assert.ok(views('chantemerle/serre-chevalier').includes('Grand Aréa'))
-  assert.ok(!views('chantemerle/serre-chevalier').includes('Grand Galibier'))
+  assert.ok(views('chantemerle/serre-chevalier').includes('Grand Galibier'))
   assert.ok(!views('chantemerle/serre-chevalier').includes('Barre des Écrins'))
 })
 
+test('a foreshortened crest stays identifiable at Col du Prorel', () => {
+  for (const id of ['briancon/rocher-blanc', 'chantemerle/prorel']) {
+    const summit = look(id).find(p => p.name === 'Sommet du Prorel')
+    assert.ok(summit, id)
+    assert.equal(Math.round(summit.heading * 180 / Math.PI), 73)
+  }
+  // The same small obstruction halfway across the valley is a different ridge.
+  const peaks = [{ at: [0, 550], height: 2550 }]
+  const sample = (e, n) => n > 270 && n < 278 ? 2400 + 150 * n / 550 + 2.2 : 2400
+  assert.deepEqual(visiblePeaks({ sample, peaks, sight: 1000 }, 0, 0, 2400), [])
+})
+
+test('the opposite skyline follows the skier across all four sectors', () => {
+  // Bearings clockwise from true north, at points along the actual descents.
+  const views = [
+    ['briancon/vauban-middle', 267, [['Le Janus', 80], ['Pic de Rochebrune', 123], ['Pic de Peyre Eyraute', 175]]],
+    ['chantemerle/luc-alphand-high', 102, [['Tête Noire', 347], ['Grand Aréa', 2], ['La Gardiole', 20]]],
+    ['villeneuve/casse-du-boeuf-low', 204, [['La Benoîte', 336], ['Tête Noire', 351], ['Grand Aréa', 14]]],
+    ['monetier/rochamout-middle', 230, [['Grand Galibier', 335], ['Aiguillette du Lauzet', 346], ['Tête Noire', 33]]],
+  ]
+  for (const [id, metres, skyline] of views) {
+    const { e, n } = g.edges.get(id).at(metres)
+    const peaks = visiblePeaks(world, e, n, terrain.sample(e, n) + 2.5)
+    for (const [name, bearing] of skyline) {
+      const peak = peaks.find(p => p.name === name)
+      assert.ok(peak, id + ' → ' + name)
+      assert.equal(Math.round(peak.heading * 180 / Math.PI + 360) % 360, bearing, name)
+    }
+  }
+})
+
+test('distant peaks require a clear line of sight as well as range', () => {
+  const summit = look('chantemerle/serre-chevalier')
+  const rochebrune = summit.find(p => p.name === 'Pic de Rochebrune')
+  assert.ok(rochebrune?.distance > 21000 && rochebrune.distance < 21400)
+  assert.ok(!visiblePeaks({ ...world, sight: 17400 }, -1, 11, 2481).some(p => p.name === 'Pic de Rochebrune'))
+  const arves = summit.filter(p => p.name.endsWith('d’Arves'))
+  assert.equal(arves.length, 3)
+  assert.ok(arves.every(p => p.distance > 28000 && p.distance < 30000))
+  assert.ok(!look('briancon/prorel-2').some(p => p.name === 'Grand Aréa'))
+})
+
 test('crest samples meet exactly on both sides of a moving terrain rim', () => {
-  for (const step of [4,8,16,32,64,128]) {
+  for (const step of [4,8,16,32,64,128,256]) {
     const h = 2748
     for (const [e,n] of [[0.38,4.76],[126.92,0.65],[128.6,64.9],[62,128.8],[-1,-1]]) {
       const peaks = [{ at:[e*step,n*step], height:h }]
@@ -70,4 +113,16 @@ test('the Vallons terminal hides a sightline behind its roof, leaving Cucumelle 
   const result = unobstructed(look(id), origin, [b.finish().geometry])
   assert.ok(result.some(p => p.name === 'La Cucumelle'))
   assert.ok(!result.some(p => p.name === 'Grand Aréa'))
+})
+
+test('only the opaque parts of a tree hide the panorama behind it', async () => {
+  const { PlaneGeometry, BufferAttribute, Vector3 } = await import('three')
+  const { unobstructed } = await import('../../src/serre/sightlines.js')
+  const tree = new PlaneGeometry(4, 4).translate(0, 0, -5)
+  tree.setAttribute('pigment', new BufferAttribute(new Float32Array(16).fill(22), 4))
+  const fir = { at: [-2, 10], height: 2 }
+  const gap = { at: [2, 10], height: 2 }
+  const above = { at: [0, 10], height: 5 }
+  const visible = unobstructed([fir, gap, above], new Vector3(), [tree], (u, v) => u < 0.5 && v > 0.5)
+  assert.deepEqual(visible, [gap, above])
 })

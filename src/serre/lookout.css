@@ -13,6 +13,8 @@ body:has(#lookout[open]) :is(aside, nav, #jump, #grab, #spin) {visibility:hidden
   overflow:hidden;
   cursor:grab;
   touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
 }
 #lookout::backdrop {background:transparent}
 #lookout:active {cursor:grabbing}

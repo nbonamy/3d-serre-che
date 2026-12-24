@@ -10,7 +10,8 @@ test('the 4 m valley texture and outer horizon address the same surveyed points 
   assert.equal(size / terrain.resolution, 4)
   const project = textureAxis(terrain.map)
   for (let t = -size / 2; t <= size / 2; t += 4) {
-    const world = t + (Math.sign(t) * Math.max(0, Math.abs(t) - limit) ** 2) / curve
+    const far = Math.max(0, Math.abs(t) - limit)
+    const world = t + Math.sign(t) * far ** 2 / (curve - far)
     assert.ok(Math.abs((project(world) - 0.5) * size - t) < 1e-8)
   }
   for (const d of [terrain.sight + 7600, -terrain.sight - 7400]) assert.ok(project(d) > 0 && project(d) < 1)

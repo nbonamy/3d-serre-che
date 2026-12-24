@@ -13,7 +13,9 @@ Open the resort map with **L** or the upper-left button. Zoom with the wheel, pi
 - **Route** sets directions to a lift base, piste start or L’Échaillon. Follow the white line on the minimap.
 - **Teleport** moves you to a lift top, a point on a marked piste or the restaurant terrace. Your ski day continues. Press **R** to return to your last start.
 
-Press **V** to identify the summits. Search for **Échaillon** to start above the terrace, coast down and press **E** to [order lunch](docs/serre/lunch.md). [Multiplayer](docs/serre/multiplayer.md) lets two riders explore together or race.
+Press **V** in clear weather for the [mountain panorama](docs/serre/skyline.md). Drag to look around, select a summit to centre it and use the wheel or pinch to zoom. Try looking north from **Plan de l’Aravet**.
+
+Search for **Échaillon** to start above the terrace, coast down and press **E** to [order lunch](docs/serre/lunch.md). [Multiplayer](docs/serre/multiplayer.md) lets two riders explore together or race.
 
 Pause to see your ski day. Turn on **Unvisited** in the map to find new pistes and lifts.
 

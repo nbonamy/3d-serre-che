@@ -15,8 +15,11 @@ from landscape import landscape
 from sources import Coordinates, glo_grid, ign
 
 TILE = 64
-BOUNDS = [-6300, -3300, 8450, 8400]
-SPEC = dict(bounds=BOUNDS, treeline=2220, sun=[-0.84, 0.41, -0.36], forest=1, sight=17400, resolution=4096)
+# Retain the 4 m playable rectangle. Carry high-resolution relief across
+# the watershed to the Cerces, the Clarée and the first Écrins glaciers.
+BOUNDS = [-10400, -6144, 12800, 13500]
+CANOPY = [-7700, -3940, 9530, 9190]
+SPEC = dict(bounds=BOUNDS, treeline=2220, sun=[-0.69, 0.39, 0.61], forest=1, sight=30000, resolution=4096)
 
 
 def blocks(step, bounds):
@@ -29,7 +32,7 @@ def blocks(step, bounds):
 def bake():
     coord = Coordinates(ORIGIN)
     ground = ign(coord, BOUNDS)
-    surface = ign(coord, BOUNDS, True)
+    surface = ign(coord, CANOPY, True)
 
     def canopy(x, y, h):
         return np.clip((surface(x, y) - h - 3) / 10, 0, 1)
@@ -38,12 +41,12 @@ def bake():
     # Sample a margin on both sides of each tile before smoothing, so duplicate
     # edge pixels have exactly the same neighbours on both tile axes.
     meta = dict(id="serre", origin=ORIGIN, tile=TILE, levels=[], **SPEC)
-    meta["map"] = landscape(SPEC, coord, ground, canopy)
+    meta["map"] = landscape(SPEC, coord, ground, canopy, CANOPY)
     peaks = json.loads(Path("src/serre/peaks.json").read_text())
     all_tiles = []
     for step, box, units in [(4, [-6144, -3072, 8192, 8192], 32),
                              (32, [-18432, -12288, 20480, 20480], 8),
-                             (128, [-22600, -20200, 24000, 24400], 4)]:
+                             (128, [-40960, -40960, 40960, 40960], 4)]:
         tiles = blocks(step, box)
         # Save a small patch of RGE ALTI on outlying crests. A broad DSM
         # grid alone can lose more than a hundred metres on a sharp arête.
@@ -70,6 +73,10 @@ def bake():
                 h = gaussian_filter(h, (0, 0.78, 0.78))[:, pad:-pad, pad:-pad]
             else:
                 h = glo_grid(coord, x, y)
+                if step == 32:
+                    west, south, east, north = BOUNDS
+                    inside = (x > west) & (x < east) & (y > south) & (y < north)
+                    h[inside] = ground(x[inside], y[inside])
                 cover = np.clip((SPEC["treeline"] - h) / 310, 0, 1)
             if not (np.isfinite(h).all() and -300 < h.min() < h.max() < 6600):
                 raise ValueError(f"Bad elevations {h.min()}..{h.max()}")
