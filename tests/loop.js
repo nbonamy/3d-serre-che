@@ -11,7 +11,7 @@ const repeat = Number(process.argv.find(arg => arg.startsWith('--repeat='))?.spl
 assert.ok(Number.isInteger(repeat) && repeat > 0)
 const outDir = '.check/loop' + (pelat ? '-pelat' : '') + (basic ? '-basic' : '') + (snow ? '-snow' : '')
 const graph = network()
-const {page, url, errors, shot, read, controls, close} = await browserRide(outDir)
+const {page, url, errors, events, shot, read, controls, close} = await browserRide(outDir)
 try {
   await page.clock.install()
   await page.goto(url + (basic ? '?basic' : ''))
@@ -126,6 +126,7 @@ try {
     }
   }
   assert.ok(pose.travelled > (pelat ? 2300 : 4000) * repeat)
+  assert.deepEqual((await events()).filter(event => event.mode), [{ mode: 'explore', multiplayer: false }])
   await page.keyboard.press('Escape')
   assert.equal(await page.textContent('#day-lifts'), String(repeat * 2))
   assert.equal(await page.textContent('#day-distance'), (pose.travelled / 1000).toFixed(1) + ' km')

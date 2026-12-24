@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { tour } from '../src/tour/index.js'
+import { gameRequests } from './serre/requests.js'
 
 const target = process.env.SITE
 const server = target ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -14,6 +15,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const page = await browser.newPage({ viewport: { width: 1180, height: 742 } })
+await gameRequests(page, url, target => errors.push(target))
 page.on('pageerror', (err) => errors.push(err.message))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text())

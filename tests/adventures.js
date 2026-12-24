@@ -16,7 +16,7 @@ driverBuild.plugins.push({
     if (id.endsWith('/src/view.js')) return code.replace('Math.floor(Math.random() * 0x7fffffff)', '0')
   },
 })
-const { page, url, errors, close, shot, read, controls } = await browserRide(folder, safari ? webkit : undefined)
+const { page, url, errors, events, close, shot, read, controls } = await browserRide(folder, safari ? webkit : undefined)
 const launch = () => page.goto(url + (basic ? '?basic' : ''))
 const press = key => page.keyboard.press(key)
 const click = selector => page.click(selector, { timeout: 5000 })
@@ -117,6 +117,10 @@ try {
   await shown('#photo-detail[open]')
   await press('Escape')
   await press('Escape')
+  assert(await page.isVisible('#lookout'))
+  assert.deepEqual(await events(), [
+    'serre-che', { mode: 'explore', multiplayer: false }, 'pause', 'resume', 'pause',
+  ], 'Returning from the album to the camera must keep the outing paused')
   await press('Escape')
   await page.waitForSelector('#lookout', { state:'hidden' })
   await press('b')
@@ -132,6 +136,7 @@ try {
   await shown('#download-shot[href]')
   await press('c')
   await page.waitForFunction(t => window.readLine().time > t+0.3, position.time, { timeout: 5000 })
+  assert.equal((await events()).at(-1), 'resume')
   await page.waitForFunction(() => document.querySelector('#reward strong')?.textContent === 'Wish you were here')
   assert(await reward.isVisible(), 'A selfie badge earned in the camera should follow the encounter')
   await launch()

@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { driverBuild } from '../driving.js'
+import { gameRequests } from './requests.js'
 
 export async function browserRide(outDir, engine = chromium) {
   await mkdir(outDir, { recursive: true })
@@ -20,10 +21,7 @@ export async function browserRide(outDir, engine = chromium) {
   page.on('console', (m) => {
     if (['error', 'warning'].includes(m.type())) errors.add(m.text())
   })
-  page.on('request', (req) => {
-    if (req.url().includes('/api/') || (/^https?:/.test(req.url()) && !req.url().startsWith(url)))
-      errors.add(req.url())
-  })
+  const events = await gameRequests(page, url, target => errors.add(target))
   page.on('response', (r) => {
     if (!r.ok() && r.status() >= 400) errors.add(String(r.status()) + ' ' + r.url())
   })
@@ -63,6 +61,7 @@ export async function browserRide(outDir, engine = chromium) {
     page,
     url,
     errors,
+    events,
     shot,
     read,
     controls,

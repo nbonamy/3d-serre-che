@@ -3,6 +3,7 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { driverBuild } from './driving.js'
 import { network, terrain } from './serre/data.js'
+import { gameRequests } from './serre/requests.js'
 import { panorama } from '../src/serre/projection.js'
 
 const outDir = '.check/lookout'
@@ -16,6 +17,7 @@ try {
   for (const basic of [false, true]) {
     const page = await browser.newPage({ viewport: { width: 1180, height: 760 } })
     const errors = []
+    await gameRequests(page, server.resolvedUrls.local[0], target => errors.push(target))
     page.on('pageerror', e => errors.push(String(e)))
     page.on('console', msg => {
       if (msg.text().includes('shader failure')) errors.push(msg.text())

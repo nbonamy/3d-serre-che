@@ -1,6 +1,7 @@
 import { driverBuild, localEngine, steerToFinish } from './driving.js'
 import { starts } from '../src/serre/index.js'
 import { catalog } from './serre/data.js'
+import { gameRequests } from './serre/requests.js'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -23,10 +24,7 @@ function watch(page) {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.add(r.status() + ' ' + r.url())
   })
-  page.on('request', (req) => {
-    if (req.url().includes('/api/') || (/^https?:/.test(req.url()) && !req.url().startsWith(url)))
-      errors.add(req.url())
-  })
+  return gameRequests(page, url, target => errors.add(target))
 }
 const shot = (page, name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 90 })
 const settle = (page) =>
@@ -142,7 +140,7 @@ async function landing(page) {
   )
 }
 
-async function explore(page) {
+async function explore(page, events) {
   // Delay one actual gameplay asset to exercise progress and loading.
   const gate = Promise.withResolvers()
   await page.route('**/serre/terrain.bin', async (route) => {
@@ -152,12 +150,16 @@ async function explore(page) {
   await page.click('#start')
   try {
     await page.waitForSelector('body[data-state=loading]')
+    assert.deepEqual(await events(), ['serre-che'])
     assert.ok(await page.getByRole('progressbar', { name: /Serre Chevalier/ }).isVisible())
     await shot(page, 'loading')
   } finally {
     gate.resolve()
   }
   await page.waitForSelector('body[data-state=riding][data-run=explore]')
+  assert.deepEqual(await events(), [
+    'serre-che', { mode: 'explore', multiplayer: false },
+  ])
   assert.equal(await page.locator('#load-progress').evaluate((bar) => bar.position), 1)
   assert.ok(await page.isHidden('#loading'))
   await page.waitForSelector('#piste')
@@ -189,6 +191,8 @@ async function explore(page) {
   assert.deepEqual(await page.evaluate(() => window.readLine()), before)
   await page.locator('#lift-list [data-piste="villeneuve/cucumelle"]').click()
   await page.waitForFunction(() => document.querySelector('#guide').textContent.includes('Cucumelle'))
+  await page.waitForFunction(() => window.runEvents.at(-1) === 'resume')
+  assert.deepEqual((await events()).slice(2), ['pause', 'resume'])
   assert.equal(await page.textContent('#piste'), label)
   await page.keyboard.press('l')
   await page.keyboard.press('l')
@@ -244,6 +248,7 @@ async function explore(page) {
   assert.deepEqual(await page.evaluate(() => window.readLine()), paused)
   await page.click('#go')
   await page.waitForFunction((t) => window.readLine().time > t, paused.time)
+  assert.equal((await events()).filter(e => e.mode).length, 1)
   assert.ok(await resolution.isHidden())
   await page.reload()
   await page.click('#start')
@@ -411,13 +416,13 @@ async function park(page) {
 let page
 try {
   page = await browser.newPage()
-  watch(page)
+  const events = await watch(page)
   await page.goto(url)
   await landing(page)
-  await explore(page)
+  await explore(page, events)
   await page.close()
   page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-  watch(page)
+  await watch(page)
   await touch(page)
   await park(page)
   assert.deepEqual([...errors], [])

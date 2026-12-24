@@ -1,4 +1,5 @@
 import { driverBuild, steerToFinish } from './driving.js'
+import { gameRequests } from './serre/requests.js'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
@@ -16,10 +17,7 @@ const page = await browser.newPage({ viewport: { width: 940, height: 610 } })
 const capture = (name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 90 })
 const best = () => page.evaluate(() => JSON.parse(localStorage.getItem('serre-che.best.alphand-race-skis')))
 page.on('pageerror', (e) => errors.push(e.message))
-page.on('request', (req) => {
-  if (req.url().includes('/api/') || (/^https?:/.test(req.url()) && !req.url().startsWith(url)))
-    errors.push(req.url())
-})
+const events = await gameRequests(page, url, target => errors.push(target))
 try {
   await page.clock.install()
   await page.goto(url + '?basic')
@@ -51,6 +49,9 @@ try {
   assert.ok(pending)
   await page.clock.resume()
   await page.waitForSelector('#arcade.celebrating[open]')
+  assert.deepEqual(await events(), [
+    'serre-che', { mode: 'race', multiplayer: false }, 'finish',
+  ])
   assert.equal(await best(), null)
   assert.equal(await page.evaluate(() => document.activeElement.id), 'initials')
   assert.equal(await page.textContent('#done'), 'Skip')
@@ -80,6 +81,7 @@ try {
   assert.equal(await best(), null)
   await page.click('#post-run button')
   await page.waitForSelector('#scores .mine button')
+  assert.equal((await events()).length, 3)
   assert.deepEqual(await best(), { name: 'X1R', value })
   assert.equal(await page.locator('#scores li').count(), 1)
   await page.click('[data-scope=mine]')
@@ -117,12 +119,16 @@ try {
   await page.click('#done')
   await page.click('#start')
   await page.waitForSelector('#ghost-gap')
+  await page.keyboard.press('r')
   await page.keyboard.down('ArrowDown')
   await page.waitForFunction(() => document.querySelector('#ghost-gap').textContent.includes('X1R · -'))
   await page.keyboard.up('ArrowDown')
   await capture('ghost')
   await page.keyboard.press('Escape')
   const gap = await page.textContent('#ghost-gap')
+  assert.deepEqual(await events(), [
+    'serre-che', { mode: 'race', multiplayer: false }, { mode: 'race', multiplayer: false }, 'pause',
+  ])
   await page.waitForTimeout(140)
   assert.equal(await page.textContent('#ghost-gap'), gap)
   await page.click('#slope')

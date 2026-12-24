@@ -146,6 +146,10 @@ The repeated loop checks Chromium’s retained JavaScript heap and backing stora
 
 [Multiplayer](multiplayer.md) lets two riders join a room with a six-character code. Records and ghost replays stay on this browser, with twenty results per mode and equipment combination. The arcade check races Luc Alphand, interrupts a save, retries, reloads and replays the saved ghost.
 
+The optional analytics client counts one Explore outing across lifts, teleports, recoveries and reconnects. A new run or a retry counts separately. The map, passport, camera and lunch suspend the local rider’s active time. The game passes only the mode and multiplayer flag to the client. Names, room codes, routes, photos and results stay out of analytics.
+
+Vite forwards `/api/analytics.js` and `/api/analytics` to the local games server on port 8787. The game runs without that server. Browser checks intercept the client so test rides stay out of the counts.
+
 A sector test can import `{ network, survey, terrain, catalog }` from `../data.js` and call `network(['briancon'])`. Only the chosen sector and foundation load. The isolated validator treats the shared crossings as entry and return points. Full integration starts only at the Serre Chevalier summit. Validation checks adjacency, provenance, coverage with `--full`, shared station tolerances, coordinates, approaches, climbs and reachability in both directions.
 
 ## Sources and sync

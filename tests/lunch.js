@@ -5,6 +5,7 @@ import { build, preview } from 'vite'
 import { driverBuild } from './driving.js'
 import { network } from './serre/data.js'
 import { driver } from './serre/driver.js'
+import { gameRequests } from './serre/requests.js'
 
 const outDir = '.check/lunch'
 await mkdir(outDir, { recursive: true })
@@ -18,9 +19,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1180, height: 760 } })
 const errors = []
 page.on('pageerror', e => { console.error(e); errors.push(String(e)) })
-page.on('request', req => {
-  if (req.url().includes('/api/') || /^https?:/.test(req.url()) && !req.url().startsWith(url)) errors.push(req.url())
-})
+const events = await gameRequests(page, url, target => errors.push(target))
 page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
 const shot = name => page.screenshot({path: outDir + '/' + name + '.jpg',quality:94})
 const read = () => page.evaluate(() => window.readLine())
@@ -105,6 +104,9 @@ try {
   assert.equal(after.line, graph.restaurant.exit.id)
   assert.ok(after.travelled >= before.travelled)
   assert.ok(after.time > before.time)
+  assert.deepEqual(await events(), [
+    'serre-che', { mode: 'explore', multiplayer: false }, 'pause', 'resume',
+  ])
   await shot('leave')
   await page.keyboard.press('b')
   assert.ok(await page.isVisible('[data-badge="lunch"].earned'))

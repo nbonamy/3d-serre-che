@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { build, preview } from 'vite'
 import { chromium } from 'playwright'
 import { driverBuild } from './driving.js'
+import { gameRequests } from './serre/requests.js'
 
 const folder = '.check/multiplayer'
 const outDir = folder + '/build'
@@ -23,12 +24,17 @@ async function pair(staticCopy = false) {
   const host = await profile.newPage()
   const guest = staticCopy ? await profile.newPage() : await browser.newPage()
   const both = (fn) => Promise.all([host, guest].map(fn))
+  const events = page => page.evaluate(() => window.runEvents)
   const state = (name) => both((page) => page.waitForSelector('body[data-state="' + name + '"]'))
   const shot = (page, name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 90 })
   const start = async () => {
+    const lobby = await both(events)
     await host.click('#start')
     await state('countdown')
+    assert.deepEqual(await both(events), lobby)
     await state('riding')
+    const mode = await host.getAttribute('body', 'data-run')
+    assert.deepEqual(await both(events), lobby.map(log => [...log, { mode, multiplayer: true }]))
   }
   const pause = async () => {
     await guest.keyboard.press('Escape')
@@ -40,6 +46,7 @@ async function pair(staticCopy = false) {
     await host.click('#slope')
     await state('welcome')
     await both((page) => page.waitForSelector('#slopes[open]'))
+    for (const log of await both(events)) assert.equal(log.at(-1), 'quit')
   }
   const choose = async (term, id) => {
     await host.fill('#start-search', term)
@@ -56,10 +63,7 @@ async function pair(staticCopy = false) {
         errors.add(String(err))
         console.error(err)
       })
-      page.on('request', (req) => {
-        if (req.url().includes('/api/') || (/^https?:/.test(req.url()) && !req.url().startsWith(url)))
-          errors.add(req.url())
-      })
+      await gameRequests(page, url, target => errors.add(target))
       if (staticCopy)
         await page.route(url, (route) =>
           route.request().method() === 'HEAD' ? route.fulfill({ status: 200, body: '' }) : route.continue(),
@@ -92,6 +96,7 @@ async function pair(staticCopy = false) {
     ])
       assert.ok(await guest.isDisabled(selector), selector)
     await choose('Plan de', 'aravet')
+    assert.deepEqual(await both(events), [['serre-che'], ['serre-che']])
     if (!staticCopy) {
       await shot(host, 'room')
       await guest.setViewportSize({ width: 390, height: 844 })
@@ -183,6 +188,10 @@ async function pair(staticCopy = false) {
     await guest.keyboard.press('r')
     await guest.waitForFunction(() => window.readLine().leg > 0)
     await back()
+    for (const log of await both(events)) {
+      assert.equal(log.filter(entry => entry.mode).length, 2, 'Reconnect must resume the same outing')
+      assert.deepEqual(log.slice(-4), ['pause', 'resume', 'pause', 'quit'])
+    }
     console.log('Lunch, disconnect, reconnect, recovery and return to shared lobby passed')
     await host.click('#modes [data-run=race]')
     await host.click('#rides [data-ride=sled]')

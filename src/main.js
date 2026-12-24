@@ -1,4 +1,5 @@
 import './style.css'
+import { trackRuns } from './analytics.js'
 import { createView } from './view.js'
 import {
   start,
@@ -38,6 +39,7 @@ import { routeMap } from './route-map.js'
 import { pisteDisplay } from './tour/piste.js'
 
 const $ = (selector) => document.querySelector(selector)
+const trackRun = trackRuns('serre-che')
 const body = document.body,
   audio = sound(),
   keys = new Set(),
@@ -94,8 +96,18 @@ const runCaption = $('#run-caption')
 const runStat = $('#run-stat')
 $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 
+// Explore can suspend local play without pausing the room. A passport
+// opened from the camera leaves the camera open when it closes.
+function trackPlay() {
+  const away = active() && (r.dining || guide.isOpen() || passport.isOpen() || lookout.isOpen())
+  trackRun(away ? 'paused' : state, r, !!match)
+}
+for (const dialog of document.querySelectorAll('#lunch, #resort-map, #passport, #lookout'))
+  dialog.addEventListener('toggle', trackPlay)
+
 function change(next) {
   state = body.dataset.state = next
+  trackPlay()
   clearControls()
   if (state === 'paused' && r?.course.network) showDay(r)
   if (r && !r.course.network) $('#distance').textContent = distance(r.course.finish)
