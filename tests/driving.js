@@ -30,7 +30,8 @@ export const driverBuild = {
           x: r.x, s: r.s, y: r.y, leg: r.leg, line: r.line, time: r.time, travelled: r.travelled,
           snow: r.course.height(r.x, r.s), exit: r.exit, labelled: r.label,
           air: r.air, offset: r.course.centre(r.s + 13) - r.x,
-          speed: r.speed, heading: r.heading, turn: r.turn, blocked: r.blocked
+          speed: r.speed, heading: r.heading, turn: r.turn, blocked: r.blocked,
+          spin: r.spin, flip: r.flip, stumble: r.stumble
         })
       `
         )

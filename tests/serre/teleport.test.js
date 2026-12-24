@@ -109,7 +109,7 @@ test('every piste landing keeps its name through the first tick in solo and both
     for (const lane of [0, -1.17, 1.17]) {
       r.lane = lane
       advance(r, { teleport })
-      assert.equal(r.y, terrain.sample(r.x, r.s))
+      assert.equal(r.y, course.terrain.sample(r.x, r.s))
       advance(r, {})
       assert.equal(g.edges.get(r.line)?.piste, edge.piste, edge.id + ' at ' + r.exitAt + ' m, lane ' + lane)
       assert.equal(r.label, r.line)

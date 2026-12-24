@@ -54,6 +54,8 @@ let r,
   state = 'welcome',
   pointer,
   preload,
+  groundSpin = 0,
+  groundFlip = 0,
   spinFinger,
   soloShift,
   switchStance = false,
@@ -151,6 +153,7 @@ function clearControls() {
   grabShifts.clear()
   pointer = null
   preload = null
+  groundSpin = groundFlip = 0
   spinFinger = null
   soloShift = null
   switchStance = false
@@ -773,10 +776,21 @@ function readControls() {
   const back = held('ArrowDown', 'KeyS')
   const heldSpin = Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
   const heldFlip = Number(held('ArrowUp', 'KeyW')) - Number(back)
+  const spin = heldSpin || pointer?.spin || 0
+  const flip = heldFlip || pointer?.flip || 0
+  // Carry a carve, brake or tuck through an automatic takeoff. Only a
+  // fresh direction in the air should turn it into a spin or a flip.
+  if (!r.air) {
+    groundSpin = r.course.network && !jump ? spin : 0
+    groundFlip = r.course.network && !jump ? flip : 0
+  } else {
+    if (spin !== groundSpin) groundSpin = 0
+    if (flip !== groundFlip) groundFlip = 0
+  }
   return {
     turn: pointer?.turn ?? heldSpin,
-    spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
-    flip: heldFlip || pointer?.flip || 0,
+    spin: (r.air && groundSpin ? 0 : spin) || Number(held('KeyX') || spinFinger != null),
+    flip: r.air && groundFlip ? 0 : flip,
     brake: (back || !!pointer?.brake || lookout.isOpen() || guide.isOpen() || passport.isOpen()) && !r.air,
     jump,
     lift,

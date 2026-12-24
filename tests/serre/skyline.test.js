@@ -20,6 +20,27 @@ function mesh(course) {
   return { position, faces: geometry.index.array, draw: setup({ geometry }) }
 }
 
+test('the rendered lip at Marteau matches the snow under the skis between vertices', () => {
+  const graph = network()
+  const course = openCourse(graph, terrain, 'hub/depart')
+  const { position, faces, draw } = mesh(course)
+  const [e, n] = graph.nodes.get('villeneuve/marteau-crossing').point
+  draw(e, n)
+  let shaped = false, gap = 0
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i], b = faces[i + 1], c = faces[i + 2]
+    if (Math.abs(position.getX(a) - e) > 24 || Math.abs(position.getZ(a) + n) > 24) continue
+    // At a triangle's centroid its rendered height is the mean of its three vertices.
+    const x = (position.getX(a) + position.getX(b) + position.getX(c)) / 3
+    const s = -(position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3
+    const snow = (position.getY(a) + position.getY(b) + position.getY(c)) / 3
+    if (Math.abs(snow - terrain.sample(x, s)) > 0.1) shaped = true
+    gap = Math.max(gap, Math.abs(snow - course.height(x, s)))
+  }
+  assert.ok(shaped, 'missing lip in the snow mesh')
+  assert.ok(gap < 0.06, 'rendered surface is ' + gap + ' m from ski contact')
+})
+
 test('the far mesh follows an unnamed ridge without splitting a shared edge twice', () => {
   // At this distance the mesh uses 64 m cells. The arête is halfway
   // between two grid lines at eastings 2,880 m and 2,944 m.

@@ -1,4 +1,5 @@
 import { clamp, dt } from '../courses.js'
+import { crossingSnow } from './crossings.js'
 import { textureAxis } from './landscape.js'
 import { skyline } from './peaks.js'
 import { depart, recordSnow } from './ski-day.js'
@@ -8,7 +9,7 @@ import { travelMap } from './teleport.js'
 // navigation and names. It never writes the skier's velocity at a junction.
 export function openCourse(network, grid, departure) {
   const { locate, edges, lifts } = network
-  const { sample } = grid
+  const { sample, crossesLip, canPop } = crossingSnow(network, grid.sample)
   const start = edges.get(departure)
   if (!start) throw Error('Unknown start ' + departure)
   const stations = []
@@ -31,7 +32,7 @@ export function openCourse(network, grid, departure) {
         const d = at.distance - at.edge.width / 2
         if (d < 7) return -clamp(0.55 - d / 12)
       }
-      return sample(e, n, true)
+      return grid.sample(e, n, true)
     },
   }
   let travel
@@ -98,6 +99,7 @@ export function openCourse(network, grid, departure) {
   }
   return {
     id: 'serre', network, terrain, departure, place, follow, boarding, approachStation, canDine, lunch, depth,
+    crossesLip, canPop,
     get travel() { return travel ??= travelMap(network, sample) },
     settings: { signs, resort: 'Serre Chevalier', country: 'France' },
     piste: r => edges.get(r.label)?.sign,

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { network, terrain } from './serre/data.js'
+import { network } from './serre/data.js'
 import { browserRide } from './serre/browser.js'
 import { treasures } from '../src/serre/adventure/trail.js'
-import { panorama } from '../src/serre/projection.js'
+import { teleportOnPiste } from './serre/map.js'
 
 const g = network()
 const basic = process.argv.includes('--basic')
@@ -12,31 +12,8 @@ const { page, url, read, controls, errors, shot, close } = await browserRide(fol
 const tick = (ms = 100) => page.clock.fastForward(ms)
 const press = key => page.keyboard.press(key)
 
-// Use the nearest selectable point about 46 m uphill. After zooming, project
-// again with the actual pan, since wheel coordinates round to whole pixels.
-async function approach({ edge, metre, sector }) {
-  await press('l')
-  await page.click('#map-teleport')
-  await page.click('#show-pistes')
-  await page.fill('#lift-search', edge.sign[1] + ' ' + g.catalog.sectors[sector])
-  const map = page.locator('#resort-map canvas')
-  const rect = await map.boundingBox()
-  const { e, n } = edge.at(4 + 8 * Math.max(0, Math.round((metre - 50) / 8)))
-  const [u, v] = panorama(e, n, terrain.sample(e, n))
-  await page.mouse.move(rect.x + u * rect.width, rect.y + v * rect.height)
-  await page.mouse.wheel(0, -900)
-  await page.waitForFunction(() => parseFloat(document.querySelector('#resort-map canvas').style.backgroundSize) === 800)
-  const [x, y] = await map.evaluate(el => [
-    parseFloat(el.style.backgroundPositionX) / el.clientWidth,
-    parseFloat(el.style.backgroundPositionY) / el.clientHeight,
-  ])
-  await page.mouse.click(Math.round(rect.x + (x + 8 * u) * rect.width), Math.round(rect.y + (y + 8 * v) * rect.height))
-  await tick()
-  assert(!await page.isVisible('#resort-map'), 'Could not select ' + edge.id)
-}
-
 async function collect(p) {
-  await approach(p)
+  await teleportOnPiste(page, p.edge, p.metre - 46)
   let near = Infinity, takeoff, jumped = false
   for (let frame = 0; frame < 180; frame++) {
     const r = await read(), dx = p.x - r.x, ds = p.s - r.s

@@ -86,7 +86,7 @@ test('every sector has passing riders, slow turns and friends waiting on a shoul
       assert.ok(moving.some(r => Math.abs(r.turn) > 0.25), sector + ' turns ' + ride)
     }
     for (const r of locals) {
-      assert.equal(r.y, terrain.sample(r.x, r.s))
+      assert.equal(r.y, course.terrain.sample(r.x, r.s))
       const here = graph.locate(r.x, r.s)
       assert.ok(here && here.distance <= here.edge.width / 2 + 0.5, r.line)
     }

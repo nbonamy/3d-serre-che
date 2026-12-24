@@ -194,7 +194,7 @@ function lipTiming(r, kickerOnly = false) {
 // the rider is lined up to clear a rock, log or block of ice.
 export function canPop(r) {
   if (r.air || r.speed <= 0) return false
-  if (lipTiming(r) > 0) return true
+  if (r.course.canPop?.(r) || lipTiming(r) > 0) return true
   const h = r.course.hazards[r.hazard]
   if (!h || h.top >= 5) return false
   const time = (h.s - r.s) / (r.speed * cos(r.heading))
@@ -601,8 +601,13 @@ function move(r, input) {
   // Cap the launch velocity on steep banks. Following the surface
   // up a cliff can raise the board much faster than the rider travels.
   const rise = Math.min(r.vy, r.speed * 0.42, 9.6)
-  let takeoff = !r.air && !contact && before > 0 && rise - down > 1.65
-  if (takeoff) {
+  const moving = !r.air && !contact && before > 0
+  let takeoff = moving && rise - down > 1.65
+  if (moving && r.course.crossesLip?.(r, prevX, prev)) {
+    // At speed a marked crest carries the skier's momentum even in a tuck.
+    r.vy = rise
+    takeoff = true
+  } else if (takeoff) {
     r.vy = rise
     if (park && r.course.jumps.some((j) => !j.roller && abs(r.s - j.s) < 0.4 && abs(r.x - j.x) < j.radius))
       r.vy = clamp(r.vy, Math.min(4.35, r.speed * 0.218), 5.2)

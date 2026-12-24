@@ -35,6 +35,26 @@ Switch to **Teleport** to move immediately. Lift dots now mark the upper exits. 
 
 Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets a new **R** recovery point. Only your rider moves in multiplayer. Each client builds the same list of valid destinations in survey order, including points spaced eight metres apart along named runs. The input carries a single index. Boarding and recovery remain separate actions.
 
+## Jumping a piste crossing
+
+In Villeneuve, press **L → Teleport → Pistes** and search for **Casse du Bœuf**. Zoom in on the lower black run beside the chairlift. Click the line about 120 m uphill of the last blue Marteau crossing, near 1,570 m elevation. Glide straight through. Press **R** to try again.
+
+At **45 km/h** or faster, crossing the downhill edge gives you air automatically, even in a tuck or a turn. Tap **Space** or release a held tuck just before the lip for extra height. To stay on the snow, slow down before the crossing or follow Marteau across the hillside.
+
+The [crossing profile](../../src/serre/crossings.js) uses the local slope, width and angle of both pistes. It models packed snow on top of the elevation survey. The skier, other riders and visible terrain all use that surface. The shared section farther up Marteau stays smooth.
+
+| Sector | Ride down | Cross at approximately |
+| --- | --- | --- |
+| Briançon | Grande Gargouille | Couloirs at 2,210 m |
+| Chantemerle | Draye | Trois Croix at 2,190 m |
+| Chantemerle | Pylônes | Trois Croix at 2,160 m, Lièvre Blanc at 1,930 m and Chêne at 1,880 m |
+| Chantemerle | Éduits | Celvan at 1,820 m |
+| Chantemerle | Luc Alphand | Briance at 1,700 m, 1,530 m and 1,370 m |
+| Villeneuve | Bez | Route Fréjus at 1,670 m |
+| Villeneuve | Casse du Bœuf | Marteau at 1,520 m |
+| Monêtier | Aya | Traverse Mioumiou at 1,790 m |
+| Monêtier | Corvaria | Route des Espagnols at 1,570 m |
+
 ## Tracking a ski day
 
 Pause to see time, distance, descent, unique pistes and total lift rides. Open **L** and switch on **Unvisited** to find fresh lines. The map counts distinct destinations in the current outing. Riding 100 continuous metres on a named piste marks it visited. Only boarding marks a lift. Taking it again adds a ride. Recovery, lunch and lift transfers add no distance or descent. Each new start begins a new log. The log stays in memory on this device.
@@ -112,6 +132,9 @@ npm run adventures:test -- --basic
 npm run adventures:test -- --webkit
 node tests/album.js
 node tests/treasures.js
+node tests/crossings.js
+node tests/crossings.js --basic --board
+node tests/crossings.js --basic --all
 npm run map:test
 npm run map:test -- --webkit --basic
 node tests/tour.js alphand
@@ -135,6 +158,8 @@ Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). 
 Use `npm run smoke -- --local-engine` to test the resolution controls against a sibling `../3d` checkout without changing the installed engine. Pause to choose **Auto**, **100%**, **85%**, **70%** or **50%**. The engine remembers the choice on this browser. Percentages scale the 3D scene relative to the device’s maximum render size. The HUD stays sharp.
 
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
+
+The crossing check selects both sides of the Pylônes and Casse du Bœuf crossings on the map. It measures airtime and clearance, then repeats Casse du Bœuf with different key presses. It checks the piste label, difficulty and rider orientation through touchdown. Add `--all` to ride both pistes at every shaped crossing using the arrow keys.
 
 The loop runs in a separate build on an ephemeral loopback port with read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
 
