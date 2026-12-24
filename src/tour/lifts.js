@@ -1,5 +1,6 @@
 import { aravetCabin, aravetTower, installation, terminal } from '../serre/terminals.js'
 import { groundLift } from '../serre/ground-lifts.js'
+import { partyAt, partyCount, passengers, seatWidth } from '../serre/lift-riders.js'
 import { Matrix4 } from 'three'
 
 const steel = [0.34, 0.4, 0.46, 9],
@@ -56,7 +57,7 @@ function pylon(b, h, gauge, large, close) {
 }
 
 function chair(b, near, seats) {
-  const width = seats * 0.565
+  const width = seats * seatWidth
   b.box(0, -1.36, 0, 0.118, 2.7, 0.15, steel)
   b.box(0, -2.61, 0, width + 0.13, 0.15, 0.15, dark)
   b.box(0, -3.75, 0.28, width, 0.63, 0.24, blue, 0, [-0.17, 0, 0])
@@ -69,10 +70,10 @@ function chair(b, near, seats) {
   b.box(0, -3.5, -0.51, width + 0.07, 0.072, 0.076, steel)
   b.box(0, -0.1, 0, 0.32, 0.27, 0.63, dark)
   for (let i = 0; i < seats; i++) {
-    const x = (i - (seats - 1) / 2) * 0.565
+    const x = (i - (seats - 1) / 2) * seatWidth
     b.box(x, -3.71, 0.13, 0.49, 0.5, 0.12, dark)
     if (i % 2 === 0) {
-      const centre = i < seats - 1 ? x + 0.282 : x
+      const centre = i < seats - 1 ? x + seatWidth / 2 : x
       b.box(centre, -4.06, -0.53, 0.049, 1.13, 0.052, steel)
       b.box(centre, -4.62, -0.54, i < seats - 1 ? 0.94 : 0.42, 0.06, 0.105, steel)
     }
@@ -192,10 +193,10 @@ export function spans(lift, ground) {
 }
 
 export function lifts(b, course, panel, night) {
-  const groups = () => ({
+  const nearby = {
     chair3: [], chair4: [], chair6: [], blue: [], red: [], egg: [], white: [], graphite: [], tram: [], bars: [], platters: [],
-  })
-  const fleet = groups()
+  }
+  const fleet = []
   const paints = { tram:red, red, white:snow, graphite:dark, blue }
   const ropes = []
   for (const lift of course.lifts) {
@@ -234,59 +235,86 @@ export function lifts(b, course, panel, night) {
     const pool = chair ? 'chair' + spec.seats : spec.colour ?? group
     ropes.push({
       length, count, line, group: pool, large,
+      uphill: chair ? Math.sign(points.at(-1).z - points[0].z) : 0,
+      offset: Math.round(length),
       speed: spec.colour === 'egg' ? 4 : surface ? 3.1 : large ? 8.2 : spec.type === 'fixed' ? 2.35 : chair ? 4.7 : 5.9,
       left: min(...east) - reach, right: max(...east) + reach,
       low: min(...north) - reach, high: max(...north) + reach,
     })
   }
-  for (const [group, items] of Object.entries(fleet)) {
+  for (const group of Object.keys(nearby)) {
     const lines = ropes.filter((r) => r.group === group)
+    if (!lines.length) continue
     const large = group === 'tram'
-    const size = min(
-      large ? 8 : group.startsWith('chair') ? 42 : group === 'platters' ? 42 : 22,
-      lines.reduce((sum, r) => sum + 2 * r.count, 0),
-    )
-    for (let i = 0; i < size; i++) {
+    const seats = group.startsWith('chair') ? Number(group.at(-1)) : 0
+    const limit = large ? 8 : seats || group === 'platters' ? 42 : 22
+    const size = min(limit, lines.reduce((sum, r) => sum + 2 * r.count, 0))
+    const items = [], occupied = []
+    function build(near, party) {
       const item = {}
       items.push(item)
       b.movable(item, () => {
         if (group === 'bars' || group === 'platters') tow(b, group === 'platters')
-        else if (group.startsWith('chair')) chair(b, i < 9, Number(group.at(-1)))
-        else if (group === 'egg') aravetCabin(b, i < 6)
-        else cabin(b, large, i < 6, paints[group])
+        else if (seats) {
+          chair(b, near, seats)
+          if (party) passengers(b, seats, party)
+        } else if (group === 'egg') aravetCabin(b, near)
+        else cabin(b, large, near, paints[group])
       })
+      return item
     }
+    for (let i = 0; i < size; i++) build(i < (seats ? 9 : 6))
+    // Alternate benches replace empty ones in the same nearest-chair budget.
+    // One copy per party covers a line, two cover adjacent lifts.
+    if (seats) {
+      for (let party = 1; party <= partyCount; party++) {
+        occupied[party] = Array.from({ length: min(2, lines.length) }, () => build(true, party))
+      }
+    }
+    fleet.push({ poses: nearby[group], items, occupied, size })
   }
   const matrix = new Matrix4()
   return (model, e, n, t) => {
-    const nearby = groups()
     for (const rope of ropes) {
       if (e < rope.left || e > rope.right || n < rope.low || n > rope.high) continue
       const { line, length, count, group, large, speed } = rope
+      // Cable cars shuttle in opposition. Detachable carriers circulate.
+      const shuttle = large ? abs(1 - (0.18 + t * speed / length) % 2) : 0
       for (const k of [-1, 1]) {
         let span = 0
+        const progress = 0.22 + k * t * speed * count / length
+        const passed = Math.floor(progress)
+        const fraction = progress - passed
         for (let i = 0; i < count; i++) {
-          // Cable cars shuttle in opposition. Detachable carriers circulate.
-          const phase = (0.18 + (t * speed) / length) % 2
           const d = large
-            ? length * (k === 1 ? abs(1 - phase) : 1 - abs(1 - phase))
-            : ((i + ((((0.22 + (k * t * speed * count) / length) % 1) + 1) % 1)) * length) / count
+            ? length * (k === 1 ? shuttle : 1 - shuttle)
+            : (i + fraction) * length / count
           while (span < line.length - 1 && line[span].start + line[span].d < d) span++
           const seg = line[span]
           const [x, y, z] = seg.point((d - seg.start) / seg.d, k)
           const distance = (x - e) ** 2 + (z + n) ** 2
           if (distance > (large ? 2800 : 580) ** 2) continue
-          nearby[group].push({ x, y, z, distance, angle: seg.angle + (k === 1 ? 0 : Math.PI) })
+          // Each departure shifts the chair indices by one. Subtract the
+          // shift to keep the passengers with their chair past the towers.
+          const party = k === rope.uphill && distance < 210 ** 2 ? partyAt(i - passed + rope.offset) : 0
+          nearby[group].push({ x, y, z, distance, angle: seg.angle + (k === 1 ? 0 : Math.PI), party })
         }
       }
     }
-    for (const [group, items] of Object.entries(fleet)) {
-      const poses = nearby[group].sort((a, b) => a.distance - b.distance)
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i],
-          p = poses[i]
+    for (const { poses, items, occupied, size } of fleet) {
+      poses.sort((a, b) => a.distance - b.distance)
+      let empty = 0
+      for (let i = 0; i < size && i < poses.length; i++) {
+        const p = poses[i]
+        const item = occupied[p.party]?.find(candidate => !candidate.pose) ?? items[empty++]
+        item.pose = p
+      }
+      poses.length = 0
+      for (const item of items) {
+        const p = item.pose
         if (!p && item.hidden) continue
         item.hidden = !p
+        item.pose = null
         if (p) matrix.makeRotationY(p.angle).setPosition(p.x, p.y, p.z)
         else matrix.makeTranslation(0, -500, 0)
         model.updateTransform(item, matrix)
