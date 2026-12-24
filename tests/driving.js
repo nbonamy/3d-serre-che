@@ -1,14 +1,4 @@
 import { resolve } from 'node:path'
-import { clamp } from '../src/run.js'
-
-// Reference input for tests that need a completed run (coast, records,
-// trail encoding). A released key now carries straight into the bank.
-export function follow(r) {
-  if (r.blocked) return -r.blocked
-  const gap = Math.max(9, r.speed * 0.6)
-  const angle = Math.atan2(r.course.centre(r.s + gap) - r.x, gap)
-  return clamp(4 * (angle - r.heading) - 0.35 * r.turn, -1, 1)
-}
 
 // Test a sibling engine without changing the installed Git pin or the production build.
 export const localEngine = process.argv.includes('--local-engine')

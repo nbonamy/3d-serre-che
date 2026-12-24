@@ -1,9 +1,9 @@
 import { Matrix4 } from 'three'
+import { skier } from '@nbonamy/3d-engine-snow/skier.js'
+import { snowboarder } from '@nbonamy/3d-engine-snow/snowboard.js'
+import { forearm, hinge, legSegment, pose, segment, upperArm, v } from '@nbonamy/3d-engine-snow/rig.js'
 import { guests } from './adventure/passport.js'
 import { costume } from './adventure/costumes.js'
-import { skier } from '../skier.js'
-import { snowboarder } from '../snowboard.js'
-import { forearm, hinge, legSegment, pose, segment, upperArm, v } from '../rig.js'
 
 const { sin, cos, PI } = Math
 const ink = [0.012, 0.02, 0.037, 8], slate = [0.047, 0.074, 0.105, 26], cream = [0.96, 0.93, 0.83, 9]

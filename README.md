@@ -23,7 +23,7 @@ For a [24 km round trip](docs/serre/README.md#crossing-all-four-sectors), start 
 
 ## Play locally
 
-Use Node.js 22.12+ and a WebGL 2 browser.
+Use Node.js 22.12+ and a WebGL 2 browser. `npm ci` installs both engines from their pinned GitHub revisions.
 
 ```sh
 npm ci
@@ -36,6 +36,6 @@ In **Freestyle**, a clean hop without a trick earns no points but keeps your com
 
 Run `npm test` for the simulation and data checks. Run `npm run build -- --base=./` and `npm run preview` to play the [production build](http://127.0.0.1:4198/).
 
-Based on [3D Snow](https://github.com/nbonamy/3d-snow) and [3D](https://github.com/nbonamy/3d). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
+Built with the [3D renderer](https://github.com/nbonamy/3d) and the [shared snow engine](docs/serre/README.md#shared-snow-engine). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
 
 [Resort data, shared crossings and integration checks](docs/serre/README.md)

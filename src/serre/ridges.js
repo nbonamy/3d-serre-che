@@ -1,6 +1,6 @@
 // Subdivide a distant triangle only where the measured ridge rises above
-// its edge. Both faces use the same vertex. Leave the two grid rims to
-// Snow's regular 2:1 stitching. Called only when a coarse grid scrolls.
+// its edge. Both faces use the same vertex. The snow engine stitches the
+// two grid rims at 2:1. Called only when a coarse grid scrolls.
 export function ridgeDetails(sample) {
   let edges
   function refine({ attributes, index }, project, cells, { base, first, step, extra }, u, v) {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Heat, winner, validSetup } from '../src/duel.js'
-import { advance, start, flat, launch } from './fixture.js'
+import { advance, dt, lane, start } from './fixture.js'
 
 const settings = { slope: 'alphand', ride: 'board', run: 'race', weather: 'sunny', night: false }
 function pair(ride = 'board', mode = 'race') {
@@ -239,8 +239,18 @@ test('the live gap compares times at the same distance, even when the network de
   assert.equal(heat.standings().rival, 64.492)
 })
 
+// Put both clients into the same flight before the first checkpoint.
+function airbornePair(ride) {
+  const course = { ...lane, height: () => 0 }
+  return [true, false].map((lead) => {
+    const heat = new Heat(lead, start('freestyle', course, ride))
+    for (const r of [heat.me, heat.other]) Object.assign(r, { air: dt, y: 3, vy: 23.6 })
+    return heat
+  })
+}
+
 test('a perfect guest landing counts once on both scoreboards after a checkpoint', () => {
-  const [host, guest] = pair('skis', 'freestyle')
+  const [host, guest] = airbornePair('skis')
   for (let tick = 6; tick <= 720 && !guest.me.award; tick += 6) {
     host.step(tick, straight)
     guest.step(tick, () => ({ spin: guest.me.spin < 0.47 ? 1 : 0 }))
@@ -258,11 +268,7 @@ test('a perfect guest landing counts once on both scoreboards after a checkpoint
 })
 
 test('a guest keeps both halves of a reversal across mid-jump checkpoints', () => {
-  const [host, guest] = [true, false].map((lead) => new Heat(lead, start('freestyle', flat)))
-  for (const heat of [host, guest]) {
-    launch(heat.me)
-    launch(heat.other)
-  }
+  const [host, guest] = airbornePair('board')
   let midair
   for (let tick = 6; tick < 1400 && !guest.me.award; tick += 6) {
     host.step(tick, straight)

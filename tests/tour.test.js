@@ -3,14 +3,15 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { decode, buildTour } from '../src/tour/course.js'
-import { advance, canPop, canTrick, clamp, coast, dt, progress, start } from '../src/run.js'
+import { advance, canPop, canTrick, clamp, coast, dt, progress, score, start } from '../src/run.js'
 import { recorder, validTrail } from '../src/arcade.js'
 import { ghostPose } from '../src/ghost.js'
 import { tour } from '../src/tour/index.js'
 import { createModelBuilder } from '@nbonamy/3d'
 import { lifts, spans } from '../src/tour/lifts.js'
 import { outcrops } from '../src/tour/rocks.js'
-import { relief } from '../src/tour/terrain.js'
+import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
+import { relief } from '@nbonamy/3d-engine-snow/terrain.js'
 
 const data = (id) =>
   decode(gunzipSync(readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))))
@@ -118,6 +119,36 @@ for (const settings of Object.values(tour)) {
   const { id, finish } = settings
   const grid = data(id)
   const c = buildTour(grid, 'freeride', settings)
+  test(id + ' grooming follows the surveyed bends and leaves both shoulders in powder', () => {
+    const piste = grooming(c, 'sunny')
+    for (let s = 0; s < finish; s += 27) {
+      const centre = c.centre(s)
+      assert.ok(piste.contains(centre, s), 'missing pass at ' + s)
+      for (const side of [-1, 1]) {
+        assert.ok(piste.contains(centre + side * 0.78 * c.width(s), s), 'missing pass at ' + s)
+        assert.ok(!piste.contains(centre + side * (c.width(s) + 2), s), 'groomed shoulder at ' + s)
+      }
+    }
+  })
+
+  test(id + ' lets every ride rejoin the marked piste from each shortcut', () => {
+    for (const [, s, , extra] of settings.cuts) {
+      const side = Math.sign(extra)
+      assert.ok(c.width(s, side) > c.width(s) + 3, 'closed shortcut at ' + s)
+      for (const ride of ['board', 'skis', 'sled']) {
+        const r = start('freeride', c, ride)
+        const x = c.centre(s) + side * (c.width(s) + 1.5)
+        const heading = -side * 0.68
+        const y = c.height(x, s)
+        Object.assign(r, { x, s, y, heading, board: heading, speed: 15 })
+        r.vy = (c.height(x + Math.sin(heading) * 0.1, s + Math.cos(heading) * 0.1) - y) * r.speed * 10
+        for (let i = 0; i < 0.5 / dt; i++) advance(r, {})
+        assert.equal(r.blocked, 0)
+        assert.ok(Math.abs(r.x - c.centre(r.s)) < c.width(r.s), ride + ' blocked at ' + s)
+      }
+    }
+  })
+
   test(id + ' follows its elevation grid and keeps the lift carriers off the snow', () => {
     assert.equal(grid.id, id)
     assert.equal(finish, grid.finish)
@@ -199,8 +230,13 @@ for (const settings of Object.values(tour)) {
         }
         if (mode === 'freestyle') assert.ok(ramp === kickers.length && inReach, ride + ' missed the park')
         if (mode === 'race') assert.ok(r.hits >= r.next * 0.25, ride + ' missed most gates')
+        if (mode === 'freeride') assert.equal(score(r), r.time)
+        if (mode === 'freestyle') assert.equal(score(r), r.points)
         const end = r.time
+        const result = score(r)
+        advance(r, { turn: 1 })
         for (let i = 0; i < 800; i++) coast(r)
+        assert.equal(score(r), result)
         assert.equal(r.time, end)
         assert.equal(r.speed, 0)
         assert.ok(Number.isFinite(r.y))

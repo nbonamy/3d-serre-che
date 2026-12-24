@@ -1,12 +1,12 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three'
 import { createModelBuilder } from '@nbonamy/3d'
+import { terrainEnd } from '@nbonamy/3d-engine-snow/terrain.js'
 import { forest, patches, clearings } from '../tour/forest.js'
 import { hideout } from './adventure/hideouts.js'
 import { treasures } from './adventure/trail.js'
-import { terrainEnd } from '../tour/terrain.js'
 
 // Keep the nearby trees, piste furniture and buildings in a fixed region of
-// Snow's shared geometry. Rolling into another sector changes no physics,
+// the shared terrain mesh. Rolling into another sector changes no physics,
 // renderer, or terrain object. The rider and moving carriers follow this region.
 const span = 192
 const maxVertices = 220000

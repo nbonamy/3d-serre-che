@@ -1,6 +1,6 @@
 # Serre Chevalier sector guide
 
-The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use Snow’s 120 Hz physics.
+The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use the shared snow engine’s 120 Hz physics.
 
 ## Piste traffic
 
@@ -159,7 +159,7 @@ Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). 
 
 Use `npm run smoke -- --local-engine` to test the resolution controls against a sibling `../3d` checkout without changing the installed engine. Pause to choose **Auto**, **100%**, **85%**, **70%** or **50%**. The engine remembers the choice on this browser. Percentages scale the 3D scene relative to the device’s maximum render size. The HUD stays sharp.
 
-Run the audio checks after building. They steer skis and a snowboard on Rouge Yret, measure turn sounds separately from wind, and check stereo panning, mute, pause and Passport. An MP3 request fails the test.
+Run the audio checks after building. They verify audible output through turns on Rouge Yret with skis and a snowboard. They also check that the mute key, sound button, Passport and pause menu silence and restore the game. The snow engine tests the mix and stereo panning.
 
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
 
@@ -181,16 +181,20 @@ Vite forwards `/api/analytics.js` and `/api/analytics` to the local games server
 
 A sector test can import `{ network, survey, terrain, catalog }` from `../data.js` and call `network(['briancon'])`. Only the chosen sector and foundation load. The isolated validator treats the shared crossings as entry and return points. Full integration starts only at the Serre Chevalier summit. Validation checks adjacency, provenance, coverage with `--full`, shared station tolerances, coordinates, approaches, climbs and reachability in both directions.
 
-## Sources and sync
+## Sources
 
 The [operator](https://www.serre-chevalier.com/fr/domaine-skiable/infos-pratiques) lists 82 pistes and 58 lifts. The [inventory](inventory.md) accounts for all of them. The 82 bulletin pistes are in `catalog.pistes`. Additional routes labelled on the printed winter plan are in `catalog.mapPistes`. The game uses `network.pistes` for their combined labels. See the [Chantemerle guide](chantemerle/README.md) for the reconstruction of Mur Chevalier and [credits](../../public/serre/credits.html) for the downloadable data.
 
 Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio, Shapely 2 and requests. With the two source GeoJSON gzip files in `.check/tour/`, run `python tools/serre/survey.py`, `python tools/serre/valley.py` and `python tools/serre/terrain.py` from the root to rebuild the normalized survey, [valley buildings and winter surface](scenery.md#the-guisane-valley). Cache files and operator artwork stay out of Git. The resulting build contains all riding assets.
 
-`origin/main` is Serre Che. The fetch-only remote `upstream/main` tracks [Alpenglow (3D Snow)](https://github.com/nbonamy/3d-snow) from `6fe25b8e04f7160d629368d3a8abfe5c4510c9b5`.
+## Shared snow engine
 
-The [generic 3D engine](https://github.com/nbonamy/3d) supports both games. Snow owns ski physics, snow rendering and the Alpenglow game. This fork inherits the ski engine and supplies the Serre Che maps, course data and gameplay in `src/serre/`.
+Serre Che tracks `origin/main`. It shares [the snow engine](https://github.com/nbonamy/3d-engine-snow) with Alpenglow. Use the public `.js` exports listed in `node_modules/@nbonamy/3d-engine-snow/API.md` for physics, equipment, animation, snow rendering, camera and audio.
 
-Ask the Snow maintainer to implement and test shared ski engine changes in Alpenglow first. Describe Serre Che requirements up front, such as skiing in any direction. Bring the shared modules and tests into the fork unchanged. Use course data for resort-specific values. For example, Explore reports the local snow depth and an unbounded course width. Snow decides how much drag to apply.
+The game supplies the terrain sample, piste network and snow depth. The engine moves the rider at 120 Hz. [Run logic](../../src/run.js) handles lift exits, recovery, lunch, gates and timing. [The view](../../src/view.js) adds resort scenery, the crowd, panorama and photo controls.
 
-Run `git fetch upstream`, then review `git log --oneline HEAD..upstream/main` and `git diff HEAD...upstream/main`. Integrate only the relevant changes, preserving the shared file layout, Serre Che features and GitHub engine pin. Leave out other mountain packs and external arcade configuration. After syncing, compare the shared files with the source revision and repeat the simulation, browser and full-network checks above.
+Keep unit tests for shared mechanics in the snow engine. Test Serre Che rules and course interactions here, including rejoining Luc Alphand from each shortcut, boarding lifts, saving replays and riding with a partner.
+
+`npm ci` installs the snow engine and [generic renderer](https://github.com/nbonamy/3d) at the GitHub revisions pinned in both manifests. To work on the engines alongside the game, check them out at `../3d-engine-snow` and `../3d`, then run `npm run engine:local` after installing. This links both checkouts without changing the manifests. Run `npm ci` to restore the pins. Restart Vite after either switch.
+
+Build with `npm run build -- --base=./`. Compare the `snow-engine` meta tag in `dist/index.html` across builds to verify that they use the same snow sources. After an engine update, run the [simulation and browser checks](#commands), including the loop, audio, records and multiplayer.

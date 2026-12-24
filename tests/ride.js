@@ -431,6 +431,7 @@ try {
   page = await browser.newPage()
   const events = await watch(page)
   await page.goto(url)
+  assert.match(await page.getAttribute('meta[name="snow-engine"]', 'content'), /^[0-9a-f]{16}$/)
   await landing(page)
   await explore(page, events)
   await page.close()

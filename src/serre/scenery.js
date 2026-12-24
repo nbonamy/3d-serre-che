@@ -133,14 +133,3 @@ function safetyNet(b, line) {
     b.emit(mesh,[1.34,0.043,0.012,8])
   })
 }
-
-// The same centre lines grade the snow and determine where tracks cut into it.
-export function networkGrooming(network, surface) {
-  function map(e, n, mask, uv, index) {
-    const hit = network.locate(e, n)
-    if (!hit) return false
-    uv?.setXY(index, 0.5 + hit.offset / 15.36, Math.hypot(e, n) / 38.4)
-    return hit.distance < hit.edge.width / 2
-  }
-  return { surface, map, contains: map }
-}

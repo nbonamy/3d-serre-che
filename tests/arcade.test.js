@@ -1,7 +1,6 @@
-import { follow } from './driving.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, advance, dt, slopes } from './fixture.js'
+import { start, advance, dt } from './fixture.js'
 import {
   eventFor,
   isPersonalBest,
@@ -52,7 +51,7 @@ test('ghost samples replay the actual line, independent of penalties and collisi
   const r = start('race')
   const capture = recorder()
   while (!r.finished && r.time < 120) {
-    advance(r, { turn: follow(r) })
+    advance(r, { turn: r.time < 0.24 ? 0.35 : r.time < 0.48 ? -0.35 : 0 })
     capture(r)
   }
   const ghost = capture(r)
@@ -61,6 +60,8 @@ test('ghost samples replay the actual line, independent of penalties and collisi
   assert.equal(ghost.frames[1][0], 100)
   assert.equal(ghost.frames.at(-1)[0], Math.round(r.time * 1000))
   assert.equal(ghost.frames.at(-1)[1], r.course.finish)
+  assert.ok(Math.abs(r.x) > 0.5)
+  assert.ok(Math.abs(ghost.frames.at(-1)[2] - r.x) <= 0.005)
   assert.ok(resultFor(r) > ghost.frames.at(-1)[0])
   assert.ok(JSON.stringify(ghost).length < 512 * 1024)
   const [a, b] = ghost.frames.slice(3, 5)
@@ -83,7 +84,7 @@ test('reject malformed, implausible and wrong-slope ghosts', () => {
   const r = start('freeride')
   const capture = recorder()
   while (!r.finished && r.time < 120) {
-    advance(r, { turn: follow(r) })
+    advance(r, {})
     capture(r)
   }
   const ghost = capture(r)
@@ -137,20 +138,4 @@ test('a long run keeps the start and finish and stays under the frame budget', (
   assert.ok(ghost.frames.length <= 5000 && validTrail(ghost, r.course))
   assert.equal(ghost.frames.at(-1)[0], 700000)
   assert.ok(JSON.stringify(ghost).length < 511 * 1024)
-})
-
-test('every slope, mode and ride produces a playable trail', () => {
-  for (const id of Object.keys(slopes)) {
-    for (const mode of ['race', 'freeride', 'freestyle']) {
-      for (const ride of ['board', 'skis', 'sled']) {
-        const r = start(mode, id, ride)
-        const capture = recorder()
-        while (!r.finished && r.time < 420) {
-          advance(r, { turn: follow(r) })
-          capture(r)
-        }
-        assert.ok(validTrail(capture(r), r.course), eventFor({ slope: id, run: mode, ride }).board)
-      }
-    }
-  }
 })

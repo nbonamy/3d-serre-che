@@ -4,7 +4,7 @@ import { BufferAttribute } from 'three'
 import { network, terrain } from './data.js'
 import { openCourse } from '../../src/serre/course.js'
 import { skyline, visiblePeaks } from '../../src/serre/peaks.js'
-import { relief, terrainEnd } from '../../src/tour/terrain.js'
+import { relief, terrainEnd } from '@nbonamy/3d-engine-snow/terrain.js'
 
 // Capture the actual moving terrain without player geometry or a GPU.
 function mesh(course) {

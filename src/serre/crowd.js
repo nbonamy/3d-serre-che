@@ -1,5 +1,5 @@
+import { powder, track } from '@nbonamy/3d-engine-snow/spray.js'
 import { clamp } from '../courses.js'
-import { powder, track } from '../spray.js'
 import { traffic } from './traffic.js'
 import { guests } from './adventure/passport.js'
 import { visitor } from './visitors.js'

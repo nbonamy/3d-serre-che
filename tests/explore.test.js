@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
 import { start, advance, dt } from '../src/run.js'
 import { openCourse } from '../src/serre/course.js'
 import { network, terrain } from './serre/data.js'
@@ -7,6 +8,20 @@ import { network, terrain } from './serre/data.js'
 const graph = network([])
 const course = openCourse(graph, terrain, 'hub/depart')
 const skier = () => start('explore', course, 'skis')
+
+test('Explore grooming follows Draye and leaves both shoulders in powder', () => {
+  const edge = graph.edges.get('hub/draye-middle')
+  const { e, n, bearing } = edge.at(edge.length / 2)
+  const piste = grooming(course, 'sunny')
+  assert.ok(piste.contains(e, n))
+  for (const side of [-1, 1]) {
+    const offset = side * (edge.width / 2 + 3)
+    const x = e + offset * Math.cos(bearing)
+    const s = n - offset * Math.sin(bearing)
+    assert.ok(!piste.contains(x, s))
+    assert.ok(course.depth(x, s) > course.depth(e, n))
+  }
+})
 
 test('a skier can turn through south in this world without snapping onto a route', () => {
   const r = skier()

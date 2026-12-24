@@ -25,7 +25,7 @@ export function skyline(sample) {
   return { peaks, crests, pinAt, ridges: ridgeDetails(sample) }
 }
 
-// Anchor the coarser rings of Snow's terrain to measured crest samples.
+// Anchor the coarser terrain rings to measured crest samples.
 // At an outer seam we share even vertices with the next ring and split
 // its edge for each odd vertex. The skier's ground grid is unchanged.
 export function crestVertices(peaks, { x, y, step }, cells, pins) {

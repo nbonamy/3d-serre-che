@@ -1,7 +1,7 @@
+import { relief } from '@nbonamy/3d-engine-snow/terrain.js'
 import { townscape } from '../serre/valley.js'
 import { scenery } from '../serre/decor.js'
 import { sceneryTiles } from '../serre/tiles.js'
-import { relief } from './terrain.js'
 import { outcrops } from './rocks.js'
 import { forest } from './forest.js'
 import { village } from './village.js'
