@@ -31,7 +31,7 @@ async function cross(id, approach, action = 'coast') {
   const [e, n] = crossing.point
   const heading = exit.at(0).bearing
   const runout = steer ? 35 : edge.sign[2] === 'black' ? 50 : 20
-  const held = { carve: 'ArrowLeft', brake: 'ArrowDown', tuck: 'ArrowUp' }[action]
+  let held = { carve: 'ArrowLeft', brake: 'ArrowDown', tuck: 'ArrowUp' }[action]
   let nearest = Infinity, air = 0, height = 0, takeoff, landing, speed, popped = false
   for (let frame = 0; frame < 360; frame++) {
     if (steer) await controls({ turn: steer(p).turn })
@@ -59,6 +59,11 @@ async function cross(id, approach, action = 'coast') {
     }
     if (p.air) {
       assert.equal(landing, undefined, 'unexpected second jump')
+      // Start tucking on the way down, after the window for a flip.
+      if (action === 'landing' && !held && height >= 1 && p.y - p.snow < 1) {
+        held = ride === 'board' ? 'w' : 'ArrowUp'
+        await page.keyboard.down(held)
+      }
       if (takeoff == null) speed = p.speed * 3.6
       takeoff ??= d
       air = Math.max(air, p.air)
@@ -66,10 +71,15 @@ async function cross(id, approach, action = 'coast') {
       if (p.air >= 0.35 && p.air < 0.4) await shot(name + '-' + action)
     } else if (takeoff != null && landing == null) {
       landing = d
+      if (action === 'landing') {
+        assert.ok(p.tuck > 0, 'the rider should already be tucked at contact')
+        assert.equal(await page.textContent('#jump'), 'Tuck')
+      }
       if (held) await page.keyboard.up(held)
     }
     if (d > runout) {
       if (steer) await controls({})
+      if (action === 'landing') assert.equal(await page.textContent('#jump'), 'Jump')
       assert.equal(p.line, exit.id)
       assert.equal(p.y, p.snow)
       assert.ok(nearest < 6, 'missed crossing')
@@ -97,7 +107,7 @@ try {
   const downhill = await cross(black, 120)
   assert.ok(downhill.air >= 0.15 && downhill.height > 0.1, 'no airtime on the black piste')
   assert.ok(Math.abs(downhill.takeoff) < 25 && downhill.landing > downhill.takeoff, 'jump outside crossing')
-  for (const action of ['tuck', 'brake', 'carve']) {
+  for (const action of ['tuck', 'brake', 'carve', 'landing']) {
     const flight = await cross(black, 120, action)
     assert.ok(flight.air >= 0.4, action + ' through the lip should still give air')
   }

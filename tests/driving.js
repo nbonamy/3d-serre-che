@@ -21,6 +21,7 @@ export const driverBuild = {
           snow: r.course.height(r.x, r.s), exit: r.exit, labelled: r.label,
           air: r.air, offset: r.course.centre(r.s + 13) - r.x,
           speed: r.speed, heading: r.heading, turn: r.turn, blocked: r.blocked,
+          tuck: r.tuck, braking: r.braking,
           spin: r.spin, flip: r.flip, stumble: r.stumble
         })
       `

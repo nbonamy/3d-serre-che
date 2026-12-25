@@ -374,17 +374,19 @@ async function park(page) {
       ) break
     }
     assert.equal(await page.textContent('#jump'), 'Release')
+    // Hold Shift on the approach. The grab should count as part of this
+    // Luc Alphand combo without a second keydown in the air.
+    if (grab) await page.keyboard.down('ShiftRight')
     await release()
     for (let i = 0; i < 40 && (await page.isHidden('#spin')); i++) await tick()
     assert.ok(await page.isVisible('#spin'))
     await hold('#spin')
-    if (grab) await page.keyboard.down('g')
     for (let i = 0; i < 25; i++) {
       await tick()
       if (parseInt(await page.textContent('#move')) >= 160) break
     }
     await release()
-    if (grab) await page.keyboard.up('g')
+    if (grab) await page.keyboard.up('ShiftRight')
     for (let i = 0; i < 50 && (await page.evaluate(() => window.readLine().air)) > 0; i++) await tick()
   }
   await spin(210)

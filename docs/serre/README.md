@@ -175,7 +175,7 @@ The treasure check uses map clicks to start uphill from each discovery. It steer
 
 The side hit check selects a point uphill of each bank on the map, carves through powder with the arrow keys and verifies the automatic jump, landing, progress notification and saved badge after reload.
 
-The crossing check selects both sides of the Pylônes and Casse du Bœuf crossings on the map. It measures airtime and clearance, then repeats Casse du Bœuf with different key presses. It checks the piste label, difficulty and rider orientation through touchdown. Add `--all` to ride both pistes at every shaped crossing using the arrow keys.
+The crossing check selects both sides of the Pylônes and Casse du Bœuf crossings on the map. It measures airtime and clearance, then repeats Casse du Bœuf with different key presses. It checks the piste label, difficulty and rider orientation through touchdown. Holding **↑** on skis or **W** on a snowboard just before landing must keep the rider tucked through contact. Releasing the key must leave the rider on the snow. Add `--all` to ride both pistes at every shaped crossing using the arrow keys.
 
 The loop runs in a separate build on an ephemeral loopback port with read-only pose observation. Playwright steers, brakes and boards with real controls. It checks both branches, travel continuity, HUD text, grade, correct station, exit and return. Screenshots go to `.check/loop/` or `.check/loop-basic/`.
 
@@ -203,7 +203,7 @@ Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio, Shapely 2 and reque
 
 Serre Che tracks `origin/main`. It shares [the snow engine](https://github.com/nbonamy/3d-engine-snow) with Alpenglow. Use the public `.js` exports listed in `node_modules/@nbonamy/3d-engine-snow/API.md` for physics, equipment, animation, snow rendering, camera and audio.
 
-The game supplies the terrain sample, piste network and snow depth. The engine moves the rider at 120 Hz. [Run logic](../../src/run.js) handles lift exits, recovery, lunch, gates and timing. [The view](../../src/view.js) adds resort scenery, the crowd, panorama and photo controls.
+The game supplies the terrain sample, piste network and snow depth. The engine moves the rider at 120 Hz. [The game loop](../../src/main.js) reads keyboard and touch input from the engine’s `rideControls` each tick and adds resort actions and menu braking. [Run logic](../../src/run.js) handles lift exits, recovery, lunch, gates and timing. [The view](../../src/view.js) adds resort scenery, the crowd, panorama and photo controls.
 
 Keep unit tests for shared mechanics in the snow engine. Test Serre Che rules and course interactions here, including rejoining Luc Alphand from each shortcut, boarding lifts, saving replays and riding with a partner.
 

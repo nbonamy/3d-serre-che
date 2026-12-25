@@ -12,7 +12,6 @@ import {
   coast,
   dt,
   clamp,
-  canPop,
   canTrick,
   airLabel,
   hasRotation,
@@ -30,6 +29,7 @@ import { Heat, latePointsPerSecond, winner } from './duel.js'
 import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { sound } from '@nbonamy/3d-engine-snow/audio.js'
+import { rideControls } from '@nbonamy/3d-engine-snow/controls.js'
 import { scoreSnow } from './score-snow.js'
 import { collection } from './serre/adventure/collection.js'
 import { panorama } from './serre/lookout.js'
@@ -40,30 +40,19 @@ import { pisteDisplay } from './tour/piste.js'
 
 const $ = (selector) => document.querySelector(selector)
 const trackRun = trackRuns('serre-che')
-const body = document.body,
-  audio = sound(),
-  keys = new Set(),
-  grabShifts = new Set()
+const body = document.body
+const audio = sound()
 let r,
   capture = recorder(),
   match,
   finish,
   draw,
   pairView = false,
-  grab = false,
   state = 'welcome',
-  pointer,
-  preload,
-  groundSpin = 0,
-  groundFlip = 0,
-  spinFinger,
-  soloShift,
-  switchStance = false,
   lift = 0,
   teleport = 0,
   dine = false,
   recover = false,
-  jump = false,
   accumulator = 0,
   elapsed = 0,
   last = 0
@@ -76,6 +65,7 @@ const clock = (t, digits = 2) => {
 }
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
+const controls = rideControls({ rider: () => r, active })
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
 const callout = $('#callout')
@@ -149,20 +139,14 @@ function change(next) {
   $('#go span').textContent = state === 'finished' ? 'Ride again' : state === 'paused' ? 'Resume' : 'Drop in'
 }
 function clearControls() {
-  keys.clear()
-  grabShifts.clear()
-  pointer = null
-  preload = null
-  groundSpin = groundFlip = 0
-  spinFinger = null
-  soloShift = null
-  switchStance = false
-  jump = false
+  controls.clear()
+  clearActions()
+}
+function clearActions() {
   lift = 0
   teleport = 0
   dine = false
   recover = false
-  grab = false
 }
 function pause() {
   if (match) match.pause()
@@ -194,16 +178,16 @@ function updateStats() {
   else drawRoute(r)
   showPiste(r)
   const clear = canTrick(r)
-  $('#grab').disabled = !clear && !r.grabbing
-  const ready = preload && r.time >= preload.readyAt && canPop(r)
+  const { tucking, ready, spinHeld, grabHeld } = controls.status()
+  grabButton.disabled = !clear && !r.grabbing && !grabHeld
   const gasOff = coasting(r)
   const tuckLabel = gasOff ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
-  spinButton.hidden = !clear && spinFinger == null
+  spinButton.hidden = !clear && !spinHeld
   const stance = gasOff ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
   const rotating = r.air && (r.spinInput || r.flipInput || hasRotation(r))
   $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
-  if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
+  if (tucking) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = tuckLabel
   else jumpButton.textContent = gasOff ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
   const move = $('#move')
@@ -317,51 +301,13 @@ $('#guide').onclick = () => guide.open()
 $('#peaks').onclick = () => lookout.open(current)
 $('#photo-button').onclick = () => lookout.open(current, true)
 $('#audio').onclick = mute
-// Track the originating key or finger. A button already held across a
-// natural takeoff must never turn its release into an accidental spin.
-function pressJump(id) {
-  if (!active() || preload != null) return
-  preload = { id, startedAt: r.time, readyAt: r.time + (r.air ? 0.25 : 0) }
-}
-function releaseJump(id) {
-  if (preload?.id !== id) return
-  const tap = r.time - preload.startedAt <= 0.22
-  if (active() && !r.air && r.time >= preload.readyAt) jump = tap || canPop(r)
-  preload = null
-}
 const touch = matchMedia('(pointer: coarse)')
 const spinButton = $('#spin')
-spinButton.onpointerdown = (e) => {
-  if (!active() || spinFinger != null) return
-  spinButton.setPointerCapture(e.pointerId)
-  spinFinger = e.pointerId
-}
-spinButton.onlostpointercapture = (e) => {
-  if (spinFinger === e.pointerId) spinFinger = null
-}
 const jumpButton = $('#jump')
-jumpButton.onpointerdown = (e) => {
-  jumpButton.setPointerCapture(e.pointerId)
-  pressJump(e.pointerId)
-}
-jumpButton.onpointerup = (e) => releaseJump(e.pointerId)
-jumpButton.onlostpointercapture = (e) => {
-  if (preload?.id === e.pointerId) preload = null
-}
-$('#grab').onpointerdown = (e) => {
-  grab = true
-  e.currentTarget.setPointerCapture(e.pointerId)
-}
-$('#grab').onlostpointercapture = () => {
-  grab = false
-}
-const held = (...codes) => codes.some((c) => keys.has(c))
-// Decide on release so pressing Shift before a direction still starts a drift.
-addEventListener('pointerdown', () => {
-  soloShift = null
-})
+const grabButton = $('#grab')
+addEventListener('pointerdown', () => controls.cancelSwitch())
 addEventListener('keydown', (e) => {
-  if (!e.repeat) soloShift = null
+  if (!e.repeat) controls.cancelSwitch()
   if (state === 'paused' && e.target instanceof HTMLSelectElement && e.code !== 'Escape' && e.code !== 'KeyP') return
   if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
       !e.target.closest?.('input,textarea') && !r?.dining && !lookout.isOpen() && !guide.isOpen() &&
@@ -374,13 +320,7 @@ addEventListener('keydown', (e) => {
   if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
-  if (active()) {
-    if (c === 'ShiftLeft' || c === 'ShiftRight') {
-      if (r.air) grabShifts.add(c)
-      else if (!keys.size && !pointer && !preload) soloShift = c
-    }
-    keys.add(c)
-  }
+  if (active()) controls.keyDown(c)
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return restart()
@@ -398,26 +338,15 @@ addEventListener('keydown', (e) => {
     if (c === 'Enter') ride()
     return
   }
-  // Read held directions at each physics tick, across takeoff and landing.
-  const forward = c === 'KeyW' || c === 'ArrowUp'
   if (
     !active() &&
     ['Enter', 'Space', 'ArrowUp', 'KeyW', 'ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(c)
   ) {
     ride()
-    keys.add(c)
-  } else if (active() && (c === 'Space' || (forward && !r.air))) pressJump(c)
-})
-addEventListener('keyup', (e) => {
-  if (e.code === soloShift) {
-    // Two taps between frames cancel each other.
-    if (active() && !r.air) switchStance = !switchStance
-    soloShift = null
+    controls.keyDown(c, { resume: true })
   }
-  keys.delete(e.code)
-  grabShifts.delete(e.code)
-  releaseJump(e.code)
 })
+addEventListener('keyup', (e) => controls.keyUp(e.code))
 addEventListener('blur', () => {
   if (match) clearControls()
   else if (active() && !r.dining) change('paused')
@@ -426,34 +355,15 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !r?.dining && (active() || state === 'countdown')) pause()
 })
 const canvas = $('canvas')
-canvas.onpointerdown = (e) => {
-  if (state === 'loading' || pointer || (match && !active())) return
-  if (!active()) ride()
-  if (!active()) return
-  canvas.setPointerCapture(e.pointerId)
-  pointer = {
-    id: e.pointerId,
-    x: e.clientX,
-    y: e.clientY,
-    spin: 0,
-    flip: 0,
-    turn: 0,
-    brake: false,
-  }
-}
-canvas.onpointermove = (e) => {
-  if (pointer?.id !== e.pointerId) return
-  const dx = e.clientX - pointer.x
-  const dy = e.clientY - pointer.y
-  pointer.turn = clamp(dx / Math.min(96, innerWidth * 0.19), -1, 1)
-  pointer.brake = dy > 55
-  // Return to the touch origin or lift the finger to stop rotating.
-  pointer.spin = Math.abs(dx) >= 28 ? Math.sign(dx) : 0
-  pointer.flip = Math.abs(dy) >= 32 ? -Math.sign(dy) : 0
-}
-canvas.onlostpointercapture = (e) => {
-  if (pointer?.id === e.pointerId) pointer = null
-}
+controls.bindTouch({
+  canvas,
+  jump: jumpButton,
+  grab: grabButton,
+  spin: spinButton,
+  start: () => {
+    if (state !== 'loading' && !match) ride()
+  },
+})
 
 let load
 const loading = $('#load-progress')
@@ -731,7 +641,7 @@ async function loadRun(session) {
     body.dataset.ride = equipment
     const sled = equipment === 'sled'
     $('main .steer').textContent = sled ? 'Steer' : 'Carve'
-    $('#grab').textContent = sled ? 'Hands off' : 'Grab'
+    grabButton.textContent = sled ? 'Hands off' : 'Grab'
     $('.grab-hint i').textContent = sled ? 'No-hander' : 'Grab'
     $('main .keys i').textContent = sled
       ? 'Tap to hop · Hold for throttle'
@@ -773,48 +683,18 @@ async function loadRun(session) {
   }
 }
 function readControls() {
-  const back = held('ArrowDown', 'KeyS')
-  const heldSpin = Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
-  const heldFlip = Number(held('ArrowUp', 'KeyW')) - Number(back)
-  const spin = heldSpin || pointer?.spin || 0
-  const flip = heldFlip || pointer?.flip || 0
-  // Carry a carve, brake or tuck through an automatic takeoff. Only a
-  // fresh direction in the air should turn it into a spin or a flip.
-  if (!r.air) {
-    groundSpin = r.course.network && !jump ? spin : 0
-    groundFlip = r.course.network && !jump ? flip : 0
-  } else {
-    if (spin !== groundSpin) groundSpin = 0
-    if (flip !== groundFlip) groundFlip = 0
-  }
-  return {
-    turn: pointer?.turn ?? heldSpin,
-    spin: (r.air && groundSpin ? 0 : spin) || Number(held('KeyX') || spinFinger != null),
-    flip: r.air && groundFlip ? 0 : flip,
-    brake: (back || !!pointer?.brake || lookout.isOpen() || guide.isOpen() || passport.isOpen()) && !r.air,
-    jump,
-    lift,
-    teleport,
-    dine,
-    recover,
-    switchStance,
-    tuck: preload != null,
-    drift: held('ShiftLeft', 'ShiftRight'),
-    grab: grab || held('KeyG') || grabShifts.size > 0,
-  }
+  const input = controls.read()
+  // Other players can keep riding while a local Explore panel is open.
+  if (!r.air && (lookout.isOpen() || guide.isOpen() || passport.isOpen())) input.brake = true
+  input.lift = lift
+  input.teleport = teleport
+  input.dine = dine
+  input.recover = recover
+  return input
 }
 function afterTick() {
-  // Keep the hold through natural air. Give the rider a moment to
-  // stand up on landing without springing straight back off the snow.
-  if (preload && r.air) preload.readyAt = r.time + 0.25
-  if (r.air) soloShift = null
-  if (!r.air && grabShifts.size) grabShifts.clear()
-  switchStance = false
-  jump = false
-  lift = 0
-  teleport = 0
-  dine = false
-  recover = false
+  controls.afterTick()
+  clearActions()
 }
 function run() {
   function frame(now) {
@@ -824,7 +704,7 @@ function run() {
     // Keep the frame clock current while the map pauses a solo ride.
     const menu = guide.isOpen() || passport.isOpen()
     if (menu && !match) return requestAnimationFrame(frame)
-    const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
+    const brake = controls.braking()
     const camera = lookout.isOpen() ? lookout : null
     if (camera && !match) {
       audio.silence()

@@ -116,6 +116,7 @@ async function pair(staticCopy = false) {
       await shot(guest, 'other-lift')
       await guest.keyboard.press('l')
       await guest.waitForSelector('#resort-map[open]')
+      await guest.waitForFunction(() => window.readLine().braking > 0.5)
       await guest.waitForFunction(() => {
         for (const selector of ['#route-map', '#resort-map canvas']) {
           const canvas = document.querySelector(selector)
@@ -147,6 +148,7 @@ async function pair(staticCopy = false) {
       const before = await read(host)
       await guest.keyboard.press('c')
       await guest.waitForSelector('#lookout.photograph[open]')
+      await guest.waitForFunction(() => window.readLine().braking > 0.5)
       await guest.keyboard.press('Space')
       await guest.waitForSelector('#download-shot[href]')
       await guest.keyboard.press('b')
@@ -156,11 +158,13 @@ async function pair(staticCopy = false) {
       await host.keyboard.press('b')
       await host.click('[data-page=photos]')
       await host.waitForSelector('.passport-empty')
+      await host.waitForFunction(() => window.readLine().braking > 0.5)
       assert.equal(await host.locator('#photo-grid button').count(), 0)
       await host.keyboard.press('Escape')
       await guest.keyboard.press('Escape')
       await guest.keyboard.press('Escape')
       await state('riding')
+      await both(page => page.waitForFunction(() => window.readLine().braking < 0.1))
     }
     console.log(
       staticCopy ? 'SharedWorker' : 'WebSocket',
