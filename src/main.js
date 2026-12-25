@@ -1,6 +1,6 @@
 import './style.css'
 import { trackRuns } from './analytics.js'
-import { createView } from './view.js'
+import { cameraSelector, createView } from './view.js'
 import {
   start,
   advance,
@@ -66,6 +66,7 @@ const clock = (t, digits = 2) => {
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
 const controls = rideControls({ rider: () => r, active })
+const rideCamera = cameraSelector($('#ride-camera select'))
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
 const callout = $('#callout')
@@ -98,6 +99,8 @@ for (const dialog of document.querySelectorAll('#lunch, #resort-map, #passport, 
   dialog.addEventListener('toggle', trackPlay)
 
 function change(next) {
+  // A hidden select can still receive the first keystroke after resume.
+  if (state === 'paused' && next !== 'paused') $('#view-settings select:focus')?.blur()
   state = body.dataset.state = next
   trackPlay()
   clearControls()
@@ -320,12 +323,18 @@ addEventListener('keydown', (e) => {
   if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
+  if (c === 'KeyC' || c === 'KeyF') {
+    if (!active() || e.shiftKey || e.isComposing || e.defaultPrevented ||
+        e.target.isContentEditable || e.target.closest?.('input, textarea, select')) return
+    if (c === 'KeyC') return rideCamera.cycle()
+    if (r.course.network) lookout.open(current, true)
+    return
+  }
   if (active()) controls.keyDown(c)
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return restart()
   if (c === 'KeyE') return board()
-  if (c === 'KeyC' && active() && r.course.network) return lookout.open(current, true)
   if (c === 'KeyV' && active() && r.course.network) return lookout.open(current)
   if (c === 'KeyL' && active() && r.course.network) return guide.open()
   if (c === 'Escape' || c === 'KeyP') {
@@ -603,7 +612,7 @@ async function loadRun(session) {
     const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
     if (canceled()) return
     const heat = multiplayer ? new Heat(session.host, next) : null
-    load ??= createView(canvas, passport.book, $('#resolution'))
+    load ??= createView(canvas, passport.book, $('#resolution'), rideCamera)
     // A canceled room can finish loading after the picker is back. Publish
     // the renderer and both riders together only once the first frame is ready.
     const render = reuse
@@ -655,10 +664,10 @@ async function loadRun(session) {
       mode + ' · ' + (night ? 'Night' + (weather === 'sunny' ? '' : ' · ' + weather) : weather)
     document.title = 'Serre Chevalier · ' + slope.name
     canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
-    $('#objective').textContent = {
+    $('#objective').innerText = {
       explore: touch.matches
-        ? 'Tap the map for directions, the passport for badges or the camera for a selfie.'
-        : 'L map · E lift or lunch · B passport · C camera · V panorama · R last start',
+        ? 'Tap the map for directions, the passport for badges or the camera for Photo mode.'
+        : 'L Map · E Lift or lunch · B Passport · R Last start\nC Camera · F Photo mode · V Panorama',
       freeride: slope.hint,
       freestyle: matchMedia('(pointer:coarse)').matches
         ? 'Drag and hold to spin or flip. Lift to land.'

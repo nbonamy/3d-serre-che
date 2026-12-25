@@ -249,7 +249,7 @@
   padding:15px;
   border-radius:12px;
 }
-#setup .keys.freestyle>:not(.air-keys),#setup .keys:not(.freestyle) .air-keys {display:none}
+#setup .keys.freestyle>:not(.air-keys,.camera-key),#setup .keys:not(.freestyle) .air-keys {display:none}
 #setup footer {
   display:flex;
   align-items:center;

@@ -1,6 +1,6 @@
 # Mountain panorama
 
-In **Explore**, press **V** or the mountain button. Drag to turn, select a summit to centre it, then use the wheel, pinch or **+** and **−** to zoom. The two on-screen arrows cycle through visible summits. The keyboard arrows pan. Press **C** to photograph the view without the labels. Press **V** or **Esc** to continue. Solo riding pauses where you opened the view. In a shared session the skier brakes while the other rider can continue.
+In **Explore**, press **V** or the mountain button. Drag to turn, select a summit to centre it, then use the wheel, pinch or **+** and **−** to zoom. The two on-screen arrows cycle through visible summits. The keyboard arrows pan. Press **F** to open **Photo mode** without the labels and **Space** to take the shot. Press **V** or **Esc** to continue. Solo riding pauses where you opened the view. In a shared session the skier brakes while the other rider can continue.
 
 ## Four views to try
 

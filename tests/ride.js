@@ -179,7 +179,10 @@ async function explore(page, events) {
   // The initial destination is the Forêt chair. Its namesake piste is
   // a separate map entry, even though both IDs are villeneuve/foret.
   assert.equal(await page.getAttribute('[data-piste="villeneuve/foret"]', 'aria-pressed'), 'false')
-  await page.fill('#lift-search', 'Cucumelle')
+  await page.focus('#lift-search')
+  await page.keyboard.type('Cucumelle')
+  assert.equal(await page.inputValue('#lift-search'), 'Cucumelle')
+  assert.equal(await page.evaluate(() => localStorage.getItem('serre-che.camera')), null)
   await page.locator('#lift-list [data-piste="villeneuve/cucumelle"]').hover()
   assert.deepEqual(await transfers.allTextContents(), ['Vallons'])
   await page.setViewportSize({ width: 900, height: 600 })
@@ -227,9 +230,31 @@ async function explore(page, events) {
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.readLine().air > 0)
   await page.waitForFunction(() => window.readLine().air === 0)
+  const camera = page.getByRole('combobox', { name: 'Camera' })
+  const mode = () => page.evaluate(() => localStorage.getItem('serre-che.camera'))
+  await page.keyboard.down('c')
+  await page.keyboard.down('c')
+  await page.keyboard.up('c')
+  assert.equal(await mode(), 'wide', 'Holding C cycles once from Follow')
+  assert.ok(await page.isHidden('#lookout'))
+  for (const modifier of ['Control', 'Alt', 'Meta', 'Shift']) {
+    await page.keyboard.press(modifier + '+c')
+    assert.equal(await mode(), 'wide')
+  }
+  for (const next of ['first-person', 'follow', 'wide']) {
+    await page.keyboard.press('c')
+    assert.equal(await mode(), next)
+    await settle(page)
+    await shot(page, 'camera-' + next)
+  }
   await page.keyboard.press('Escape')
   await page.waitForSelector('body[data-state=paused]')
   const paused = await page.evaluate(() => window.readLine())
+  await page.keyboard.press('c')
+  assert.equal(await camera.inputValue(), 'wide')
+  assert.deepEqual(await camera.locator('option').allTextContents(), ['Follow', 'Wide', 'First person'])
+  await camera.selectOption('first-person')
+  assert.equal(await mode(), 'first-person')
   const resolution = page.getByRole('combobox', { name: 'Resolution' })
   assert.ok(await resolution.isVisible(), 'Pause must expose resolution settings')
   assert.equal(await resolution.inputValue(), 'auto')
@@ -250,25 +275,60 @@ async function explore(page, events) {
   await page.waitForFunction((t) => window.readLine().time > t, paused.time)
   assert.equal((await events()).filter(e => e.mode).length, 1)
   assert.ok(await resolution.isHidden())
+  assert.ok(await camera.isHidden())
   await page.reload()
   await page.click('#start')
   await page.waitForSelector('body[data-state=riding]')
   await page.click('#pause')
+  assert.equal(await camera.inputValue(), 'first-person')
   assert.equal(await resolution.inputValue(), '0.7')
   await resolution.selectOption('auto')
   assert.equal(await page.evaluate(() => localStorage.getItem('serre-che.resolution')), 'auto')
+  // The next shortcut may arrive before the first frame after resume.
+  await camera.focus()
   await page.keyboard.press('Escape')
-  await page.waitForSelector('body[data-state=riding]')
-  console.log('Paused resolution, keyboard selection, persistence and return to Auto passed')
-  await page.click('#pause')
+  await page.keyboard.press('c')
+  assert.equal(await mode(), 'follow')
+  await page.keyboard.press('p')
+  assert.equal(await camera.inputValue(), 'follow')
+  console.log('Camera cycle, pause settings, persistence and return to Follow and Auto passed')
   await page.click('#slope')
   console.log('Loading, lift and piste maps, switch, recovery, jump and pause passed')
+}
+
+async function compactPause(page) {
+  const portrait = page.viewportSize()
+  await page.setViewportSize({ width: 512, height: 300 })
+  await choose(page, starts.oree)
+  await page.tap('#rides [data-ride=board]')
+  await page.tap('#start')
+  await page.tap('#pause')
+  await page.waitForSelector('body[data-state=paused]')
+  // The ski day wraps onto a second row and pushes the piste button up.
+  for (const [width, height] of [[320, 300], [390, 300], [480, 270], [512, 300]]) {
+    await page.setViewportSize({ width, height })
+    await settle(page)
+    const slope = await page.locator('#slope').boundingBox()
+    const nav = await page.locator('nav').boundingBox()
+    for (const name of ['Camera', 'Resolution']) {
+      const box = await page.getByRole('combobox', { name }).boundingBox()
+      assert.ok(box.height >= 44, name + ' needs a full touch target')
+      assert.ok(slope.y - box.y - box.height >= 8, name + ' must clear the piste button at ' + width)
+      assert.ok(nav.x - box.x - box.width >= 8, name + ' must clear the toolbar at ' + width)
+    }
+  }
+  await shot(page, 'compact-pause')
+  const slope = await page.locator('#slope').boundingBox()
+  await page.touchscreen.tap(slope.x + slope.width / 2, slope.y + 1)
+  await page.waitForSelector('#slopes[open]')
+  await page.setViewportSize(portrait)
 }
 
 async function touch(page) {
   await page.goto(url + '?basic')
   await page.tap('#welcome-map')
   assert(!await page.isVisible('#passport-welcome'))
+  await compactPause(page)
   for (const [start, weather, night, ride] of [
     [starts.prorel, 'snow', false, 'skis'],
     [starts.yret, 'fog', false, 'board'],
@@ -340,6 +400,13 @@ async function touch(page) {
     } else await page.tap('#map-close')
     await page.tap('#pause')
     assert.equal(await page.getByRole('combobox', { name: 'Resolution' }).inputValue(), 'auto')
+    const camera = page.getByRole('combobox', { name: 'Camera' })
+    await camera.tap()
+    await camera.selectOption(ride === 'skis' ? 'wide' : 'first-person')
+    await page.tap('#go')
+    await page.waitForSelector('body[data-state=riding]')
+    await page.tap('#pause')
+    assert.equal(await camera.inputValue(), ride === 'skis' ? 'wide' : 'first-person')
     assert.equal(await page.textContent('#day-lifts'), '0')
     assert.ok(await page.isVisible('#ski-day'))
     await page.tap('#slope')

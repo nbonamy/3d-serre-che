@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { createEngine, createModelBuilder } from '@nbonamy/3d'
 import { track, plume, powder } from '@nbonamy/3d-engine-snow/spray.js'
 import { applyWeather, snowRendering } from '@nbonamy/3d-engine-snow/weather.js'
-import { followCamera } from '@nbonamy/3d-engine-snow/camera.js'
+import { cameraModes, followCamera, nextCameraMode } from '@nbonamy/3d-engine-snow/camera.js'
 import { alpineSky } from '@nbonamy/3d-engine-snow/terrain.js'
 import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
 import { rider } from '@nbonamy/3d-engine-snow/rider.js'
@@ -15,7 +15,28 @@ import { signage } from './tour/signs.js'
 import { resort } from './tour/resort.js'
 import { ghostOpacity, ghostPose } from './ghost.js'
 
-export function createView(canvas, book, resolution) {
+export function cameraSelector(select) {
+  const key = 'serre-che.camera'
+  const labels = { follow: 'Follow', wide: 'Wide', 'first-person': 'First person' }
+  for (const id of cameraModes) select.add(new Option(labels[id], id))
+  let mode = cameraModes[0]
+  try {
+    const saved = localStorage.getItem(key)
+    if (cameraModes.includes(saved)) mode = saved
+  } catch {}
+  select.value = mode
+  function choose(next) {
+    mode = select.value = next
+    try { localStorage.setItem(key, mode) } catch {}
+  }
+  select.onchange = () => choose(select.value)
+  return {
+    get mode() { return mode },
+    cycle: () => choose(nextCameraMode(mode)),
+  }
+}
+
+export function createView(canvas, book, resolution, rideCamera) {
   const basic = new URLSearchParams(location.search).has('basic')
   const engine = createEngine(canvas, { mode: basic ? 'basic' : 'auto', resolutionKey: 'serre-che.resolution' })
   if (engine.setResolution) {
@@ -34,14 +55,14 @@ export function createView(canvas, book, resolution) {
     ride = 'board',
     multiplayer = false,
   ) => {
-    const view = await loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book)
+    const view = await loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book, rideCamera)
     current = view
     view.resize()
     return view.draw
   }
 }
 
-async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book) {
+async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer, book, rideCamera) {
   const { id, terrain } = course
   const clearValley = course.network && weather === 'sunny' && !night
   const signs = terrain && signage(course, night)
@@ -162,7 +183,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   }
   let showingGhost = false
   function draw(r, t, delta, brake, ghost, other, lookout, skiTime, playing = false) {
-    const pose = follow.begin(scene, r, !!r.dining)
+    const mode = r.dining || lookout ? 'follow' : rideCamera.mode
+    const pose = follow.begin(scene, r, !!r.dining, mode)
     let extra
     if (multiplayer) {
       const rival = follow.project(other)

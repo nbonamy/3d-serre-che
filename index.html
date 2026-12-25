@@ -15,22 +15,29 @@
       <button id="cancel-load">Leave room</button>
     </div>
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
-    <label id="resolution" hidden>
-      <span>Resolution</span>
-      <select>
-        <option value="auto">Auto</option>
-        <option value="1">100%</option>
-        <option value="0.85">85%</option>
-        <option value="0.7">70%</option>
-        <option value="0.5">50%</option>
-      </select>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-    </label>
+    <div id="view-settings">
+      <label id="ride-camera" title="Cycle camera while riding (C)">
+        <span>Camera</span>
+        <select aria-keyshortcuts="C"></select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </label>
+      <label id="resolution" hidden>
+        <span>Resolution</span>
+        <select>
+          <option value="auto">Auto</option>
+          <option value="1">100%</option>
+          <option value="0.85">85%</option>
+          <option value="0.7">70%</option>
+          <option value="0.5">50%</option>
+        </select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </label>
+    </div>
     <nav>
       <button id="passport-button" title="Ski passport (B)" aria-label="Ski passport" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24"><path d="M4 20V5q0-3 3-3h13v17H7a2 2 0 0 0 0 4h13v-4 M12 6l1.5 3 3.5.5-2.5 2.4.6 3.5-3.1-1.6-3.1 1.6.6-3.5L7 9.5l3.5-.5z"/></svg>
       </button>
-      <button id="photo-button" title="Camera (C)" aria-label="Camera" aria-haspopup="dialog">
+      <button id="photo-button" title="Photo mode (F)" aria-label="Photo mode" aria-keyshortcuts="F" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>
       </button>
       <button id="peaks" title="Mountain panorama (V)" aria-label="Mountain panorama" aria-haspopup="dialog">
@@ -39,7 +46,7 @@
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
       </button>
-      <button id="pause" title="Pause (Esc)" aria-label="Pause">
+      <button id="pause" title="Pause (P or Esc)" aria-label="Pause">
         <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14" /></svg>
       </button>
       <button id="audio" aria-label="Mute" title="Sound (M)">
@@ -129,7 +136,8 @@
                 <span class="explore-keys"><kbd>E</kbd> Lift / lunch</span>
                 <span class="explore-keys"><kbd>V</kbd> Panorama</span>
                 <span class="explore-keys"><kbd>B</kbd> Passport</span>
-                <span class="explore-keys"><kbd>C</kbd> Camera</span>
+                <span class="explore-keys"><kbd>F</kbd> Photo mode</span>
+                <span class="camera-key"><kbd>C</kbd> Camera</span>
                 <span class="air-keys"><kbd>←</kbd><kbd>→</kbd> Spin</span>
                 <span class="air-keys"><kbd>↑</kbd><kbd>↓</kbd> Flip</span>
                 <span class="air-keys">Hold in air · Release to land</span>
@@ -263,14 +271,14 @@
             Photos
           </button>
           <div id="camera-title"></div>
-          <button id="close-camera" aria-label="Back to skiing" title="Back to skiing (C)">×</button>
+          <button id="close-camera" aria-label="Back to skiing" title="Back to skiing (F)">×</button>
         </div>
         <div id="camera-foot">
           <div id="photo-result" role="status" hidden><span></span><a id="download-shot" download>Download</a></div>
           <div id="camera-controls">
-            <div id="photo-modes" role="group" aria-label="Camera mode">
-              <button id="selfie" title="Selfie (F)">Selfie</button>
-              <button id="scenery" title="Scenery (F)">Scenery</button>
+            <div id="photo-modes" role="group" aria-label="Photo subject">
+              <button id="selfie" title="Selfie (X)">Selfie</button>
+              <button id="scenery" title="Scenery (X)">Scenery</button>
             </div>
             <button id="shutter" aria-label="Take photo" title="Take photo (Space)"></button>
             <div id="photo-zoom">
@@ -281,7 +289,7 @@
               <button id="photo-in" aria-label="Zoom in">+</button>
             </div>
           </div>
-          <div id="photo-help">Drag to look around · Scroll to zoom · F to flip · Space to shoot</div>
+          <div id="photo-help">Drag to look around · Scroll to zoom · X to flip · Space to shoot</div>
         </div>
       </div>
       <div id="compass" tabindex="-1"></div>
@@ -295,7 +303,7 @@
           <button id="peak-minus" aria-label="Zoom out">−</button>
           <button id="peak-plus" aria-label="Zoom in">+</button>
         </div>
-        <button id="peak-photo" title="Photograph this view (C)" aria-label="Photograph this view">
+        <button id="peak-photo" title="Photograph this view (F)" aria-label="Photograph this view">
           <svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
         <button id="back-to-snow"><kbd>V</kbd> Back to skiing</button>

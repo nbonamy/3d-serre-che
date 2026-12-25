@@ -70,7 +70,7 @@ body > canvas {
 body:not([data-state='loading']) #loading,
 [data-state='loading'] nav,
 [data-state='loading'] main,
-body:not([data-state='paused']) #resolution,
+body:not([data-state='paused']) #view-settings,
 body:not([data-state='riding']) :is(aside, #pause, #jump, #grab, #spin),
 [data-state='riding'] main,
 [data-state='welcome'] :is(nav, main),
@@ -84,21 +84,24 @@ body:not([data-state='finished']) #result,
 .muted #off {
   display: block;
 }
-nav, #resolution {
+nav, #view-settings {
   position: absolute;
   top: calc(16px + env(safe-area-inset-top));
   z-index: 2;
-}
-nav {
   display: flex;
   gap: 8px;
+}
+nav {
   right: 20px;
 }
-#resolution {
+#view-settings {
   left: max(20px, env(safe-area-inset-left));
   font-size: 13px;
 }
-#resolution select {
+#view-settings label {
+  position: relative;
+}
+#view-settings select {
   appearance: none;
   cursor: pointer;
   font: inherit;
@@ -109,30 +112,54 @@ nav {
   border: none;
   border-radius: 22px;
   height: 40px;
-  padding: 0 30px 0 7em;
+  padding: 0 30px 0 5.5em;
 }
-#resolution select:hover {
+#view-settings #resolution select {
+  padding-left: 7em;
+}
+#view-settings select:hover {
   background: #30455f;
 }
-#resolution span, #resolution svg {
+#view-settings :is(span, svg) {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
 }
-#resolution span {
+#view-settings span {
   left: 1em;
   color: #d3e3f7;
 }
-#resolution svg {
+#view-settings svg {
   right: 10px;
   width: 15px;
 }
-@media (max-width: 370px) {
-  #resolution {
+@media (pointer: coarse) {
+  #view-settings select { height: 44px }
+}
+@media (max-width: 560px) and (height > 360px) {
+  #view-settings { flex-direction: column }
+  #view-settings select { width: 100% }
+}
+@media (max-width: 370px), (max-width: 560px) and (max-height: 360px) {
+  #view-settings {
     left: max(10px, env(safe-area-inset-left));
     font-size: 12px;
   }
+  #view-settings select { padding-right: 23px }
+  #view-settings svg { right: 5px }
+  [data-state='paused'] nav { right: 8px; gap: 4px }
+}
+/* Keep one row above the piste picker even when the ski day wraps. */
+@media (max-width: 470px) and (max-height: 360px) {
+  #view-settings span { top: 13px; left: 12px; font-size: 10px }
+  #view-settings :is(#ride-camera, #resolution) select {
+    min-width: 88px;
+    padding: 14px 23px 0 12px;
+  }
+}
+@media (max-width: 360px) and (max-height: 360px) {
+  [data-state='paused'] nav { display: grid; grid-template-columns: repeat(2, auto) }
 }
 button {
   color: white;
@@ -458,7 +485,7 @@ time {
     font-size: 15px;
     padding: 13px 19px;
   }
-  nav, #resolution {
+  nav, #view-settings {
     top: 10px;
   }
   nav {
@@ -473,6 +500,9 @@ time {
   main {
     padding-bottom: 18px;
   }
+}
+@media (max-height: 290px) {
+  [data-state='paused'] h1 { font-size: 36px; margin-bottom: 4px }
 }
 #callout {
   position: absolute;
@@ -503,6 +533,7 @@ time {
   font-size: 13px;
   font-weight: 550;
   margin: 0 6px 6px;
+  text-wrap: balance;
   text-shadow: 0 1px 5px #03142f;
 }
 #stance {

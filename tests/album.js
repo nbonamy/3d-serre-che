@@ -6,12 +6,12 @@ const safari = process.argv.includes('--webkit')
 const folder = '.check/album-limit' + (safari ? '-webkit' : '')
 const { page, url, errors, close, shot } = await browserRide(folder, safari ? webkit : undefined)
 const click = selector => page.click(selector, { timeout: 5000 })
-async function openCamera() {
+async function openPhotoMode() {
   await page.goto(url + '?basic')
   if (await page.isVisible('#welcome-map')) await click('#welcome-map')
   await click('#start')
   await page.waitForSelector('body[data-state=riding]')
-  await click('#photo-button')
+  await page.getByRole('button', { name: 'Photo mode' }).click()
 }
 async function capture() {
   await click('#shutter')
@@ -26,7 +26,7 @@ async function download() {
 
 try {
   await page.setViewportSize({ width: 375, height: 724 })
-  await openCamera()
+  await openPhotoMode()
   for (let i = 0; i < 24; i++) {
     assert.equal(await capture(), 'Saved to passport')
     await page.keyboard.press('ArrowRight')
@@ -58,7 +58,13 @@ try {
       get() { throw new DOMException('Storage disabled', 'SecurityError') },
     })
   })
-  await openCamera()
+  await openPhotoMode()
+  await page.keyboard.press('f')
+  await page.keyboard.press('c')
+  await page.keyboard.press('p')
+  assert.equal(await page.getByRole('combobox', { name: 'Camera' }).inputValue(), 'wide')
+  await page.keyboard.press('p')
+  await click('#photo-button')
   assert.match(await capture(), /Session only/)
   assert.equal(await page.textContent('#download-shot'), 'Download to keep')
   await download()

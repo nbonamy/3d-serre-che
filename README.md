@@ -8,7 +8,9 @@ Open **Passport** or press **B** in Explore to see your badges, check which pist
 
 For **Side hits**, follow ski tracks out past the poles and carve back over a powder bump. Carry some speed and you’ll get a little air automatically. Land back on the piste at all 16 spots to earn the badge.
 
-Press **C** for the camera, **F** to switch between selfie and scenery, and **Space** to take a photo. Your passport and album stay in this browser between rides. Download favourite photos from **Passport → Photos**.
+Press **C** while riding to cycle through **Follow**, **Wide** and **First person**. You can also choose **Camera** in Pause (**P** or **Esc**). The game remembers your view on this browser.
+
+In Explore, press **F** for **Photo mode**, **X** to switch between selfie and scenery, and **Space** to take a photo. Press **F** again to return to your riding view. Your passport and album stay in this browser between rides. Download favourite photos from **Passport → Photos**.
 
 Open the resort map with **L** or the upper-left button. Zoom with the wheel, pinch or **+** and **−**. Drag to pan and press **0** to see the whole resort.
 

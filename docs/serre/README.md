@@ -2,6 +2,8 @@
 
 The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use the shared snow engine’s 120 Hz physics.
 
+In any run, press **C** while riding or pause with **P** or **Esc** and choose **Camera**. **Follow** starts just behind the rider. **Wide** pulls back for a broader view of the piste. **First person** looks down the line of travel. This browser remembers your choice. Lunch, the panorama and Photo mode use their own views and restore yours when you return.
+
 ## Piste traffic
 
 Explore shares the snow with skiers and snowboarders in all four sectors. Watch for friends waiting at the edge, classes in bright bibs and faster riders passing on open stretches. Freeride, Race and Freestyle stay clear. Visitors never change your physics, route, piste label, scores or lift prompts.
@@ -19,7 +21,7 @@ Pick **Passport** on the start map or press **B** in Explore. Filter the collect
 - **Grand tour** counts 30 continuous metres on a piste in each sector. Boarding lifts keeps the tour alive. A teleport or recovery starts a new attempt.
 - **Last lift home** starts when you board Forêt. Catch the Serre Chevalier cable car within four minutes of riding time.
 - **Aravet ace** requires all twelve gates and the finish in one descent. Press **L**, select **Teleport → Pistes** and search for **Stade Aravet** to practise. Control your speed before each turn and carve through the seven-metre openings. Watch the count beside your altitude for missed gates. Your best finish stays in the passport.
-- **C** opens the camera. Drag or use the arrows to compose a shot. Pinch, scroll or press **+** and **−** to zoom. **F** flips between selfie and scenery. **R** resets the camera and **Space** saves the photo. **C** from the summit panorama keeps the view you chose. **Esc** returns to the snow. Solo play pauses for the shot. In multiplayer the other rider can keep going.
+- **F** opens **Photo mode**. Drag or use the arrows to compose a shot. Pinch, scroll or press **+** and **−** to zoom. **X** flips between selfie and scenery. **R** resets the camera and **Space** saves the photo. **F** from the summit panorama keeps the view you chose. Press **F** again or **Esc** to return to the snow. Solo play pauses for the shot. In multiplayer the other rider can keep going.
 
 Progress carries across sessions on the same site, device and browser profile. Badge progress and discovery IDs use `localStorage` under `serre-che.passport.v1`. Up to 24 JPEGs and their thumbnails live in the `serre-che.album` IndexedDB database. A full album still lets you download a new shot. Delete a photo to free a slot. Clearing site data removes both collections. Keep favourites by downloading them first.
 
@@ -165,7 +167,7 @@ npm run multiplayer:test
 npm run arcade:test
 ```
 
-Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
+Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, camera selection and persistence, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
 
 Use `npm run smoke -- --local-engine` to test the resolution controls against a sibling `../3d` checkout without changing the installed engine. Pause to choose **Auto**, **100%**, **85%**, **70%** or **50%**. The engine remembers the choice on this browser. Percentages scale the 3D scene relative to the device’s maximum render size. The HUD stays sharp.
 
@@ -187,7 +189,7 @@ The repeated loop checks Chromium’s retained JavaScript heap and backing stora
 
 [Multiplayer](multiplayer.md) lets two riders join a room with a six-character code. Records and ghost replays stay on this browser, with twenty results per mode and equipment combination. The arcade check races Luc Alphand, interrupts a save, retries, reloads and replays the saved ghost.
 
-The optional analytics client counts one Explore outing across lifts, teleports, recoveries and reconnects. A new run or a retry counts separately. The map, passport, camera and lunch suspend the local rider’s active time. The game passes only the mode and multiplayer flag to the client. Names, room codes, routes, photos and results stay out of analytics.
+The optional analytics client counts one Explore outing across lifts, teleports, recoveries and reconnects. A new run or a retry counts separately. The map, passport, panorama, Photo mode and lunch suspend the local rider’s active time. Switching riding cameras leaves the clock running. The game passes only the mode and multiplayer flag to the client. Names, room codes, routes, photos and results stay out of analytics.
 
 Vite forwards `/api/analytics.js` and `/api/analytics` to the local games server on port 8787. The game runs without that server. Browser checks intercept the client so test rides stay out of the counts.
 

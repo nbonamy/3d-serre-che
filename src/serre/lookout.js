@@ -180,10 +180,10 @@ export function panorama(rider, reset, passport) {
     // WebKit can leave the last modal focused for the next key press.
     if (!view.open || e.altKey || e.ctrlKey || e.metaKey) return
     e.stopPropagation()
-    if (e.code === 'KeyC' && !e.repeat) return photo ? view.close() : photograph(false, true)
+    if (e.code === 'KeyF' && !e.repeat && !e.shiftKey) return photo ? view.close() : photograph(false, true)
     if (photo) {
       if (e.code === 'KeyB' && !e.repeat) return passport.open('photos')
-      if (e.code === 'KeyF' && !e.repeat) return lens(!self)
+      if (e.code === 'KeyX' && !e.repeat && !e.shiftKey) return lens(!self)
       if (e.code === 'KeyR' && !e.repeat) return lens(self)
       if (e.code === 'Space') {
         e.preventDefault()

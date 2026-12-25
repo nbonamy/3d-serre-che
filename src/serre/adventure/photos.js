@@ -82,7 +82,7 @@ export function album() {
     $('[data-page="photos"] span').textContent = photos.length
     if (!photos.length) {
       content.innerHTML = `<div class="passport-empty">${emblem('camera')}<h3>Bring home a view</h3>
-        <p>Tap the camera or press C while exploring. Take a selfie or frame the peaks, then press the shutter.</p></div>`
+        <p>Tap the camera or press F to open Photo mode in Explore. Take a selfie or frame the peaks, then press the shutter.</p></div>`
       return
     }
     const note = document.createElement('p')

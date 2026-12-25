@@ -143,10 +143,12 @@ async function pair(staticCopy = false) {
     assert.equal((await read(host)).leg, 1)
     assert.equal((await read(guest)).leg, 2)
     if (!staticCopy) {
-      // The guest can take a selfie on Yret while the host keeps riding
-      // in the other sector. Each browser profile has its own passport.
+      // The guest can take a selfie from first person while the host keeps
+      // riding in the other sector. Each has their own camera and passport.
       const before = await read(host)
       await guest.keyboard.press('c')
+      await guest.keyboard.press('c')
+      await guest.keyboard.press('f')
       await guest.waitForSelector('#lookout.photograph[open]')
       await guest.waitForFunction(() => window.readLine().braking > 0.5)
       await guest.keyboard.press('Space')
@@ -208,7 +210,12 @@ async function pair(staticCopy = false) {
       page.waitForSelector('body[data-slope=alphand][data-ride=sled][data-night=true][data-weather=snow][data-run=race]'),
     )
     await host.waitForFunction(() => window.readLine().time > 0.6)
+    await host.keyboard.press('c')
+    await guest.keyboard.press('f')
+    assert.ok(await guest.isHidden('#lookout'))
     await pause()
+    assert.deepEqual(await both(page => page.getByRole('combobox', { name: 'Camera' }).inputValue()),
+      ['wide', 'first-person'])
     await guest.click('#exit-room')
     await guest.waitForSelector('body:not([data-room]) #multiplayer')
     await host.waitForSelector('body[data-room=host] #start:disabled')

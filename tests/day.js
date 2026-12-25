@@ -117,13 +117,13 @@ try {
     pose = exit
     const sector = lift.exit.sector
     if (!crossing && graph.catalog.sectors[sector] && !photos.has(sector)) {
-      await page.keyboard.press('c')
-      if (photos.size) await page.keyboard.press('f')
+      await page.keyboard.press('f')
+      if (photos.size) await page.keyboard.press('x')
       await page.keyboard.press('Space')
       await page.clock.fastForward(100)
       await page.waitForSelector('#download-shot[href]')
       assert.equal(await page.textContent('#photo-result span'), 'Saved to passport')
-      await page.keyboard.press('c')
+      await page.keyboard.press('f')
       assert.equal((await read()).time, pose.time)
       photos.add(sector)
       console.log('Photo at', lift.name, graph.catalog.sectors[sector])
