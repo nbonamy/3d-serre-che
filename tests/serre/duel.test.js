@@ -72,6 +72,25 @@ test('the host checks boarding distance, recovery and lift taps survive reconcil
   assert.equal(host.peerTick, input.from)
 })
 
+test('a Corneilles rejoin uses the requesting skier’s position and survives a room checkpoint', () => {
+  const { host, guest, step } = pair('monetier-cucumelle')
+  const walk = { teleport: guest.me.course.travel.hike }
+  step({}, walk)
+  assert.equal(guest.me.exit, g.hike.id)
+  for (let i = 0; i < 60 && !g.hike.action(guest.me); i++) step({}, {}, 60)
+  const here = g.hike.position(guest.me)
+  assert.ok(here.lost)
+  step(walk, walk)
+  // The host stayed on Eychauda and is no longer within walking range.
+  assert.equal(host.me.leg, 0)
+  assert.equal(guest.me.leg, 2)
+  assert.equal(host.other.exitAt, Math.floor(here.at - 40))
+  const { x, s } = guest.me
+  step({}, {}, 120)
+  step({}, { recover: true })
+  assert.deepEqual([host.other.x, host.other.s], [x, s])
+})
+
 test('one skier can order lunch while the other continues, including a full checkpoint at the table', () => {
   const { host, guest, step } = pair('echaillon')
   step({ dine: true })

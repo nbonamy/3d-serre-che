@@ -16,9 +16,10 @@ export function logFor(r) {
   return log
 }
 
-export function depart(r, lift) {
+export function depart(r, lift, hike = false) {
   const log = logFor(r)
   if (r.leg < log.leg || r.travelled < log.travelled) return
+  if (hike && r.leg > log.leg) log.lastHike = r.leg
   if (lift && r.leg > log.leg) {
     log.lastLift = lift.id
     log.lifts.add(lift.id)

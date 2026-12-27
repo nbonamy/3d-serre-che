@@ -4,6 +4,7 @@ import { terrainEnd } from '@nbonamy/3d-engine-snow/terrain.js'
 import { forest, patches, clearings } from '../tour/forest.js'
 import { hideout } from './adventure/hideouts.js'
 import { treasures } from './adventure/trail.js'
+import { powderTracks, glade } from './corneilles.js'
 import { bumpTracks } from './bump-tracks.js'
 
 // Keep the nearby trees, piste furniture and buildings in a fixed region of
@@ -23,10 +24,13 @@ export function sceneryTiles(b, course, tracks, piste) {
     if (!regions.has(key)) regions.set(key, { key, props: [], trees: [] })
     return regions.get(key)
   }
+  const hike = course.network.hike
+  if (hike) powderTracks(hike, region)
+  const open = hike && glade(hike)
   const usual = clearings(course)
   const trail = treasures(course.network)
   function clear(e, n) {
-    if (usual(e, n)) return true
+    if (usual(e, n) || open?.(e, n)) return true
     for (const p of trail.near(e, n)) {
       if (p.secret && (e-p.x)**2 + (n-p.s)**2 < 13**2) return true
     }
@@ -81,7 +85,7 @@ export function sceneryTiles(b, course, tracks, piste) {
 
   function build(tile) {
     const chunk = createModelBuilder(1, { seed: tile.key ^ 10942 })
-    const traces = tile.bumps && bumpTracks(chunk, tile.bumps, course, piste)
+    const traces = (tile.bumps || tile.cuts) && bumpTracks(chunk, tile.bumps ?? [], course, piste, tile.cuts)
     const trees = forest(chunk, course, tile.trees, clear)
     if (!trees && !tile.props.length && !traces) return null
     withBuilder(chunk, () => {

@@ -36,7 +36,7 @@ export function openCourse(network, grid, departure) {
     },
   }
   let travel
-  function place(r, edge = start, liftNumber = 0, offset = 0) {
+  function place(r, edge = start, liftNumber = 0, offset = 0, hike = false) {
     const side = r.lane ?? 0
     const { e: east, n: north } = edge.at(offset)
     // A landing midway through a hairpin needs a shorter sight line
@@ -47,8 +47,11 @@ export function openCourse(network, grid, departure) {
     const y = sample(x, s)
     const step = dt * r.speed
     const vy = (sample(x + step * Math.sin(heading), s + step * Math.cos(heading)) - y) / dt
-    Object.assign(r, { x, s, y, vy, board: heading, heading, line: edge.id, label: edge.sign ? edge.id : '', exit: edge.id, exitAt: offset })
-    depart(r, lines[liftNumber - 1])
+    Object.assign(r, {
+      x, s, y, vy, board: heading, heading, line: edge === network.hike ? '' : edge.id,
+      label: edge.sign ? edge.id : '', exit: edge.id, exitAt: offset,
+    })
+    depart(r, lines[liftNumber - 1], hike)
   }
   function follow(r, x, s) {
     const at = locate(r.x, r.s, r.line, r.heading)

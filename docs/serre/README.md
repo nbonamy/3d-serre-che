@@ -18,7 +18,7 @@ Pick **Passport** on the start map or press **B** in Explore. Filter the collect
 
 - **Trail master** requires 100 continuous metres on each of the 82 official pistes. The same stretch on a black piste counts towards **Black diamond**. Both badges and **Lift collector** list what's left in each sector across all your outings.
 - **Triple threat** tracks 5 km each on skis, snowboard and snowmobile. Each distance carries over between outings. A completed ride shows **Done**.
-- **Grand tour** counts 30 continuous metres on a piste in each sector. Boarding lifts keeps the tour alive. A teleport or recovery starts a new attempt.
+- **Grand tour** counts 30 continuous metres on a piste in each sector. Lifts and hikes keep the tour alive. Teleporting, rejoining the tracks or pressing **R** starts a new attempt.
 - **Last lift home** starts when you board Forêt. Catch the Serre Chevalier cable car within four minutes of riding time.
 - **Aravet ace** requires all twelve gates and the finish in one descent. Press **L**, select **Teleport → Pistes** and search for **Stade Aravet** to practise. Control your speed before each turn and carve through the seven-metre openings. Watch the count beside your altitude for missed gates. Your best finish stays in the passport.
 - **F** opens **Photo mode**. Drag or use the arrows to compose a shot. Pinch, scroll or press **+** and **−** to zoom. **X** flips between selfie and scenery. **R** resets the camera and **Space** saves the photo. **F** from the summit panorama keeps the view you chose. Press **F** again or **Esc** to return to the snow. Solo play pauses for the shot. In multiplayer the other rider can keep going.
@@ -36,6 +36,16 @@ The map opens in **Route**. Dots mark lift bases or piste starts. Choose one on 
 Switch to **Teleport** to move immediately. Lift dots now mark the upper exits. A piste search result starts you at the head of the run. To join farther down, zoom in and select a point on the coloured line. The game places you on the nearest marked centre line, facing along the run. A **+** inside a dot opens a choice of departures at the same spot. Select **L’Échaillon** to arrive within reach of the lunch prompt.
 
 Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets a new **R** recovery point. Only your rider moves in multiplayer. Each client builds the same list of valid destinations in survey order, including points spaced eight metres apart along named runs. The input carries a single index. Boarding and recovery remain separate actions.
+
+## Vallon des Corneilles
+
+Search for **Corneilles** on the Explore start map or under **L → Teleport → Lift tops**. Choose **Cucumelle** or **Vallons**. At the shared pass, press **E** or tap **Hike to La Cucumelle** to skip the climb and start skiing from the summit. To stay on the marked pistes, just ski on.
+
+Follow the pair of tracks in the powder or use the gold dashes on the minimap. You can take your own line. If you drift wide, an arrow points back to the tracks. The guide gives you more room in the upper bowl and narrows in the larches. If you miss a turn, **E · Rejoin tracks** puts you 40 m uphill of the nearest point on the route. **R** returns to your latest departure, including a rejoin.
+
+The descent to the **Bachas** chair covers about 4.26 km and drops 1,226 m in the game. The piste display stays **Off piste** until you reach a marked run. On blue **Rochamout**, the white line takes over. Climbing and rejoining add no distance, descent, piste stamps or lift rides.
+
+The [game route](../../src/serre/corneilles.js) follows the shape of the terrain, with the summit and return inspired by [Alpes Aventure](https://alpes-aventure.com/Ski-Freerando-Grand-Brianconnais-4-au-7-mars-2024.html) and [Sportihome](https://magazine.sportihome.com/ski-freeride/). Use it only in the game. It stays outside the official piste inventory.
 
 ## Side hits
 
@@ -143,6 +153,8 @@ npm run adventures:test -- --basic
 npm run adventures:test -- --webkit
 node tests/album.js
 node tests/treasures.js
+node tests/corneilles.js
+node tests/corneilles.js --webkit --basic --touch
 node tests/side-hits.js
 node tests/side-hits.js --basic --board
 node tests/side-hits.js --basic --sled
@@ -174,6 +186,8 @@ Use `npm run smoke -- --local-engine` to test the resolution controls against a 
 Run the audio checks after building. They verify audible output through turns on Rouge Yret with skis and a snowboard. They also check that the mute key, sound button, Passport and pause menu silence and restore the game. The snow engine tests the mix and stereo panning.
 
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
+
+The Corneilles check hikes from the pass, misses the first turn and rejoins. It then starts again and skis all the way to Bachas, checking the switch to blue Rochamout before boarding. Add `?corneilles` to the [preview](http://127.0.0.1:4198/?corneilles) to preselect the Cucumelle chair.
 
 The side hit check selects a point uphill of each bank on the map, carves through powder with the arrow keys and verifies the automatic jump, landing, progress notification and saved badge after reload.
 

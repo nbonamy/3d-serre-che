@@ -484,3 +484,15 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   [data-run='explore'][data-state='riding'] #route-map {top:calc(110px + env(safe-area-inset-top));right:8px}
   #discovery > div:not([hidden]) {left:12px;transform:none;max-width:calc(100vw - 158px);animation:none}
 }
+@media (pointer:coarse) and (max-width:520px) and (max-height:420px) {
+  /* Keep the downhill line fully visible above the player's left thumb. */
+  [data-run='explore'][data-state='riding'] #route-map {
+    left:max(12px,env(safe-area-inset-left));
+    right:auto;
+    top:calc(100px + env(safe-area-inset-top));
+    width:clamp(86px,26dvh,104px);
+  }
+}
+@media (pointer:coarse) and (max-width:350px) and (max-height:420px) {
+  [data-run='explore'][data-state='riding'] #board {left:45%}
+}

@@ -4,6 +4,8 @@ Ski, snowboard or ride a snowmobile in Serre Chevalier. **Explore** lets you roa
 
 In **Explore**, follow other skiers through a junction, pass a snowboarder or catch a ski lesson on the nursery slopes. Start at **Serre Chevalier** and follow Eftanis onto Draye to see riders split toward Forêt and lower Draye. They give you space and cannot knock you over.
 
+For the [Vallon des Corneilles](docs/serre/README.md#vallon-des-corneilles), search for **Corneilles** and start at **Cucumelle** or **Vallons**. Press **E** at the chair exit to hike to the summit. Follow the ski tracks and gold dashes through the powder to **Rochamout**, then ski down to **Bachas**.
+
 Open **Passport** or press **B** in Explore to see your badges, check which pistes and lifts you have left and find clues. Look out for four surprise riders, a secret place in each sector and 100 hidden stars. Ski through gold stars and jump through blue ones. Try a clean run through the twelve alternating gates at **Stade Aravet**.
 
 For **Side hits**, follow ski tracks out past the poles and carve back over a powder bump. Carry some speed and you’ll get a little air automatically. Land back on the piste at all 16 spots to earn the badge.

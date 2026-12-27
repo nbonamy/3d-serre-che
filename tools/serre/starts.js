@@ -18,7 +18,7 @@ function entry(id, name, sector, edge, lift) {
   const altitude = Math.round(edge.from.height)
   entries.push({
     id, name, resort, altitude, departure: edge.id, piste: edge.sign?.[1],
-    at: project(edge.from.point), lift: lift?.id, type: lift?.type,
+    at: project(edge.from.point), lift: lift?.id, type: lift?.type, hike: lift?.hike,
   })
 }
 function add(lift) {

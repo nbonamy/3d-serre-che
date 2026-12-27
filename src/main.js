@@ -296,7 +296,14 @@ function board() {
   if (r.course.canDine(r)) {
     clearControls()
     dine = true
-  } else lift = guide.nearby()?.number ?? 0
+  } else {
+    lift = guide.nearby()?.number ?? 0
+    const hike = r.course.network.hike
+    if (!lift && hike?.action(r)) {
+      clearControls()
+      teleport = r.course.travel.hike
+    }
+  }
 }
 $('#restart').onclick = restart
 $('#board').onclick = board
@@ -378,7 +385,7 @@ let load
 const loading = $('#load-progress')
 const picker = $('#slopes')
 const distance = (m) => m.toLocaleString('en-US') + ' m'
-let lastStart = 'serre'
+let lastStart = new URLSearchParams(location.search).has('corneilles') ? 'monetier-cucumelle' : 'serre'
 let current = { ride: 'skis', slope: lastStart, run: 'explore', weather: 'sunny', night: false }
 let pending
 $('#records').onclick = () => openRecords(pending, null, refresh)

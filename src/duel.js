@@ -112,14 +112,14 @@ function pose({ course, mode, ride, ...data }) {
 const schema = pose(start('freeride', { height: () => 0, launch: 0 }))
 const fields = Object.keys(schema)
 const openFields = ['leg','travelled','line','label','exit','exitAt','dining']
-function validLine(data, { edges }) {
+function validLine(data, { edges, departure }) {
   return Math.abs(data.s) <= 20000 && !data.finished &&
     Number.isSafeInteger(data.leg) && data.leg >= 0 &&
     Number.isFinite(data.travelled) && data.travelled >= 0 &&
     typeof data.dining === 'boolean' &&
     (data.line === '' || edges.has(data.line)) &&
     (data.label === '' || !!edges.get(data.label)?.sign) &&
-    Number.isInteger(data.exitAt) && data.exitAt >= 0 && data.exitAt < edges.get(data.exit)?.length
+    Number.isInteger(data.exitAt) && data.exitAt >= 0 && data.exitAt < departure(data.exit)?.length
 }
 // Fill in fields absent from older hosts' checkpoints.
 function compatiblePose(data) {

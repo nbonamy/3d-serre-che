@@ -4,7 +4,7 @@ import { build, preview } from 'vite'
 import { driverBuild } from '../driving.js'
 import { gameRequests } from './requests.js'
 
-export async function browserRide(outDir, engine = chromium) {
+export async function browserRide(outDir, engine = chromium, { hasTouch = false } = {}) {
   await mkdir(outDir, { recursive: true })
   await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
   const server = await preview({
@@ -15,7 +15,7 @@ export async function browserRide(outDir, engine = chromium) {
   const browser = await engine.launch({
     args: engine !== chromium ? [] : process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage({ viewport: { width: 900, height: 600 } })
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 }, hasTouch })
   const errors = new Set()
   page.on('pageerror', (e) => errors.add(String(e)))
   page.on('console', (m) => {

@@ -28,8 +28,8 @@ function trail(bump, points) {
 
 // Reserve the first strips in this scenery tile for the shared ski track
 // renderer. Bake them once as the tile loads, with a gap through the jump.
-export function bumpTracks(builder, bumps, course, piste) {
-  const lines = bumps.flatMap(bump => cuts.map(points => trail(bump, points)))
+export function bumpTracks(builder, bumps, course, piste, tracks = []) {
+  const lines = bumps.flatMap(bump => cuts.map(points => trail(bump, points))).concat(tracks)
   const strokes = lines.map((_, i) => track(builder, i, piste))
   return model => {
     const skier = { course, ride: 'skis', time: 1, leg: 0, lean: 0, slip: 0, pressure: 1 }

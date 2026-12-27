@@ -14,7 +14,8 @@ const range = (r, item) => Math.hypot(item.from.point[0] - r.x, item.from.point[
 function atExit(r, edge) {
   // A turn out of a shared lift station can cross another arm of the
   // same fork. Keep routing from the junction until clear of the apron.
-  return !!edge && edge.from === r.course.network.edges.get(r.exit).from && range(r, edge) < 17
+  const { network } = r.course
+  return !!edge && edge !== network.hike && edge.from === network.departure(r.exit).from && range(r, edge) < 17
 }
 function arrow(angle) {
   return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8]
@@ -54,14 +55,20 @@ export function navigation(canvas, rider, reset, teleport) {
   }
   function update(r) {
     const { network } = r.course
-    const edge = network.edges.get(r.line)
+    const snow = network.hike?.position(r)
+    const edge = snow ? network.hike : network.edges.get(r.line)
     if (last !== r || leg !== r.leg) {
       if (last !== r) unvisited.checked = false
       if (last !== r || target?.exit?.id === r.exit) pinned = false
       last = r
       leg = r.leg
       active = null
-      if (!pinned) target = edge?.to === network.restaurant?.from ? network.restaurant : hint(network, network.edges.get(r.exit))
+      if (!pinned) {
+        if (snow) {
+          target = network.hike.home
+          pinned = true
+        } else target = edge?.to === network.restaurant?.from ? network.restaurant : hint(network, network.departure(r.exit))
+      }
     }
     const departing = pinned && atExit(r, edge)
     if (active !== edge || leaving !== departing) {
@@ -80,14 +87,17 @@ export function navigation(canvas, rider, reset, teleport) {
         route = directions(edge, target)
       }
     }
+    return snow
   }
   function draw(r, other) {
     partner = other
-    update(r)
-    const here = r.course.network.locate(r.x, r.s, r.line, r.heading)
+    const snow = update(r)
+    const hike = r.course.network.hike
+    const here = !snow && r.course.network.locate(r.x, r.s, r.line, r.heading)
     const lift = nearby(), dining = r.course.canDine(r)
+    const walk = !lift && !dining && hike?.action(r, snow)
     const first = lift || route.find(e => !e.segments) || target
-    const along = here && here.edge === route[0] ? here.s : 0
+    const along = snow?.at ?? (here && here.edge === route[0] ? here.s : 0)
     const turn = nextTurn(route, along, target)
     const branch = leaving && route[0]?.segments && route[0] !== active
     const showTurn = turn && turn.distance < 230 && !lift
@@ -101,23 +111,28 @@ export function navigation(canvas, rider, reset, teleport) {
       d += edge.length
     }
     if (lift || !line || d < 5) d = range(r, first)
-    const instruction = branch ? direction + ' ' + (line.sign?.[1] ?? first.name)
+    let instruction = branch ? direction + ' ' + (line.sign?.[1] ?? first.name)
       : showTurn ? turn.arrow + ' ' + turn.name + ' · ' + distance(turn.distance)
         : direction + ' ' + first.name + ' · ' + distance(d)
-    const destination = pinned ? 'Route to ' + target.name
+    let destination = pinned ? 'Route to ' + target.name
       : (showTurn || branch || first !== target ? target.name + ' · ' : '') + 'Resort map'
+    if (snow && !lift) {
+      const remaining = hike.length - snow.at
+      instruction = snow.wide ? arrow(snow.turn) + ' Back to tracks · ' + distance(snow.distance) : hike.name
+      destination = snow.wide ? hike.name : arrow(snow.turn) + ' Rochamout · ' + distance(remaining)
+    }
     subtitle.classList.toggle('pinned', !!pinned)
     if (title.textContent !== instruction) title.textContent = instruction
     if (subtitle.textContent !== destination) subtitle.textContent = destination
-    board.hidden = !lift && !dining
+    board.hidden = !lift && !dining && !walk
     if (!board.hidden) {
-      icon.style.display = dining ? 'none' : ''
-      if (!dining && icon.dataset.type !== lift.type) {
+      icon.style.display = dining || walk ? 'none' : ''
+      if (lift && !dining && icon.dataset.type !== lift.type) {
         icon.dataset.type = lift.type
         icon.querySelector('path').setAttribute('d', liftPaths[lift.type])
         icon.setAttribute('aria-label', liftTypes[lift.type])
       }
-      const label = dining ? 'Lunch at L’Échaillon' : 'Take ' + lift.name
+      const label = walk ? walk.label : dining ? 'Lunch at L’Échaillon' : 'Take ' + lift.name
       if (action.textContent !== label) action.textContent = label
     }
     miniMap(canvas, r, route, target, partner)
@@ -144,13 +159,15 @@ export function navigation(canvas, rider, reset, teleport) {
   }
   function select(item) {
     if (choices.matches(':popover-open')) choices.hidePopover()
+    const hiking = active && active === rider().course.network.hike
     pinned = !teleporting
     if (teleporting) teleport(item.teleport)
     else target = item
     active = null
     map.close()
     feedback.querySelector('b').textContent = (teleporting ? 'Arrived at ' : 'Route set for ') + item.name
-    feedback.querySelector('small').textContent = teleporting ? '' : 'Follow the white line on the minimap'
+    feedback.querySelector('small').textContent = teleporting ? ''
+      : hiking ? 'Follow the gold dashes to Rochamout' : 'Follow the white line on the minimap'
     feedback.hidden = false
     clearTimeout(dismiss)
     dismiss = setTimeout(() => { feedback.hidden = true }, teleporting ? 1800 : 3600)
@@ -208,7 +225,7 @@ export function navigation(canvas, rider, reset, teleport) {
     items = destinations.filter(item => {
       if (unvisited.checked && visits.has(item.id)) return false
       const area = network.catalog.sectors[item.id.split('/')[0]]
-      return plain([item.name, area, item.colour ?? liftTypes[item.type]].join(' ')).includes(needle)
+      return plain([item.name, area, item.colour ?? liftTypes[item.type], item.hike].join(' ')).includes(needle)
     }).sort((a,b) => range(r,a)-range(r,b))
     const match = needle && items[0]?.from
     if (match) view.center(panorama(...match.point, match.height))

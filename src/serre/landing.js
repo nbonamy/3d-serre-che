@@ -147,7 +147,7 @@ export function startMap(destinations, choose) {
     const needle = plain(search.value)
     group.hidden = true
     if (!needle) return close()
-    listing(results, tops.filter(s => plain([s.name, s.resort, s.piste, liftTypes[s.type]].join(' ')).includes(needle)))
+    listing(results, tops.filter(s => plain([s.name, s.resort, s.piste, liftTypes[s.type], s.hike].join(' ')).includes(needle)))
   }
   search.onkeydown = e => {
     if (results.hidden) return

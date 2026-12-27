@@ -30,7 +30,7 @@
   {"id":"chantemerle-combes","name":"Combes","resort":"Chantemerle","altitude":2374,"departure":"chantemerle/combes-high","piste":"Combes","at":[4636,3824],"lift":"chantemerle/combes","type":"chair_lift"},
   {"id":"villeneuve-cote-chevalier","name":"Côte Chevalier","resort":"Villeneuve","altitude":2393,"departure":"villeneuve/cote-fangeas","at":[4800,3743],"lift":"villeneuve/cote-chevalier","type":"chair_lift"},
   {"id":"briancon-croix-la-nore","name":"Croix la Nore","resort":"Briançon","altitude":2376,"departure":"briancon/pelvoux-high","piste":"Pelvoux","at":[2784,4461],"lift":"briancon/croix-la-nore","type":"chair_lift"},
-  {"id":"monetier-cucumelle","name":"Cucumelle","resort":"Monêtier","altitude":2507,"departure":"monetier/eychauda-col","piste":"Eychauda","at":[7257,3113],"lift":"monetier/cucumelle","type":"chair_lift"},
+  {"id":"monetier-cucumelle","name":"Cucumelle","resort":"Monêtier","altitude":2507,"departure":"monetier/eychauda-col","piste":"Eychauda","at":[7257,3113],"lift":"monetier/cucumelle","type":"chair_lift","hike":"Vallon des Corneilles"},
   {"id":"monetier-ecole","name":"École","resort":"Monêtier","altitude":1486,"departure":"monetier/ecole","at":[9107,7656],"lift":"monetier/ecole","type":"platter"},
   {"id":"monetier-etoile","name":"Étoile","resort":"Monêtier","altitude":2066,"departure":"monetier/chaume-high","piste":"Chaume","at":[8357,5171],"lift":"monetier/etoile","type":"platter"},
   {"id":"villeneuve-eychauda","name":"Eychauda","resort":"Villeneuve","altitude":2651,"departure":"villeneuve/creux-du-loup-high","piste":"Creux du Loup","at":[5276,1769],"lift":"villeneuve/eychauda","type":"platter"},
@@ -57,6 +57,6 @@
   {"id":"briancon-serre-pelat","name":"Serre Pelat","resort":"Briançon","altitude":2143,"departure":"briancon/dame-des-neiges","piste":"Dame des Neiges","at":[2215,5079],"lift":"briancon/serre-pelat","type":"platter"},
   {"id":"briancon-stade","name":"Stade","resort":"Briançon","altitude":2039,"departure":"briancon/yeti-high","piste":"Yéti","at":[2159,5617],"lift":"briancon/stade","type":"platter"},
   {"id":"briancon-touron","name":"Touron","resort":"Briançon","altitude":1654,"departure":"briancon/touron-link","at":[1627,6986],"lift":"briancon/touron","type":"platter"},
-  {"id":"villeneuve-vallons","name":"Vallons","resort":"Villeneuve","altitude":2507,"departure":"villeneuve/cucumelle-high","piste":"Cucumelle","at":[7257,3113],"lift":"villeneuve/vallons","type":"chair_lift"},
+  {"id":"villeneuve-vallons","name":"Vallons","resort":"Villeneuve","altitude":2507,"departure":"villeneuve/cucumelle-high","piste":"Cucumelle","at":[7257,3113],"lift":"villeneuve/vallons","type":"chair_lift","hike":"Vallon des Corneilles"},
   {"id":"villeneuve-villeneuve","name":"Villeneuve","resort":"Villeneuve","altitude":1399,"departure":"villeneuve/villeneuve-exit","at":[5815,8163],"lift":"villeneuve/villeneuve","type":"rope_tow"}
 ]

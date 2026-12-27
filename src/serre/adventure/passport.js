@@ -23,7 +23,7 @@ export const badges = [
   badge('first', 'Lucky star', 'Collect your first star.', 'star', 1, d => d.stars.size),
   badge('portrait', 'Wish you were here', 'Take a selfie on the mountain.', 'camera'),
   badge('lunch', 'À table !', 'Order lunch at L’Échaillon in Villeneuve.', 'lunch'),
-  badge('tour', 'Grand tour', 'Ride 30 m in each sector in one outing. Lifts count. Teleporting or restarting breaks the tour.', 'peaks', 4, d => d.tour),
+  badge('tour', 'Grand tour', 'Ride 30 m in each sector in one outing. Lifts and hikes keep the tour going. Teleporting, rejoining or restarting ends it.', 'peaks', 4, d => d.tour),
   badge('sprint', 'Last lift home', 'Board Forêt, then catch the Serre Chevalier cable car within 4 minutes. No shortcuts.', 'clock'),
   badge('rides', 'Triple threat', `Ride ${rideGoal / 1000} km on each.`, 'snow', 3, d => d.rides.size),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
@@ -106,6 +106,7 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
   }
   function sector(r) {
     const { network } = r.course
+    if (network.hike?.position(r)) return 'monetier'
     const here = network.edges.get(r.line)?.sector
     if (network.catalog.sectors[here]) return here
     if (r.line === 'hub/queue') return 'villeneuve'
@@ -131,18 +132,15 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
       }
     }
     const day = session
-    // Replayed inputs must never count twice. A lift keeps the tour alive,
-    // a recovery or a map jump starts a new tour at the destination.
+    // Replayed inputs must never count twice. A lift or hike keeps the tour alive.
+    // A recovery or a map jump starts a new tour at the destination.
     if (r.leg < day.leg || r.travelled < day.distance) return
     const moved = r.travelled - day.distance
     day.distance = r.travelled
     const warp = r.leg !== day.leg
     if (warp) {
       jumpCue()
-      if (log.boardings - day.boardings !== r.leg - day.leg) {
-        day.tour.clear()
-        day.deadline = 0
-      } else {
+      if (log.boardings - day.boardings === r.leg - day.leg) {
         const id = log.lastLift
         add('lifts', id)
         if (id === 'villeneuve/foret') day.deadline = r.time + 240
@@ -150,6 +148,9 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
           add('stamps', 'sprint')
           day.deadline = 0
         }
+      } else if (log.lastHike !== r.leg || r.leg !== day.leg + 1) {
+        day.tour.clear()
+        day.deadline = 0
       }
       day.leg = r.leg
       day.boardings = log.boardings

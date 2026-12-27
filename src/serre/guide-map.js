@@ -74,7 +74,13 @@ export function miniMap(canvas, r, route, target, partner) {
   }
   for (const edge of route) {
     if (!edge.segments) break
-    if (range(r.x, r.s, edge.from.point) < edge.length + 580) line(ctx, edge.points, pixel, '#fff', 4)
+    if (range(r.x, r.s, edge.from.point) > edge.length + 580) continue
+    if (edge === network.hike) {
+      ctx.setLineDash([12, 12])
+      line(ctx, edge.points, pixel, '#162640', 11)
+      line(ctx, edge.points, pixel, '#ffdc72', 6)
+      ctx.setLineDash([])
+    } else line(ctx, edge.points, pixel, '#fff', 4)
   }
   for (const lift of network.lifts.values()) {
     if (range(r.x, r.s, lift.from.point) < 510)
@@ -103,7 +109,7 @@ export function largeMap(canvas, atlas, r, route, target, groups, partner, view)
   paint(canvas, atlas, ([u, v]) => project(u / 10000, v / 10000),
     { zoom: view.zoom, [target?.colour ? 'piste' : 'lift']: target?.id })
   for (const edge of route) {
-    if (!edge.segments) ctx.setLineDash([5, 4])
+    if (!edge.segments || edge === r.course.network.hike) ctx.setLineDash([5, 4])
     line(ctx, edge.points, pixel, 'white', 5)
     line(ctx, edge.points, pixel, '#fa5918', 3)
     ctx.setLineDash([])

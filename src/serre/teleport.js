@@ -45,6 +45,15 @@ export function travelMap(network, sample) {
     const { e, n } = edge.at(offset)
     return { ...network.pistes[edge.piste], id: edge.piste, from: { point: [e, n] }, teleport: hit.teleport }
   }
-  const destination = n => Number.isInteger(n) ? sites[n] : undefined
-  return { lifts, pistes, restaurant, nearest, destination }
+  // Only E and its touch button can request this move. The room checks
+  // the index on receipt. Both simulations resolve the actual location
+  // from the rider's pose on the tick the action takes effect.
+  const hike = network.hike && add(network.hike)
+  function destination(n, rider) {
+    const site = Number.isInteger(n) ? sites[n] : undefined
+    if (!site || !rider || n !== hike) return site
+    const step = network.hike.action(rider)
+    if (step) return { edge: network.hike, offset: step.offset, climb: step.climb }
+  }
+  return { lifts, pistes, restaurant, nearest, destination, hike }
 }

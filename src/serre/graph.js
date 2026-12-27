@@ -1,3 +1,5 @@
+import { corneilles } from './corneilles.js'
+
 // One horizontal coordinate system for all sectors. Metres east and north
 // from the survey origin, bearings clockwise from north, widths edge to edge.
 const { hypot, floor, min, max, cos, sin, atan2 } = Math
@@ -202,8 +204,12 @@ export function buildNetwork(catalog, survey, sample, packs) {
     }
     return nearest
   }
+  const hike = corneilles(nodes, edges, lifts, line)
+  // Both chairs at the col are ways to find the same hike in the map.
+  if (hike) for (const lift of hike.col.arrivals) lift.hike = hike.name
+  const departure = id => id === hike?.id ? hike : edges.get(id)
   return {
-    catalog, pistes, nodes, edges, lifts, restaurant, landmarks, features, villages, sites: [...landmarks, ...features],
+    catalog, pistes, nodes, edges, lifts, hike, departure, restaurant, landmarks, features, villages, sites: [...landmarks, ...features],
     locate: spatialIndex(edges), boarding,
   }
 }

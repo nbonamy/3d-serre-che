@@ -60,14 +60,14 @@ export function advance(r, input) {
   if (course.network && input.dine && (r.dining || course.canDine(r))) return course.lunch(r)
   if (r.dining) return
   if (course.network && (input.lift || input.recover || input.teleport)) {
-    const travel = input.teleport && course.travel.destination(input.teleport)
+    const travel = input.teleport && course.travel.destination(input.teleport, r)
     const lift = input.recover || travel ? 0 : input.lift
-    const exit = travel?.edge ?? (input.recover ? course.network.edges.get(r.exit) : course.boarding(r, lift))
+    const exit = travel?.edge ?? (input.recover ? course.network.departure(r.exit) : course.boarding(r, lift))
     if (exit) {
       const { time, peak, leg, travelled } = r
       const offset = travel?.offset ?? (input.recover ? r.exitAt : 0)
       Object.assign(r, start(r.mode, course, r.ride), { time: time + dt, peak, leg: leg + 1, travelled })
-      course.place(r, exit, lift, offset)
+      course.place(r, exit, lift, offset, travel?.climb)
       return
     }
   }
