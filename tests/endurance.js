@@ -43,7 +43,8 @@ function day(ride) {
           assert.ok(Math.hypot(p.x - r.x, p.s - r.s) > 1.25)
           assert.ok(Number.isFinite(p.heading) && Number.isFinite(p.speed))
           assert.equal(p.y, course.terrain.sample(p.x, p.s))
-          sectors.add(graph.edges.get(p.line).sector)
+          if (p.walk) assert.ok(course.footpath.paths.includes(p.path))
+          else sectors.add(graph.edges.get(p.line).sector)
         }
       }
       const close = Math.hypot(e - r.x, n - r.s) < 6.7 && input.left < 12
