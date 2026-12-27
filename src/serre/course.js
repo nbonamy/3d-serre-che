@@ -3,6 +3,7 @@ import { groomedSnow } from './crossings.js'
 import { textureAxis } from './landscape.js'
 import { skyline } from './peaks.js'
 import { depart, recordSnow } from './ski-day.js'
+import { footpath } from './hikers.js'
 import { travelMap } from './teleport.js'
 
 // Open skiing uses world coordinates directly. The graph supplies surface,
@@ -35,7 +36,7 @@ export function openCourse(network, grid, departure) {
       return grid.sample(e, n, true)
     },
   }
-  let travel
+  let travel, climb
   function place(r, edge = start, liftNumber = 0, offset = 0, hike = false) {
     const side = r.lane ?? 0
     const { e: east, n: north } = edge.at(offset)
@@ -107,6 +108,7 @@ export function openCourse(network, grid, departure) {
   return {
     id: 'serre', network, terrain, departure, place, follow, boarding, approachStation, canDine, lunch, depth,
     crossesLip, canPop, bumps,
+    get footpath() { return network.hike && (climb ??= footpath(network.hike, sample)) },
     get travel() { return travel ??= travelMap(network, sample) },
     settings: { signs, resort: 'Serre Chevalier', country: 'France' },
     piste: r => edges.get(r.label)?.sign,

@@ -211,7 +211,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       } else if (showingGhost) scene.setTranslucentCopies([])
       showingGhost = opacity > 0
     }
-    if (visitors) extra = visitors(scene, r, other, delta, extra, lookout, skiTime)
+    if (visitors) extra = visitors(scene, r, other, delta, extra, lookout, skiTime, multiplayer ? skiTime : t)
     stars?.(scene.model, r, t)
     const spread = player.animate(scene, pose, t)
     trace(scene, r, spread)

@@ -724,6 +724,8 @@ function run() {
     const camera = lookout.isOpen() ? lookout : null
     if (camera && !match) {
       audio.silence()
+      // Let the scenery move in panorama. Photo mode holds the whole frame.
+      if (!camera.isPhoto()) elapsed += delta
       draw(r, elapsed, 0, false, null, null, lookout)
       return requestAnimationFrame(frame)
     }

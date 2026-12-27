@@ -2,6 +2,7 @@ import { Matrix4 } from 'three'
 import { skier } from '@nbonamy/3d-engine-snow/skier.js'
 import { snowboarder } from '@nbonamy/3d-engine-snow/snowboard.js'
 import { forearm, hinge, legSegment, pose, segment, upperArm, v } from '@nbonamy/3d-engine-snow/rig.js'
+import { walking } from './hikers.js'
 import { guests } from './adventure/passport.js'
 import { costume } from './adventure/costumes.js'
 
@@ -13,8 +14,8 @@ const coral = [1.83, 0.053, 0.26, 26], iris = [0.4, 0.13, 0.84, 26], teal = [0.0
 const kits = [
   [cherry, cherry, cherry], [mint, pine, cream], [lemon, iris, mint], [teal, navy, lemon],
   [iris, wine, cream], [cream, cherry, cherry], [pine, slate, mint], [coral, wine, ink],
-  [navy, teal, cream], [wine, slate, coral], [cream, cream, cream], [mint, pine, mint],
-  [teal, slate, cream], [coral, navy, cream], [iris, ink, mint], [cherry, wine, cream],
+  [navy, teal, cream], [wine, slate, coral], [cream, cream, cream, teal], [mint, pine, mint, coral],
+  [teal, slate, cream, lemon], [coral, navy, cream, mint], [iris, ink, mint, coral], [cherry, wine, cream, iris],
 ]
 const buried = new Matrix4().makeTranslation(0, -400, 0)
 
@@ -22,8 +23,8 @@ const buried = new Matrix4().makeTranslation(0, -400, 0)
 // Rings share vertices, including around the elbows and knees.
 function shell(b, color, rings, sides = 8) {
   b.patch(sides, rings.length - 1, (u, t) => {
-    const [y, rx, rz = rx] = rings[Math.round(t * (rings.length - 1))]
-    return [sin(2 * PI * u) * rx, y, cos(2 * PI * u) * rz]
+    const [y, rx, rz = rx, z = 0] = rings[Math.round(t * (rings.length - 1))]
+    return [sin(2 * PI * u) * rx, y, z + cos(2 * PI * u) * rz]
   }, color)
 }
 
@@ -31,8 +32,14 @@ function deck(b, skis, color) {
   const width = skis ? 0.056 : 0.148
   b.box(0, 0.013, 0, width * 2, 0.024, 1.37, color)
   for (const end of [-1, 1]) {
-    const tip = skis && end === 1 ? 0.08 : 0.23
-    b.box(0, 0.043, end * (0.674 + tip / 2), 2.08 * width, 0.028, tip, end < 0 ? cream : color, 0, [-end * 0.32, 0, 0])
+    // Round, upturned ends read clearly when the deck is carried on edge.
+    const tip = skis && end === 1 ? 0.1 : 0.21
+    b.patch(4, 4, (u, t) => {
+      const w = width * Math.sqrt(1 - t ** 4)
+      const x = u < 0.5 || u === 1 ? w : -w
+      const y = (u === 0 || u === 1 || u === 0.75 ? 0 : 0.026) + 0.067 * t * t
+      return [end * x, y, end * (0.68 + tip * t)]
+    }, end < 0 ? cream : color)
     if (skis && end === 1) continue
     const z = skis ? 0 : end * 0.286
     b.box(0, 0.091, z, skis ? 0.132 : 0.31, 0.135, skis ? 0.32 : 0.14, ink)
@@ -41,7 +48,7 @@ function deck(b, skis, color) {
 }
 
 function kit(b, part, index, skis, lesson) {
-  const [coat, pants, helmet] = kits[index % kits.length]
+  const [coat, pants, helmet, boardColour = coat] = kits[index % kits.length]
   const bib = lesson === 'pupil' ? [1.01, 1.46, 0.018, 26] : lesson ? cherry : coat
   const pelvis = part(() => b.oval(0, 0, 0, 0.203, 0.148, 0.133, pants, null, 8))
   const torso = part(() => {
@@ -61,7 +68,7 @@ function kit(b, part, index, skis, lesson) {
     b.oval(0, 0.027, -0.109, 0.151, 0.068, 0.071, ink, null, 8)
     b.oval(0, 0.03, -0.126, 0.138, 0.051, 0.067, index % 2 ? [0.024, 0.66, 0.98, 3] : [1, 0.32, 0.023, 3], null, 8)
   })
-  const board = !skis && part(() => deck(b, false, coat))
+  const board = !skis && part(() => deck(b, false, boardColour))
   const limbs = [-1, 1].map(() => ({
     thigh: part(() => shell(b, pants, [[-0.045, 0.093], [0.11, 0.102], [legSegment, 0.092], [0.46, 0.052]])),
     calf: part(() => shell(b, pants, [[-0.061, 0.048], [0.02, 0.094], [0.25, 0.083], [legSegment + 0.02, 0.093]])),
@@ -70,7 +77,11 @@ function kit(b, part, index, skis, lesson) {
       shell(b, coat, [[-0.056, 0.04], [0, 0.079], [forearm - 0.03, 0.07]])
       b.oval(0, forearm, 0, 0.068, 0.105, 0.072, ink, null, 7)
     }),
-    ski: skis && part(() => deck(b, true, index % 2 ? ink : coat)),
+    boot: !lesson && part(() => shell(b, ink, [
+      [-0.115, 0.082, 0.167, -0.05], [-0.036, 0.087, 0.169, -0.05],
+      [0.049, 0.077, 0.106], [0.126, 0.071, 0.09],
+    ], 7)),
+    ski: skis && part(() => deck(b, true, index % 2 ? cherry : coat)),
     pole: skis && part(() => {
       b.cyl(0, -0.52, 0, 0.012, 1.21, slate, 0.012, null, 5)
       b.cyl(0, -1.02, 0, 0.052, 0.022, ink, 0.052, null, 6)
@@ -111,7 +122,7 @@ export function visitor(b, index, ride, lesson) {
   const extras = special && costume(b, part, special.id)
   let dressed = !!extras
   const size = new Matrix4(), scaled = new Matrix4()
-  let draw, last, hidden = false
+  let draw, last, hidden = false, boots = true
   return (scene, r) => {
     const put = scene.model.updateTransform
     if (!r) {
@@ -122,10 +133,10 @@ export function visitor(b, index, ride, lesson) {
       return
     }
     hidden = false
-    if (last !== r.id) draw = skis ? skier() : snowboarder()
+    if (!r.walk && last !== r.id) draw = skis ? skier() : snowboarder()
     last = r.id
-    const t = r.time + r.look * 7
-    let body = draw(r, t)
+    const t = r.walk ? 0 : r.time + r.look * 7
+    let body = r.walk ? walking(r) : draw(r, t)
     if (r.seated) body = sitting(r, body, t)
     else if (r.waiting) {
       body.head.multiply(new Matrix4().makeRotationY((r.side ?? 1) * (0.85 + 0.33 * sin(1.37 * t))))
@@ -135,7 +146,8 @@ export function visitor(b, index, ride, lesson) {
         l.pole = segment(l.hand, tip, -1)
       }
     }
-    const scale = r.guest === 'yeti' ? 1.36 : r.guest ? 1.11 : r.lesson === 'pupil' ? 0.72 + r.look * 0.1 : 0.91 + r.look * 0.17
+    const scale = r.walk ? 1 : r.guest === 'yeti' ? 1.36 : r.guest ? 1.11
+      : r.lesson === 'pupil' ? 0.72 + r.look * 0.1 : 0.91 + r.look * 0.17
     size.makeScale(scale, scale, scale).setPosition((1 - scale) * r.x, (1 - scale) * r.y, (scale - 1) * r.s)
     const place = (part, matrix) => put(part, scaled.multiplyMatrices(size, matrix))
     place(suit.pelvis, body.pelvis)
@@ -153,6 +165,8 @@ export function visitor(b, index, ride, lesson) {
     if (!skis) place(suit.board, body.base)
     for (const [i, l] of body.limbs.entries()) {
       const part = suit.limbs[i]
+      if (l.boot) place(part.boot, l.boot)
+      else if (boots && part.boot) put(part.boot, buried)
       if (skis) {
         place(part.ski, l.ski)
         place(part.pole, l.pole)
@@ -162,6 +176,7 @@ export function visitor(b, index, ride, lesson) {
       place(part.sleeve, segment(l.shoulder, l.elbow))
       place(part.cuff, segment(l.elbow, l.hand))
     }
-    if (skis) return body.spread * scale
+    boots = !!r.walk
+    if (skis && !r.walk) return body.spread * scale
   }
 }

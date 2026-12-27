@@ -39,7 +39,9 @@ Teleporting keeps your rider, weather, elapsed time and ski day totals. It sets 
 
 ## Vallon des Corneilles
 
-Search for **Corneilles** on the Explore start map or under **L → Teleport → Lift tops**. Choose **Cucumelle** or **Vallons**. At the shared pass, press **E** or tap **Hike to La Cucumelle** to skip the climb and start skiing from the summit. To stay on the marked pistes, just ski on.
+Search for **Corneilles** on the Explore start map or under **L → Teleport → Lift tops**. Choose **Cucumelle** or **Vallons**. At the shared pass, look for skiers carrying their skis and snowboarders with boards under their arms. Press **V** in clear daylight to see them follow the bootprints up the ridge. Press **V** again to return.
+
+Press **E** or tap **Hike to La Cucumelle** to skip the climb and start skiing from the summit. To stay on the marked pistes, just ski on.
 
 Follow the pair of tracks in the powder or use the gold dashes on the minimap. You can take your own line. If you drift wide, an arrow points back to the tracks. The guide gives you more room in the upper bowl and narrows in the larches. If you miss a turn, **E · Rejoin tracks** puts you 40 m uphill of the nearest point on the route. **R** returns to your latest departure, including a rejoin.
 

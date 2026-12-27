@@ -5,6 +5,7 @@ import { forest, patches, clearings } from '../tour/forest.js'
 import { hideout } from './adventure/hideouts.js'
 import { treasures } from './adventure/trail.js'
 import { powderTracks, glade } from './corneilles.js'
+import { bootPrints } from './hikers.js'
 import { bumpTracks } from './bump-tracks.js'
 
 // Keep the nearby trees, piste furniture and buildings in a fixed region of
@@ -25,7 +26,14 @@ export function sceneryTiles(b, course, tracks, piste) {
     return regions.get(key)
   }
   const hike = course.network.hike
-  if (hike) powderTracks(hike, region)
+  if (hike) {
+    powderTracks(hike, region)
+    for (const p of course.footpath.prints) {
+      const tile = region(p.x, p.s)
+      tile.steps ??= []
+      tile.steps.push(p)
+    }
+  }
   const open = hike && glade(hike)
   const usual = clearings(course)
   const trail = treasures(course.network)
@@ -87,7 +95,8 @@ export function sceneryTiles(b, course, tracks, piste) {
     const chunk = createModelBuilder(1, { seed: tile.key ^ 10942 })
     const traces = (tile.bumps || tile.cuts) && bumpTracks(chunk, tile.bumps ?? [], course, piste, tile.cuts)
     const trees = forest(chunk, course, tile.trees, clear)
-    if (!trees && !tile.props.length && !traces) return null
+    if (!trees && !tile.props.length && !traces && !tile.steps) return null
+    if (tile.steps) bootPrints(chunk, tile.steps, course.ground)
     withBuilder(chunk, () => {
       for (const draw of tile.props) draw()
     })

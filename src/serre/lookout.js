@@ -223,5 +223,5 @@ export function panorama(rider, reset, passport) {
   }
   view.onlostpointercapture = e => touches.delete(e.pointerId)
   view.onwheel = e => zoom(Math.exp(e.deltaY * 0.001))
-  return { open, close: () => view.close(), isOpen: () => view.open, aim, label }
+  return { open, close: () => view.close(), isOpen: () => view.open, isPhoto: () => photo, aim, label }
 }

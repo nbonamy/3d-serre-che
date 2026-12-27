@@ -2,6 +2,7 @@ import { powder, track } from '@nbonamy/3d-engine-snow/spray.js'
 import { clamp } from '../courses.js'
 import { traffic } from './traffic.js'
 import { guests } from './adventure/passport.js'
+import { hikers } from './hikers.js'
 import { visitor } from './visitors.js'
 
 const { sin, cos, abs, hypot, min, max } = Math
@@ -48,12 +49,16 @@ function pass(r, others, previous, dt) {
 // Matching bibs have their own slots so a class can enter as a group.
 export function cast(course, seed) {
   const local = traffic(course, seed)
-  let prior = new Map(), last = -1, leg, nextGuest = 0
-  return (player, other, basic, lookout, time) => {
+  const trail = course.footpath
+  let prior = new Map(), last = -1, leg, nextGuest = 0, arrived = 0
+  return (player, other, basic, lookout, time, sceneryTime = time) => {
     const { x, s, heading } = player
     const east = sin(heading), north = cos(heading)
     const nearby = local(x, s, time)
     const dt = time - last
+    // Both chair arrivals should reveal walkers, even hours into a ski day.
+    if (leg !== player.leg || dt < 0) arrived = sceneryTime
+    if (trail) hikers(trail, player, sceneryTime - arrived, nearby)
     const reset = dt < 0 || dt > 0.5 || leg !== player.leg
     if (reset) {
       prior.clear()
@@ -133,12 +138,14 @@ export function crowd(b, course, weather, night, piste, start, seed) {
     spray: powder(Math.random, weather, night, 0.13, piste),
   }))
   const pool = outfits.map(({ ride, lesson }, i) => visitor(b, i, ride, lesson))
-  return function drawCrowd(scene, player, other, delta, extra = [], lookout, time = player.time) {
+  return function drawCrowd(scene, player, other, delta, extra = [], lookout, time = player.time, sceneryTime) {
     const basic = scene.mode === 'basic'
-    const people = local(player, other, basic, lookout, time)
+    const people = local(player, other, basic, lookout, time, sceneryTime)
     drawCrowd.guest = null
     const active = []
     for (const r of people) {
+      active[r.slot] = r
+      if (r.walk) continue
       const strength = abs(r.turn)
       Object.assign(r, {
         course, time, leg: r.id, vy: 0,
@@ -149,7 +156,6 @@ export function crowd(b, course, weather, night, piste, start, seed) {
         impact: 0, stumble: 0, grab: 0,
       })
       if (r.guest) drawCrowd.guest = r
-      active[r.slot] = r
     }
     for (const [i, draw] of pool.entries()) {
       const r = active[i]
