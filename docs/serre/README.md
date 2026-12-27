@@ -43,6 +43,8 @@ Search for **Corneilles** on the Explore start map or under **L → Teleport →
 
 Press **E** or tap **Hike to La Cucumelle** to skip the climb and start skiing from the summit. To stay on the marked pistes, just ski on.
 
+Earn the **Vallon des Corneilles** Passport badge when you reach blue **Rochamout** after the hike. Rejoining the powder tracks keeps you eligible. A map jump to Rochamout skips the descent and earns no badge.
+
 Follow the pair of tracks in the powder or use the gold dashes on the minimap. You can take your own line. If you drift wide, an arrow points back to the tracks. The guide gives you more room in the upper bowl and narrows in the larches. If you miss a turn, **E · Rejoin tracks** puts you 40 m uphill of the nearest point on the route. **R** returns to your latest departure, including a rejoin.
 
 The descent to the **Bachas** chair covers about 4.26 km and drops 1,226 m in the game. The piste display stays **Off piste** until you reach a marked run. On blue **Rochamout**, the white line takes over. Climbing and rejoining add no distance, descent, piste stamps or lift rides.

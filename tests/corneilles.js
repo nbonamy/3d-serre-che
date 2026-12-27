@@ -117,6 +117,10 @@ try {
       assert.equal(pose.label, 'Rochamout')
       assert.equal(pose.grade, 'blue')
       assert.match(pose.guide, /Bachas/)
+      assert.equal(await page.textContent('#reward:not([hidden]) strong'), hike.name)
+      await page.locator('#reward').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+      assert.ok(await page.isVisible('#reward'))
+      await shot('corneilles-badge')
       joined = true
     }
     if (pose.travelled - origin >= photos[0]) await shot('skied-' + photos.shift())
@@ -137,8 +141,14 @@ try {
   assert.equal(pose.exit, hike.home.exit.id)
   assert.equal(pose.leg, 6)
   await shot('07-bachas')
-  assert.deepEqual([...errors], [])
   assert.equal((await events()).filter(x => x.mode).length, 1)
+  await page.reload()
+  await page.click('#open-passport')
+  const badge = page.locator('[data-badge=corneilles].earned')
+  assert.equal(await badge.locator('h3').textContent(), hike.name)
+  await badge.scrollIntoViewIfNeeded()
+  await shot('08-passport')
+  assert.deepEqual([...errors], [])
 } catch (error) {
   await shot('failure').catch(() => {})
   throw error

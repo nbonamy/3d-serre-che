@@ -3,6 +3,7 @@ import { webkit } from 'playwright'
 import { network, terrain } from './serre/data.js'
 import { slalom } from './serre/driver.js'
 import { trainingLines } from '../src/serre/stadium.js'
+import { badges } from '../src/serre/adventure/passport.js'
 import { browserRide } from './serre/browser.js'
 import { driverBuild } from './driving.js'
 
@@ -32,13 +33,15 @@ try {
   assert(await page.isVisible('#slopes[open]'))
   assert(await page.isVisible('#welcome-map:focus'))
   assert.match(await intro.innerText(), /ski passport/i)
+  assert.match(await intro.innerText(), new RegExp(badges.length + '\\s+badges'))
   await page.waitForFunction(() => document.querySelector('#passport-welcome img').naturalWidth > 1000)
   await shot('welcome')
   await click('#discover-passport')
   await shown('#passport[open]')
   assert(!await intro.isVisible())
   const total = await page.locator('#badge-list article').count()
-  assert.equal(total, 28)
+  assert.equal(total, badges.length)
+  assert.ok(await page.locator('[data-badge=corneilles].missing').isVisible())
   const rides = page.locator('[data-badge=rides]')
   const progress = () => rides.locator('progress').evaluateAll(bars =>
     bars.map(bar => [bar.getAttribute('aria-label'), bar.value, bar.max]))

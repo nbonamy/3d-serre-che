@@ -116,6 +116,39 @@ test('hiking preserves Grand tour, only skiing earns distance and a rejoin count
   for (let i = 0; i < 120; i++) advance(r, { turn: 1 })
   advance(r, { recover: true })
   assert.deepEqual([r.x, r.s, r.heading, r.exitAt], rejoined)
+  book.track(r)
+  assert.ok(!book.earned('corneilles'))
+  const steer = driver({ edges: new Map([[hike.id, hike]]) }, [hike.id], r.exitAt)
+  for (let t = 0; t < 2000 && !r.label; t++) {
+    const input = steer(r)
+    for (let i = 0; i < 12; i++) advance(r, input)
+    book.track(r)
+  }
+  assert.equal(course.piste(r)?.[1], 'Rochamout')
+  assert.ok(book.earned('corneilles'), 'rejoining the tracks keeps the descent eligible')
+})
+
+test('ordinary runs and map jumps to Rochamout cannot earn the Corneilles badge', () => {
+  const book = passport()
+  const r = start('explore', course, 'board')
+  const { teleport } = course.travel.pistes.find(p => p.id === 'monetier/rochamout')
+  const ski = () => {
+    for (let i = 0; i < 240; i++) {
+      advance(r, {})
+      book.track(r)
+    }
+    assert.equal(course.piste(r)?.[1], 'Rochamout')
+    assert.ok(!book.earned('corneilles'))
+  }
+  course.place(r, g.edges.get('monetier/rochamout-low'))
+  ski()
+  advance(r, { teleport: course.travel.lifts.find(l => l.id === 'villeneuve/vallons').teleport })
+  advance(r, walk)
+  book.track(r)
+  assert.equal(r.exit, hike.id)
+  assert.ok(!book.earned('corneilles'))
+  advance(r, { teleport })
+  ski()
 })
 
 test('wide lines stay free, with an optional return just above a missed turn that narrows in the forest', () => {
@@ -164,11 +197,16 @@ test('Vallon des Corneilles descends continuously to blue Rochamout, then all ri
   for (const ride of ['skis', 'board', 'sled']) {
     const r = start('explore', course, ride)
     const steer = driver({ edges }, route)
+    const earned = []
+    const book = passport({ notify: event => { if (event.type === 'badge') earned.push(event.id) } })
     advance(r, walk)
+    book.track(r)
     let joined = false
     for (let t = 0; t < 3200 && !g.boarding(r.x, r.s); t++) {
       const input = steer(r)
       for (let i = 0; i < 12; i++) advance(r, input)
+      book.track(r)
+      if (!joined) assert.equal(book.earned('corneilles'), !!r.label)
       assert.ok(r.stumble < 0.1)
       if (r.label && !joined) {
         assert.equal(course.piste(r)[1], 'Rochamout')
@@ -177,6 +215,8 @@ test('Vallon des Corneilles descends continuously to blue Rochamout, then all ri
       }
     }
     assert.ok(joined && r.travelled > 4200 && r.travelled < 4350)
+    assert.equal(earned.filter(id => id === 'corneilles').length, 1)
+    assert.ok(passport({ saved: book.save() }).earned('corneilles'))
     assert.equal(g.boarding(r.x, r.s)?.id, 'monetier/bachas')
     assert.equal(r.leg, 1)
     advance(r, { lift: hike.home.number })

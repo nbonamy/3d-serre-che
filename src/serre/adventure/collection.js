@@ -34,12 +34,13 @@ export function collection(reset, chime) {
     const intro = key + '.welcome'
     try { if (localStorage.getItem(intro)) return } catch { /* Session only */ }
     welcome.querySelector('img').src = 'serre/welcome.webp'
+    $('#welcome-badges').textContent = badges.length
     welcome.querySelector('.patches').innerHTML = ['star', 'yeti', 'camera'].map(emblem).join('')
     $('#dismiss-passport').onclick = $('#welcome-map').onclick = () => welcome.close()
     $('#discover-passport').onclick = () => open()
     welcome.showModal()
     try { localStorage.setItem(intro, 'seen') } catch {
-      $('#welcome-guide span').textContent = 'Progress lasts until you close this page.'
+      $('#welcome-save').textContent = 'Progress lasts until you close this page.'
     }
   }
 

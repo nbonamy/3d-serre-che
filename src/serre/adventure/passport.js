@@ -27,6 +27,7 @@ export const badges = [
   badge('sprint', 'Last lift home', 'Board Forêt, then catch the Serre Chevalier cable car within 4 minutes. No shortcuts.', 'clock'),
   badge('rides', 'Triple threat', `Ride ${rideGoal / 1000} km on each.`, 'snow', 3, d => d.rides.size),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
+  badge('corneilles', 'Vallon des Corneilles', 'Hike up La Cucumelle and ride down to Rochamout. You can rejoin the tracks.', 'boots'),
   badge('bumps', 'Side hits', 'Follow the tracks into powder. Carve back over each bump and land on the piste.', 'bank', banks.length, d => d.bumps.size),
   badge('vertical', 'Vertical madness', 'Descend 10,000 m in one outing.', 'drop', 10000, d => d.vertical, 'm'),
   badge('aravet', 'Aravet ace', 'Clear all 12 gates and cross the finish at Stade Aravet in one descent.', 'gates', aravetGates, d => d.aravet),
@@ -170,6 +171,11 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
       }
     }
     if (!moved) return
+    // Rejoining the powder tracks keeps the summit exit. Taking a lift
+    // or teleporting to a piste replaces it.
+    if (log.piste === 'monetier/rochamout' && log.lastHike && r.exit === network.hike?.id && !r.air) {
+      add('stamps', 'corneilles')
+    }
     if (day.aravet) {
       const hits = day.aravet.update()
       if (hits != null) {
