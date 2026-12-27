@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { build, preview } from 'vite'
 import { driverBuild } from './driving.js'
 import { network, terrain } from './serre/data.js'
 import { gameRequests } from './serre/requests.js'
 import { panorama } from '../src/serre/projection.js'
 
-const outDir = '.check/lookout'
+const engine = process.argv.includes('--webkit') ? webkit : chromium
+const outDir = engine === webkit ? '.check/lookout-webkit' : '.check/lookout'
 const descent = network().edges.get('villeneuve/casse-du-boeuf-low').at(204)
 await build({ ...driverBuild, base: './', build: { outDir: outDir + '/build' } })
 const server = await preview({ build: { outDir: outDir + '/build' }, preview: { host: '127.0.0.1', port: 0 } })
-const browser = await chromium.launch({
-  args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
+const browser = await engine.launch({
+  args: engine === webkit ? [] : process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'],
 })
 try {
   for (const basic of [false, true]) {
@@ -23,7 +24,8 @@ try {
       if (msg.text().includes('shader failure')) errors.push(msg.text())
     })
     const read = () => page.evaluate(() => window.readLine())
-    const tick = () => page.clock.fastForward(100)
+    const tick = (ms = 100) => page.clock.fastForward(ms)
+    const settle = async () => { for (let i = 0; i < 7; i++) await tick() }
     const shot = name => page.screenshot({path:outDir + '/' + name + (basic ? '-basic' : '') + '.jpg',quality:94})
     await page.clock.install()
     await page.goto(server.resolvedUrls.local[0] + (basic ? '?basic' : ''))
@@ -37,6 +39,7 @@ try {
     await page.keyboard.press('v')
     await tick()
     const compass = () => page.textContent('#compass')
+    const direction = async () => parseInt((await compass()).match(/\d+/)[0])
     const peak = page.getByRole('button', { name: /La Cucumelle/ })
     assert.match(await compass(), /N +35[12]°/)
     assert.match(await peak.innerText(), /2,698 m/)
@@ -44,10 +47,45 @@ try {
     const { x, width } = await peak.boundingBox()
     assert.ok(Math.abs(x + width / 2 - 590) < 1)
     await shot('crest')
+    // One keydown should move the mountain every frame, including through
+    // north. No keyboard repeat events are sent during the hold.
+    const north = await direction()
+    await page.keyboard.down('ArrowRight')
+    let previous = x
+    for (let i = 0; i < 15; i++) {
+      await tick(17)
+      const current = (await peak.boundingBox()).x
+      assert.ok(current < previous && previous - current < 32, 'smooth pan frame ' + i)
+      previous = current
+    }
+    await page.keyboard.up('ArrowRight')
+    await settle()
+    const turned = await direction()
+    assert.ok(turned > 0 && turned < 20, 'held arrow crossed north')
+    await page.keyboard.press('ArrowLeft')
+    await settle()
+    const trim = turned - await direction()
+    assert.ok(trim >= 1 && trim < 4, 'fine adjustment')
+    const lowered = (await peak.boundingBox()).y
+    await page.keyboard.down('ArrowUp')
+    await tick(50)
+    await tick(50)
+    await page.keyboard.up('ArrowUp')
+    await settle()
+    assert.ok((await peak.boundingBox()).y > lowered + 30)
+    await peak.click()
+    await tick(50)
+    assert.ok((await peak.boundingBox()).x < x - 5, 'centering takes several frames')
+    await settle()
+    assert.equal(await direction(), north)
+    assert.ok(Math.abs((await peak.boundingBox()).x - x) < 1)
     await page.click('#peak-plus')
     await tick()
     await page.click('#peak-right')
     await tick()
+    const sweep = (await direction() - north + 360) % 360
+    assert.ok(sweep > 0 && sweep < 60, 'glide east through north')
+    await settle()
     const heading = await compass()
     assert.match(heading, /E +0[6789]/)
     assert.ok(!await page.getByRole('button', { name: /Grand Aréa/ }).isVisible())
@@ -56,8 +94,10 @@ try {
     await page.mouse.down()
     await page.mouse.move(1050,590,{steps:10})
     await page.mouse.up()
-    await tick()
-    assert.notEqual(await compass(), heading)
+    await tick(17)
+    const during = await direction()
+    await settle()
+    assert.ok(parseInt(heading.match(/\d+/)[0]) > during && during > await direction(), 'a drag eases to its destination')
     await page.keyboard.press('v')
     await page.click('#peaks')
     await page.setViewportSize({width:390,height:844})
@@ -96,7 +136,6 @@ try {
       const start = await read()
       await page.keyboard.press('v')
       await tick()
-      const direction = async () => parseInt((await compass()).match(/\d+/)[0])
       let delta = (bearing - await direction() + 540) % 360 - 180
       while (Math.abs(delta) > 0) {
         const step = Math.max(-35, Math.min(35, delta))
@@ -107,8 +146,7 @@ try {
         await page.mouse.up()
         delta -= step
       }
-      await tick()
-      await tick()
+      await settle()
       assert.equal(await direction(), bearing, lift)
       const label = page.locator('#skyline button').filter({ hasText: summit })
       assert.ok(await label.isVisible(), lift + ' → ' + summit)
@@ -119,8 +157,7 @@ try {
       await shot(location)
       await label.click()
       for (let i = 0; i < 5; i++) await page.click('#peak-plus')
-      await tick()
-      await tick()
+      await settle()
       const box = await label.boundingBox()
       assert.ok(box && Math.abs(box.x + box.width / 2 - 680) < 1, summit)
       await shot(location + '-zoom')

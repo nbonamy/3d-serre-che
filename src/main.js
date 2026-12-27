@@ -722,6 +722,7 @@ function run() {
     if (menu && !match) return requestAnimationFrame(frame)
     const brake = controls.braking()
     const camera = lookout.isOpen() ? lookout : null
+    camera?.pan(delta)
     if (camera && !match) {
       audio.silence()
       // Let the scenery move in panorama. Photo mode holds the whole frame.

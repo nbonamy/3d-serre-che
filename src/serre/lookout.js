@@ -11,16 +11,60 @@ const difference = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const eye = 2.5
 const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+const arrows = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
 
 export function panorama(rider, reset, passport) {
   const view = $('#lookout'), skyline = $('#skyline'), compass = $('#compass')
   const point = new Vector3()
   const capture = shutter(passport)
   const touches = new Map()
+  const held = new Set()
+  let sweep, dx = 0, dy = 0
   let peaks = [], heading, tilt, fov, x, n, clear, last, photo, self, covered
+  function stopPan() {
+    held.clear()
+    sweep = null
+    dx = dy = 0
+  }
   function centre(p) {
     heading = p.heading
     tilt = p.tilt
+  }
+  function glide(p) {
+    stopPan()
+    const yaw = difference(p.heading - heading), pitch = p.tilt - tilt
+    const duration = Math.min(0.65, 0.18 + Math.hypot(yaw, pitch) / 5)
+    sweep = { heading, tilt, yaw, pitch, duration, time: 0, target: p }
+  }
+  // Follow the game clock instead of the operating system's key repeat.
+  // Smooth the last few pixels of a drag without introducing free spin.
+  function pan(delta) {
+    if (sweep) {
+      sweep.time += delta
+      if (sweep.time >= sweep.duration) {
+        centre(sweep.target)
+        sweep = null
+        return
+      }
+      const t = sweep.time / sweep.duration
+      const eased = t * t * (3 - 2 * t)
+      heading = sweep.heading + sweep.yaw * eased
+      tilt = sweep.tilt + sweep.pitch * eased
+      return
+    }
+    if (held.size) {
+      const step = fov * deg * 1.2 * delta / Math.sqrt(held.size)
+      for (const [x, y] of held) {
+        dx += x * step
+        dy += y * step
+      }
+    }
+    if (!dx && !dy) return
+    const fraction = Math.max(Math.abs(dx), Math.abs(dy)) < 0.00001 ? 1 : 1 - Math.exp(-32 * delta)
+    heading += dx * fraction
+    tilt = clamp(tilt + dy * fraction, -1.3, 1.3)
+    dx *= 1 - fraction
+    dy *= 1 - fraction
   }
   function survey(r, camera, tiles) {
     x = r.x
@@ -37,7 +81,7 @@ export function panorama(rider, reset, passport) {
       const distance = far ? (p.distance / 1000).toFixed(1) + ' km' : Math.round(p.distance) + ' m'
       info.textContent = p.altitude.toLocaleString('en-US') + ' m  ·  ' + distance + ' away'
       pin.append(title, info)
-      pin.onclick = () => centre(p)
+      pin.onclick = () => glide(p)
       p.pin = pin
       skyline.append(pin)
     }
@@ -45,6 +89,7 @@ export function panorama(rider, reset, passport) {
     $('#peak-left').parentNode.hidden = !peaks.length
   }
   function lens(portrait, keep = false) {
+    stopPan()
     const r = rider()
     self = portrait
     if (!keep) {
@@ -66,6 +111,7 @@ export function panorama(rider, reset, passport) {
   }
   function open(settings, camera = false) {
     if (view.open) return
+    stopPan()
     reset()
     capture.reset()
     const r = rider()
@@ -84,17 +130,17 @@ export function panorama(rider, reset, passport) {
     else compass.focus()
   }
   function cycle(sign) {
+    const from = sweep?.target.heading ?? heading
     let best = Infinity, pick
     for (const p of peaks) {
-      let d = sign * difference(p.heading - heading)
+      let d = sign * difference(p.heading - from)
       if (d < 0.0001) d += Math.PI * 2
       if (d < best) {
         best = d
         pick = p
       }
     }
-    if (pick) centre(pick)
-    else heading += sign * Math.PI / 6
+    glide(pick ?? { heading: from + sign * Math.PI / 6, tilt })
   }
   function zoom(factor) {
     fov = clamp(fov * factor, 13, 75)
@@ -142,20 +188,23 @@ export function panorama(rider, reset, passport) {
       point.set(p.at[0], p.height, -p.at[1]).project(camera)
       const u = (1 + point.x) * width / 2, v = (1 - point.y) * height / 2
       const half = p.width / 2 + 8
-      const pin = p.pin
-      pin.hidden = true
-      if (point.z < -1 || point.z > 1 || u < half || u > width - half || v < 100 || v > height - 90) continue
-      for (const stem of [42, 110]) {
-        const y = v - stem
-        if (y < 110) break
-        if (placed.some(q => Math.abs(u - q.u) < half + q.half && (Math.abs(y - q.y) < 60 || Math.abs(u - q.u) < half))) continue
-        pin.style.left = u + 'px'
-        pin.style.top = y + 'px'
-        pin.style.setProperty('--stem', stem + 'px')
-        pin.hidden = false
-        placed.push({ u, y, half })
-        break
+      let stem = 0
+      if (Math.abs(point.z) <= 1 && u >= half && u <= width - half && v >= 100 && v <= height - 90) {
+        for (const length of [42, 110]) {
+          const y = v - length
+          if (y < 110) break
+          if (placed.some(q => Math.abs(u - q.u) < half + q.half && (Math.abs(y - q.y) < 60 || Math.abs(u - q.u) < half))) continue
+          placed.push({ u, y, half })
+          stem = length
+          break
+        }
       }
+      // Move visible pins with the projected summit, keeping focus intact.
+      const pin = p.pin
+      if (pin.hidden !== !stem) pin.hidden = !stem
+      if (!stem) continue
+      pin.style.translate = u + 'px ' + (v - stem) + 'px'
+      pin.style.setProperty('--stem', stem + 'px')
     }
   }
 
@@ -173,6 +222,7 @@ export function panorama(rider, reset, passport) {
   $('#back-to-snow').onclick = () => view.close()
   view.onclose = () => {
     if (view.open) return
+    stopPan()
     touches.clear()
     skyline.replaceChildren()
   }
@@ -194,14 +244,21 @@ export function panorama(rider, reset, passport) {
     if (e.code === 'KeyV' && !e.repeat) return view.close()
     if (e.key === '+' || e.key === '=') zoom(0.9)
     if (e.key === '-') zoom(1.1)
-    if (e.key === 'ArrowLeft') heading -= fov * deg / 12
-    if (e.key === 'ArrowRight') heading += fov * deg / 12
-    if (e.key === 'ArrowUp') tilt = Math.min(1.3, tilt + fov * deg / 12)
-    if (e.key === 'ArrowDown') tilt = Math.max(-1.3, tilt - fov * deg / 12)
-    if (e.key.startsWith('Arrow')) e.preventDefault()
+    const arrow = arrows[e.key]
+    if (!arrow) return
+    e.preventDefault()
+    if (e.repeat || held.has(arrow)) return
+    sweep = null
+    held.add(arrow)
+    // A quick tap can start and end between two rendered frames.
+    dx += arrow[0] * fov * deg / 48
+    dy += arrow[1] * fov * deg / 48
   }
+  view.onkeyup = e => { held.delete(arrows[e.key]) }
+  addEventListener('blur', stopPan)
   view.onpointerdown = e => {
     if (e.target.closest('button,a') || e.button !== 0 || touches.size >= 2) return
+    if (sweep || held.size) stopPan()
     view.setPointerCapture(e.pointerId)
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
   }
@@ -215,13 +272,13 @@ export function panorama(rider, reset, passport) {
       if (before && after) zoom(before / after)
     } else {
       const scale = fov * deg / innerHeight
-      heading -= (e.clientX - p.x) * scale
-      tilt = clamp(tilt + (e.clientY - p.y) * scale, -1.3, 1.3)
+      dx -= (e.clientX - p.x) * scale
+      dy += (e.clientY - p.y) * scale
     }
     p.x = e.clientX
     p.y = e.clientY
   }
   view.onlostpointercapture = e => touches.delete(e.pointerId)
   view.onwheel = e => zoom(Math.exp(e.deltaY * 0.001))
-  return { open, close: () => view.close(), isOpen: () => view.open, isPhoto: () => photo, aim, label }
+  return { open, close: () => view.close(), isOpen: () => view.open, isPhoto: () => photo, pan, aim, label }
 }
