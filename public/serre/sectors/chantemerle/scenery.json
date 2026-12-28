@@ -51,6 +51,7 @@
     {"model":"zipTower","name":"Tyrolienne","at":[42,-31],"front":65.2786,"clearance":8},
     {"model":"zipCable","at":[515.5,187],"front":65.2786,"span":1042.547,"clearance":0},
     {"model":"zipLanding","at":[989,405],"front":245.2786,"clearance":8},
+    {"model":"skiAssist","at":[799,212],"front":151,"clearance":4},
     {"model":"grandAlpe","at":[1018,329],"front":243,"clearance":24},
     {"model":"crosses","at":[1464,568],"front":205,"clearance":9}
   ]

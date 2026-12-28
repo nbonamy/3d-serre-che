@@ -14,7 +14,7 @@ The [2026–27 operator map](https://www.serre-chevalier.com/fr/domaine-skiable/
 
 ## Scenery
 
-The [46 sites](../../../public/serre/sectors/chantemerle/scenery.json) use [original geometry](../../../src/serre/sectors/chantemerle/). Building footprints, roof directions and place names were checked against © IGN [BD TOPO](https://geoservices.ign.fr/bdtopo) and [BD ORTHO](https://geoservices.ign.fr/bdortho) on Géoplateforme in December 2026 ([Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Heights, colours and signs are visual estimates. No reference imagery ships.
+The [47 sites](../../../public/serre/sectors/chantemerle/scenery.json) use [original geometry](../../../src/serre/sectors/chantemerle/). Building footprints, roof directions and place names were checked against © IGN [BD TOPO](https://geoservices.ign.fr/bdtopo) and [BD ORTHO](https://geoservices.ign.fr/bdortho) on Géoplateforme in December 2026 ([Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Heights, colours and signs are visual estimates. No reference imagery ships.
 
 ### Luc Alphand and the snowfront
 
@@ -28,6 +28,8 @@ The [municipal archive](https://saint-chaffrey.fr/evenements-culturels/), [Ratie
 - The [Camp des Marmottes](https://www.serre-chevalier.com/fr/domaine-altitude/camp-marmottes) gate and logs follow the [summer walkthrough at 0:02](https://www.youtube.com/watch?v=7-tOVIDMWjw&t=2s) near the [play area](https://www.openstreetmap.org/way/1312577638). Winter snow cover, the bays and parked groomers at the [former intermediate station](https://www.openstreetmap.org/way/74821762) and the Champcella and Les Souliers farmhouse façades are inferred. [Le Briance](https://www.serre-chevalier.com/fr/briance) supplies the honey-coloured eaves and barrel tables near Celvan.
 
 ### Summit and Grand Alpe
+
+In Explore, crossed skis mark the hollow between Grand Alpe and Grand Serre at 2,213 m. Three people have stopped beside a fallen skier. The scene is fictional and has no collision or interaction.
 
 The [summit bird at 0:01](https://www.youtube.com/watch?v=TfFvWJCgMbI&t=1s) inspired an original folded steel silhouette. The [aerial view at 0:19](https://www.youtube.com/watch?v=17qzuyspDXU&t=19s) shows the dark boards and paired window rows. Only the side gallery is modelled here, shifted about 22 m east to clear the tram and Vallons.
 

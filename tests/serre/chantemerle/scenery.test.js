@@ -9,7 +9,7 @@ import { spans } from '../../../src/tour/lifts.js'
 import { network, terrain } from '../data.js'
 
 const graph = network(['chantemerle'])
-const { lifts, ground } = openCourse(graph, terrain, 'hub/depart')
+const { lifts, ground, depth } = openCourse(graph, terrain, 'hub/depart')
 const sites = graph.sites.filter(site => site.owner === 'chantemerle')
 const yaw = site => (180 - site.front) * Math.PI / 180
 
@@ -53,6 +53,36 @@ function model(site, night) {
   assert.deepEqual(labels, site.name ? [site.name] : [])
   return b.finish().geometry
 }
+
+test('the fallen skier and three helpers are in the hollow between Grand Alpe and Grand Serre', () => {
+  const group = sites.filter(site => site.model === 'skiAssist')
+  assert.equal(group.length, 1)
+  const [site] = group, [e, n] = site.at
+  // The upper pocket below the shaded bank, just uphill from the Grand Serre bend.
+  assert.ok(Math.abs(ground(e, n) - 2213) < 1)
+  for (const k of [-1, 1]) assert.ok(ground(e, n + k * 8) > ground(e, n))
+  const near = graph.locate(e, n)
+  assert.equal(near.edge.id, 'chantemerle/grand-serre')
+  assert.ok(near.distance > near.edge.width / 2 + 7)
+  assert.ok(depth(e, n) > 0.9)
+
+  const { position } = model(site, false).attributes
+  const snow = localGround(ground, e, n, yaw(site))
+  // Check the silhouettes above the sloping snow, from the uphill approach.
+  function height(x, z, radius) {
+    let high = 0
+    for (let i = 0; i < position.count; i++) {
+      const u = position.getX(i), v = position.getZ(i)
+      if (Math.hypot(u - x, v - z) < radius) high = Math.max(high, position.getY(i) - snow(u, v))
+    }
+    return high
+  }
+  const prone = height(0, 0, 0.32)
+  assert.ok(prone > 0.22 && prone < 0.44)
+  const kneeling = height(-0.4, -0.65, 0.4)
+  assert.ok(kneeling > 0.75 && kneeling < 1.3)
+  for (const x of [-1.5, 1.5]) assert.ok(height(x, -0.1, 0.63) > 1.45)
+})
 
 test('real day and night meshes are finite, lit selectively and fit the tile budget', () => {
   const counts = new Map()
