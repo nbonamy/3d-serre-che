@@ -15,8 +15,7 @@ function jpeg(canvas, quality) {
   })
 }
 
-// Called immediately after rendering, while the WebGL framebuffer is still
-// available. Only the world canvas is copied, never overlays or controls.
+// Copy the rendered frame in the same task, before the browser presents it.
 async function take(canvas, metadata) {
   const copy = document.createElement('canvas'), thumb = document.createElement('canvas')
   copy.width = canvas.width
@@ -148,7 +147,7 @@ export function album() {
 
 export function shutter(passport) {
   const trigger = $('#shutter'), result = $('#photo-result'), download = $('#download-shot')
-  const canvas = $('body > canvas'), view = $('#lookout')
+  const view = $('#lookout')
   let pending = false, version = 0
   function reset() {
     version++
@@ -164,7 +163,7 @@ export function shutter(passport) {
     pending = true
     trigger.setAttribute('aria-disabled', 'true')
   }
-  async function frame(r, self, camera, guest, tiles) {
+  async function frame(r, self, camera, guest, tiles, canvas) {
     if (!pending) return
     pending = false
     const id = version
@@ -196,5 +195,5 @@ export function shutter(passport) {
   trigger.onclick = press
   $('#view-photos').onclick = () => passport.open('photos')
   view.addEventListener('close', () => { if (!view.open) reset() })
-  return { press, frame, reset }
+  return { press, frame, reset, get pending() { return pending } }
 }

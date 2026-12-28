@@ -148,6 +148,8 @@ npm run validate
 npm run validate -- --full
 npm test
 npm run build -- --base=./
+node tests/webgpu.js
+node tests/webgpu.js --webkit
 node tests/audio.js
 node tests/audio.js --webkit --basic
 npm run preview
@@ -183,7 +185,9 @@ npm run multiplayer:test
 npm run arcade:test
 ```
 
-Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Add `?basic` for the fallback renderer. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, camera selection and persistence, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
+Use [development](http://127.0.0.1:5198/) or [preview](http://127.0.0.1:4198/). Use `?webgl2` to compare HDR on WebGL 2 and `?basic` to try Basic mode. Browser checks use Playwright Chromium by default. Run `npx playwright install chromium webkit` once if needed. The map check holds presses through live text changes, zooms and drags to a lift, pins directions, teleports across sectors, recovers on a piste and stops for lunch. The smoke check covers every starting point, responsive layouts, off-piste recovery, keyboard and touch controls including pinch, camera selection and persistence, weather and a freestyle landing. The Luc Alphand tour check exercises the classic descent.
+
+The WebGPU checks require a WebGPU-capable browser. They verify native HDR, steering and Photo mode after losing the device, a return to WebGPU on the next course and automatic fallback when WebGPU is unavailable.
 
 Use `npm run smoke -- --local-engine` to test the resolution controls against a sibling `../3d` checkout without changing the installed engine. Pause to choose **Auto**, **100%**, **85%**, **70%** or **50%**. The engine remembers the choice on this browser. Percentages scale the 3D scene relative to the device’s maximum render size. The HUD stays sharp.
 

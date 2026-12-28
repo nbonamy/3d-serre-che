@@ -29,7 +29,7 @@ For a [24 km round trip](docs/serre/README.md#crossing-all-four-sectors), start 
 
 ## Play locally
 
-Use Node.js 22.12+ and a WebGL 2 browser. `npm ci` installs both engines from their pinned GitHub revisions.
+Use Node.js 22.12+ and a browser with WebGL 2. HDR uses WebGPU when available and falls back to WebGL 2 automatically. Add `?webgl2` to force WebGL 2 or `?basic` for lighter graphics.
 
 ```sh
 npm ci

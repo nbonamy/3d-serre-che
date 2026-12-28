@@ -1,15 +1,14 @@
 import { Vector3 } from 'three'
-import { createEngine, createModelBuilder } from '@nbonamy/3d'
+import { createModelBuilder } from '@nbonamy/3d'
 import { track, plume, powder } from '@nbonamy/3d-engine-snow/spray.js'
-import { applyWeather, snowRendering } from '@nbonamy/3d-engine-snow/weather.js'
+import { applyWeather, createSnowEngine, snowRendering } from '@nbonamy/3d-engine-snow/weather.js'
 import { cameraModes, followCamera, nextCameraMode } from '@nbonamy/3d-engine-snow/camera.js'
-import { alpineSky } from '@nbonamy/3d-engine-snow/terrain.js'
+import { alpineSky, alpineSkyWGSL, mountainFaces } from '@nbonamy/3d-engine-snow/terrain.js'
 import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
 import { rider } from '@nbonamy/3d-engine-snow/rider.js'
 import { starField } from './serre/adventure/stars.js'
 import { crowd, crowdTracks } from './serre/crowd.js'
 import { tableView } from './serre/echaillon.js'
-import { mountainFaces } from './serre/landscape.js'
 import { wayfinding } from './directions.js'
 import { signage } from './tour/signs.js'
 import { resort } from './tour/resort.js'
@@ -36,15 +35,12 @@ export function cameraSelector(select) {
   }
 }
 
-export function createView(canvas, book, resolution, rideCamera) {
-  const basic = new URLSearchParams(location.search).has('basic')
-  const engine = createEngine(canvas, { mode: basic ? 'basic' : 'auto', resolutionKey: 'serre-che.resolution' })
-  if (engine.setResolution) {
-    const select = resolution.control
-    select.value = String(engine.getResolution().mode)
-    select.onchange = () => engine.setResolution(select.value === 'auto' ? 'auto' : Number(select.value))
-    resolution.hidden = false
-  }
+export function createView(canvas, book, resolution, rideCamera, onCanvasChange) {
+  const engine = createSnowEngine(canvas, { resolutionKey: 'serre-che.resolution', onCanvasChange })
+  const select = resolution.control
+  select.value = String(engine.getResolution().mode)
+  select.onchange = () => engine.setResolution(select.value === 'auto' ? 'auto' : Number(select.value))
+  resolution.hidden = false
   let current
   addEventListener('resize', () => current?.resize())
   return async (
@@ -92,6 +88,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       return model
     },
     sky: alpineSky(terrain.sun, clearValley),
+    skyWGSL: alpineSkyWGSL(terrain.sun, clearValley),
     aperture: 0,
     environment: { center: [0, 2, 0], resolution: 64 },
     lighting: {
@@ -136,7 +133,9 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     world.rendering.basicSky = true
     world.textures.signs = signs.texture
     world.textures.landscape = new URL(`./tour/data/${id}.webp`, import.meta.url).href
-    if (clearValley) mountainFaces(materials)
+    if (clearValley) mountainFaces(materials, {
+      id: 28, texture: 'landscape', altitude: [2110, 2250], distance: [1300, 3200],
+    })
     else materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
     materials.surfaces.push({
       id: 30,
@@ -164,13 +163,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   const { camera } = scene
   const follow = followCamera({ course, ride, multiplayer, clearValley })
   function resize() {
-    if (engine.setResolution) return scene.resize(innerWidth, innerHeight)
-    // Older engine pins require an explicit display ratio.
-    scene.resize(
-      innerWidth,
-      innerHeight,
-      Math.min(devicePixelRatio, 1.8, Math.sqrt(2350000 / (innerWidth * innerHeight))),
-    )
+    scene.resize(innerWidth, innerHeight)
   }
   const point = new Vector3()
   function inFrame(r) {
@@ -223,10 +216,11 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     lookout?.aim(camera, tiles, scene.uniforms.cutoutMap?.value?.image)
     camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) follow.aimLamp(scene.uniforms, r, pose)
-    if (playing) scene.render(t)
+    if (lookout?.capturing) scene.renderCapture(t)
+    else if (playing) scene.render(t)
     else scene.render(t, false, false)
     const guest = inFrame(r)
-    lookout?.label(camera, guest, tiles)
+    lookout?.label(camera, guest, tiles, engine.canvas)
     return scene.mode
   }
   return { resize, draw }

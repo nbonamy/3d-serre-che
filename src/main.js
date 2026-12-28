@@ -370,9 +370,8 @@ addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !r?.dining && (active() || state === 'countdown')) pause()
 })
-const canvas = $('canvas')
-controls.bindTouch({
-  canvas,
+const onCanvasChange = controls.bindTouch({
+  canvas: $('body > canvas'),
   jump: jumpButton,
   grab: grabButton,
   spin: spinButton,
@@ -619,7 +618,7 @@ async function loadRun(session) {
     const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
     if (canceled()) return
     const heat = multiplayer ? new Heat(session.host, next) : null
-    load ??= createView(canvas, passport.book, $('#resolution'), rideCamera)
+    load ??= createView($('body > canvas'), passport.book, $('#resolution'), rideCamera, onCanvasChange)
     // A canceled room can finish loading after the picker is back. Publish
     // the renderer and both riders together only once the first frame is ready.
     const render = reuse
@@ -670,7 +669,7 @@ async function loadRun(session) {
     $('#conditions').textContent =
       mode + ' · ' + (night ? 'Night' + (weather === 'sunny' ? '' : ' · ' + weather) : weather)
     document.title = 'Serre Chevalier · ' + slope.name
-    canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
+    $('body > canvas').setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').innerText = {
       explore: touch.matches
         ? 'Tap the map for directions, the passport for badges or the camera for Photo mode.'

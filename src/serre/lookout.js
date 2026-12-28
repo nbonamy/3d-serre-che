@@ -169,8 +169,8 @@ export function panorama(rider, reset, passport) {
     // visible bands. The panorama eye sits 2.5 m above the snow.
     camera.near = Math.min(1.65, 38 / fov)
   }
-  function label(camera, guest, tiles) {
-    if (photo) return capture.frame(rider(), self, camera, guest, tiles)
+  function label(camera, guest, tiles, canvas) {
+    if (photo) return capture.frame(rider(), self, camera, guest, tiles, canvas)
     if (last && last.heading === heading && last.tilt === tilt && last.fov === fov &&
         last.width === innerWidth && last.height === innerHeight && camera.position.equals(last.position)) return
     last = { heading, tilt, fov, width: innerWidth, height: innerHeight, position: camera.position.clone() }
@@ -280,5 +280,8 @@ export function panorama(rider, reset, passport) {
   }
   view.onlostpointercapture = e => touches.delete(e.pointerId)
   view.onwheel = e => zoom(Math.exp(e.deltaY * 0.001))
-  return { open, close: () => view.close(), isOpen: () => view.open, isPhoto: () => photo, pan, aim, label }
+  return {
+    open, close: () => view.close(), isOpen: () => view.open, isPhoto: () => photo, pan, aim, label,
+    get capturing() { return photo && capture.pending },
+  }
 }
