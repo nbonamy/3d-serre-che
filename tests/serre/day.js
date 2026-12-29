@@ -1,5 +1,6 @@
+import '../../src/setup.js'
 import assert from 'node:assert/strict'
-import { directions, search } from '../../src/serre/routing.js'
+import { directions, search } from '@nbonamy/3d-snow-sim/explore/routing.js'
 
 function splitAtLifts(trip, goal) {
   const legs = []

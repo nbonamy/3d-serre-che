@@ -29,7 +29,7 @@ For a [24 km round trip](docs/serre/README.md#crossing-all-four-sectors), start 
 
 ## Play locally
 
-Use Node.js 22.12+ and a browser with WebGL 2. HDR uses WebGPU when available and falls back to WebGL 2 automatically. Add `?webgl2` to force WebGL 2 or `?basic` for lighter graphics.
+Place the local `3d-snow-sim` checkout next to this repository. Use Node.js 22.12+ and a browser with WebGL 2. HDR uses WebGPU when available and falls back to WebGL 2 automatically. Add `?webgl2` to force WebGL 2 or `?basic` for lighter graphics.
 
 ```sh
 npm ci
@@ -42,6 +42,6 @@ In **Freestyle**, hold Shift on the approach to grab as soon as you're high enou
 
 Run `npm test` for the simulation and data checks. Run `npm run build -- --base=./` and `npm run preview` to play the [production build](http://127.0.0.1:4198/).
 
-Built with the [3D renderer](https://github.com/nbonamy/3d) and the [shared snow engine](docs/serre/README.md#shared-snow-engine). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
+The [resort data](src/area.js) runs on the local Snow Sim package, the [3D renderer](https://github.com/nbonamy/3d) and the [shared snow engine](docs/serre/README.md#shared-snow-engine). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
 
 [Resort data, shared crossings and integration checks](docs/serre/README.md)

@@ -1,10 +1,11 @@
+import '../../../src/setup.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createModelBuilder } from '@nbonamy/3d'
 import { Box3, Matrix4, PlaneGeometry, Ray, Triangle, Vector3 } from 'three'
-import { openCourse } from '../../../src/serre/course.js'
-import { scenery } from '../../../src/serre/decor.js'
-import { spans } from '../../../src/tour/lifts.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { scenery } from '@nbonamy/3d-snow-sim/explore/decor.js'
+import { spans } from '@nbonamy/3d-snow-sim/tour/lifts.js'
 import { network, terrain } from '../data.js'
 
 const graph = network(['briancon'])

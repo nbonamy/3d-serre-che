@@ -1,8 +1,9 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, start, dt } from '../../src/run.js'
-import { openCourse } from '../../src/serre/course.js'
-import { logFor } from '../../src/serre/ski-day.js'
+import { advance, start, dt } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { logFor } from '@nbonamy/3d-snow-sim/explore/ski-day.js'
 import { panorama } from '../../src/serre/projection.js'
 import { network, terrain } from './data.js'
 

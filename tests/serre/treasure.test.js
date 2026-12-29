@@ -1,13 +1,14 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
-import { start, advance } from '../../src/run.js'
-import { openCourse } from '../../src/serre/course.js'
-import { passport } from '../../src/serre/adventure/passport.js'
-import { treasures } from '../../src/serre/adventure/trail.js'
+import { start, advance } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { passport } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
+import { treasures } from '@nbonamy/3d-snow-sim/explore/adventure/trail.js'
 import { createModelBuilder } from '@nbonamy/3d'
-import { hideout } from '../../src/serre/adventure/hideouts.js'
-import { starField } from '../../src/serre/adventure/stars.js'
+import { hideout } from '@nbonamy/3d-snow-sim/explore/adventure/hideouts.js'
+import { starField } from '@nbonamy/3d-snow-sim/explore/adventure/stars.js'
 
 const g = network()
 const trail = treasures(g)

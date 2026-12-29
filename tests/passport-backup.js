@@ -1,9 +1,10 @@
+import '../src/setup.js'
 // Run with node tests/passport-backup.js. The test only uses disposable browser profiles.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { build, preview } from 'vite'
-import { passportKey } from '../src/serre/adventure/storage.js'
+import { passportKey } from '@nbonamy/3d-snow-sim/explore/adventure/storage.js'
 import { gameRequests } from './serre/requests.js'
 
 const outDir = '.check/passport-backup/build'
@@ -73,6 +74,12 @@ async function test(agent) {
     assert.deepEqual(first.photos, seed.photos.toReversed())
     const extra = { ...seed, raw: JSON.stringify({ guests: ['santa', 'yeti'], stamps: ['portrait'] }),
       photos: [photos[1], photos[2]] }
+    // Both resorts run the same importer. A file from another mountain must
+    // leave every badge and photo here intact, even when some IDs coincide.
+    await load(page, { ...extra, format: 'les-arcs-passport-and-photos/v1' })
+    await page.waitForSelector('#error:not(:empty)')
+    assert.equal(await page.isVisible('#apply:enabled'), false)
+    assert.deepEqual(await download(page), first)
     await load(page, extra)
     await page.waitForSelector('#grid img')
     assert.equal(await page.locator('#grid img').count(), 1)

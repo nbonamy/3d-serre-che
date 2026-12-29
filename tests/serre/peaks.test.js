@@ -1,8 +1,9 @@
+import '../../src/setup.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
-import { openCourse } from '../../src/serre/course.js'
-import { visiblePeaks, crestVertices } from '../../src/serre/peaks.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { visiblePeaks, crestVertices } from '@nbonamy/3d-snow-sim/explore/peaks.js'
 
 const g = network()
 const { terrain: world } = openCourse(g, terrain, 'hub/depart')
@@ -104,7 +105,7 @@ test('crest samples meet exactly on both sides of a moving terrain rim', () => {
 test('the Vallons terminal hides a sightline behind its roof, leaving Cucumelle visible', async () => {
   const { createModelBuilder } = await import('@nbonamy/3d')
   const { Vector3 } = await import('three')
-  const { unobstructed } = await import('../../src/serre/sightlines.js')
+  const { unobstructed } = await import('@nbonamy/3d-snow-sim/explore/sightlines.js')
   const id = 'villeneuve/vallons'
   const { point: [e,n], height } = g.lifts.get(id).to
   const origin = new Vector3(e, height + 2.5, -n)
@@ -117,7 +118,7 @@ test('the Vallons terminal hides a sightline behind its roof, leaving Cucumelle 
 
 test('only the opaque parts of a tree hide the panorama behind it', async () => {
   const { PlaneGeometry, BufferAttribute, Vector3 } = await import('three')
-  const { unobstructed } = await import('../../src/serre/sightlines.js')
+  const { unobstructed } = await import('@nbonamy/3d-snow-sim/explore/sightlines.js')
   const tree = new PlaneGeometry(4, 4).translate(0, 0, -5)
   tree.setAttribute('pigment', new BufferAttribute(new Float32Array(16).fill(22), 4))
   const fir = { at: [-2, 10], height: 2 }

@@ -1,8 +1,9 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { textureAxis, valleyFloor } from '../../src/serre/landscape.js'
+import { textureAxis, valleyFloor } from '@nbonamy/3d-snow-sim/explore/landscape.js'
 import { terrain } from './data.js'
 
 test('the 4 m valley texture and outer horizon address the same surveyed points at every ring', () => {

@@ -1,9 +1,10 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
-import { openCourse } from '../../src/serre/course.js'
-import { installation, terminal } from '../../src/serre/terminals.js'
-import { spans } from '../../src/tour/lifts.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { installation, terminal } from '@nbonamy/3d-snow-sim/explore/terminals.js'
+import { spans } from '@nbonamy/3d-snow-sim/tour/lifts.js'
 import { network, terrain } from './data.js'
 
 const { lifts, ground } = openCourse(network(), terrain, 'hub/depart')

@@ -1,8 +1,9 @@
+import '../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
-import { start, advance, dt } from '../src/run.js'
-import { openCourse } from '../src/serre/course.js'
+import { start, advance, dt } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
 import { network, terrain } from './serre/data.js'
 
 const graph = network([])

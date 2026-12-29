@@ -1,10 +1,11 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
 import { network, sector, terrain } from './data.js'
-import { clearings } from '../../src/tour/forest.js'
-import { scenery, localGround } from '../../src/serre/decor.js'
-import { labels } from '../../src/serre/scenery.js'
+import { clearings } from '@nbonamy/3d-snow-sim/tour/forest.js'
+import { scenery, localGround } from '@nbonamy/3d-snow-sim/explore/decor.js'
+import { labels } from '@nbonamy/3d-snow-sim/explore/scenery.js'
 
 test('named and distant scenery shares the resort grid and stays separate from piste and lift signs', () => {
   const site = { name: 'Forêt', type: 'village', at: [7234, -1344], clearance: 35, distant: true }

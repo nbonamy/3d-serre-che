@@ -40,6 +40,7 @@ async function check(backend, mode = 'hdr') {
 
 async function start(query = '') {
   await page.goto(url + '?corneilles' + query)
+  await page.waitForSelector('#slopes[open]')
   if (await page.isVisible('#welcome-map')) await page.tap('#welcome-map')
   await page.tap('#start')
   await page.waitForSelector('body[data-state=riding]')

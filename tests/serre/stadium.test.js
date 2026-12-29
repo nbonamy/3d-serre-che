@@ -1,12 +1,13 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
 import { slalom } from './driver.js'
-import { start, advance } from '../../src/run.js'
-import { passport } from '../../src/serre/adventure/passport.js'
-import { openCourse } from '../../src/serre/course.js'
-import { trainingLines, stadiums } from '../../src/serre/stadium.js'
-import { labels } from '../../src/serre/scenery.js'
+import { start, advance } from '@nbonamy/3d-snow-sim/run.js'
+import { passport } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { trainingLines, stadiums } from '@nbonamy/3d-snow-sim/explore/stadium.js'
+import { labels } from '@nbonamy/3d-snow-sim/explore/scenery.js'
 import { network, terrain } from './data.js'
 
 const graph = network()

@@ -1,7 +1,8 @@
+import '../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { tour } from '../src/tour/index.js'
-import { pisteAt, pisteLabel } from '../src/tour/piste.js'
+import { tour } from '@nbonamy/3d-snow-sim/tour/index.js'
+import { pisteAt, pisteLabel } from '@nbonamy/3d-snow-sim/tour/piste.js'
 
 const route = (id) => ({ settings: tour[id] })
 const label = (course, s) => pisteLabel(course.settings, pisteAt(course, s))

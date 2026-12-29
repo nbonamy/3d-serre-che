@@ -1,8 +1,9 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
 import { network, terrain } from './serre/data.js'
 import { browserRide } from './serre/browser.js'
 import { teleportOnPiste } from './serre/map.js'
-import { openCourse } from '../src/serre/course.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
 import { sideHits } from '../src/serre/side-hits.js'
 
 const graph = network()

@@ -1,5 +1,6 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
-import { pisteCrossings } from '../src/serre/crossings.js'
+import { pisteCrossings } from '@nbonamy/3d-snow-sim/explore/crossings.js'
 import { browserRide } from './serre/browser.js'
 import { network, terrain } from './serre/data.js'
 import { driver } from './serre/driver.js'

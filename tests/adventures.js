@@ -1,9 +1,10 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
 import { webkit } from 'playwright'
 import { network, terrain } from './serre/data.js'
 import { slalom } from './serre/driver.js'
-import { trainingLines } from '../src/serre/stadium.js'
-import { badges } from '../src/serre/adventure/passport.js'
+import { trainingLines } from '@nbonamy/3d-snow-sim/explore/stadium.js'
+import { badges } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
 import { browserRide } from './serre/browser.js'
 import { driverBuild } from './driving.js'
 

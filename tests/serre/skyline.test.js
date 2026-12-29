@@ -1,9 +1,10 @@
+import '../../src/setup.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BufferAttribute } from 'three'
 import { network, terrain } from './data.js'
-import { openCourse } from '../../src/serre/course.js'
-import { skyline, visiblePeaks } from '../../src/serre/peaks.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { skyline, visiblePeaks } from '@nbonamy/3d-snow-sim/explore/peaks.js'
 import { relief, terrainEnd } from '@nbonamy/3d-engine-snow/terrain.js'
 
 // Capture the actual moving terrain without player geometry or a GPU.

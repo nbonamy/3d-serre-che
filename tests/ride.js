@@ -1,5 +1,6 @@
+import '../src/setup.js'
 import { driverBuild, localEngine, steerToFinish } from './driving.js'
-import { starts } from '../src/serre/index.js'
+import { starts } from '@nbonamy/3d-snow-sim/explore/index.js'
 import { catalog } from './serre/data.js'
 import { gameRequests } from './serre/requests.js'
 import { chromium } from 'playwright'

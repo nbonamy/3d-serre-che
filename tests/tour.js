@@ -1,10 +1,11 @@
+import '../src/setup.js'
 // Run against a relative-base release bundle or a deployed copy.
 // Only normal game controls. No score submissions or local test hooks.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { tour } from '../src/tour/index.js'
+import { tour } from '@nbonamy/3d-snow-sim/tour/index.js'
 import { gameRequests } from './serre/requests.js'
 
 const target = process.env.SITE
@@ -27,6 +28,7 @@ const chosen = process.argv.slice(2)
 try {
   await mkdir('.check', { recursive: true })
   await page.goto(url)
+  await page.waitForSelector('#slopes[open]')
   if (await page.isVisible('#welcome-map')) await page.click('#welcome-map')
   await page.click('[data-run=freeride]')
   await page.waitForSelector('#routes [data-slope=alphand]:visible')

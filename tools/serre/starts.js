@@ -1,7 +1,8 @@
+import '../../src/setup.js'
 import { writeFileSync, readFileSync } from 'node:fs'
 import { network, survey, terrain } from '../../tests/serre/data.js'
 import { panorama } from '../../src/serre/projection.js'
-import { treasures } from '../../src/serre/adventure/trail.js'
+import { treasures } from '@nbonamy/3d-snow-sim/explore/adventure/trail.js'
 
 // The setup screen is available before the player downloads any terrain.
 const graph = network()

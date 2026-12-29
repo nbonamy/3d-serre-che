@@ -8,9 +8,9 @@ In any run, press **C** while riding or pause with **P** or **Esc** and choose *
 
 Explore shares the snow with skiers and snowboarders in all four sectors. Watch for friends waiting at the edge, classes in bright bibs and faster riders passing on open stretches. Freeride, Race and Freestyle stay clear. Visitors never change your physics, route, piste label, scores or lift prompts.
 
-The [traffic schedules](../../src/serre/traffic.js) follow named ski edges and short learning slopes. Use the same graph and terrain when adding a piste. For a practice slope that continues beyond a surface lift’s first exit edge, add its continuation in `practiceRuns`. Keep transfer lanes and boarding pens clear.
+The [traffic schedules](../../src/serre/traffic.js) follow named ski edges and short learning slopes. Use the same graph and terrain when adding a piste. For a practice slope that continues beyond a surface lift’s first exit edge, add its continuation in `traffic.continuation`. Keep transfer lanes and boarding pens clear.
 
-The [crowd renderer](../../src/serre/crowd.js) picks up to 15 nearby riders in HDR and nine in Basic. Press **Backquote** while riding to toggle the frame rate display. The closest moving riders leave tracks and spray. Solo rides get a fresh seed when the scene loads. Multiplayer uses the shared simulation tick and a common seed. Each browser handles visibility and passing locally, so the room sends no extra rider data.
+The simulator’s crowd renderer picks up to 15 nearby riders in HDR and nine in Basic. Press **Backquote** while riding to toggle the frame rate display. The closest moving riders leave tracks and spray. Solo rides get a fresh seed when the scene loads. Multiplayer uses the shared simulation tick and a common seed. Each browser handles visibility and passing locally, so the room sends no extra rider data.
 
 ## Ski passport and photos
 
@@ -27,7 +27,7 @@ Pick **Passport** on the start map or press **B** in Explore. Filter the collect
 
 Progress carries across sessions on the same site, device and browser profile. Badge progress and discovery IDs use `localStorage` under `serre-che.passport.v1`. Up to 24 JPEGs and their thumbnails live in the `serre-che.album` IndexedDB database. A full album still lets you download a new shot. Delete a photo to free a slot. Clearing site data removes both collections. Keep favourites by downloading them first.
 
-[Discovery locations](../../src/serre/adventure/trail.js) use a stable ski edge, metres along the edge and a signed lateral offset. Positive means skier’s right. Keep one star per edge and preserve its ID across geometry changes. Run `node tools/serre/starts.js` after moving a star or hidden place to refresh the [Passport clues](../../src/serre/adventure/hints.json). [Progress](../../src/serre/adventure/passport.js) observes the local rider independently of scoring and network replay. Costumes use existing crowd slots. Six reusable meshes cover nearby stars. Hidden places stream with the regular scenery.
+[Discovery locations](../../src/serre/adventure/trail.js) use a stable ski edge, metres along the edge and a signed lateral offset. Positive means skier’s right. Keep one star per edge and preserve its ID across geometry changes. Run `node tools/serre/starts.js` after moving a star or hidden place to refresh the [Passport clues](../../src/serre/adventure/hints.json). The simulator tracks [Passport goals](../../src/serre/adventure/badges.js) for the local rider independently of scoring and network replay. Costumes use existing crowd slots. Six reusable meshes cover nearby stars. Hidden places stream with the regular scenery.
 
 ## Resort map
 
@@ -65,7 +65,7 @@ In Villeneuve, press **L → Teleport → Pistes** and search for **Casse du Bœ
 
 At **45 km/h** or faster, crossing the downhill edge gives you air automatically, even in a tuck or a turn. Tap **Space** or release a held tuck just before the lip for extra height. To stay on the snow, slow down before the crossing or follow Marteau across the hillside.
 
-The [crossing profile](../../src/serre/crossings.js) uses the local slope, width and angle of both pistes. It models packed snow on top of the elevation survey. The skier, other riders and visible terrain all use that surface. The shared section farther up Marteau stays smooth.
+The simulator’s crossing profile uses the local slope, width and angle of both pistes. It models packed snow on top of the elevation survey. The skier, other riders and visible terrain all use that surface. The shared section farther up Marteau stays smooth.
 
 | Sector | Ride down | Cross at approximately |
 | --- | --- | --- |
@@ -140,6 +140,8 @@ The following extract illustrates the actual foundation schema.
 
 ## Commands
 
+Place `3d-snow-sim` beside this checkout. `npm ci` packs that local package and installs the pinned rendering and snow engines. Repeat after changing simulator code or use linked development below.
+
 ```sh
 npm ci
 npm run dev
@@ -164,7 +166,6 @@ node tests/treasures.js
 node tests/corneilles.js
 node tests/corneilles.js --webkit --basic --touch
 node tests/side-hits.js
-node tests/side-hits.js --basic --board
 node tests/side-hits.js --basic --board
 node tests/crossings.js
 node tests/crossings.js --basic --board
@@ -227,12 +228,12 @@ Use Python 3.12 with NumPy, SciPy, Pillow, pyproj, rasterio, Shapely 2 and reque
 
 ## Shared snow engine
 
-Serre Che tracks `origin/main`. It shares [the snow engine](https://github.com/nbonamy/3d-engine-snow) with Alpenglow. Use the public `.js` exports listed in `node_modules/@nbonamy/3d-engine-snow/API.md` for physics, equipment, animation, snow rendering, camera and audio.
+Serre Che tracks `origin/main`. [The resort manifest](../../src/area.js) supplies the map, starting points, routes, lift types, badges and optional challenges. [The game entry](../../src/game.js) adds the sector models and starts `@nbonamy/3d-snow-sim`. [Passport backup](../../passport/main.js) opens the same collection without loading those models.
 
-The game supplies the terrain sample, piste network and snow depth. The engine moves the rider at 120 Hz. [The game loop](../../src/main.js) reads keyboard and touch input from the engine’s `rideControls` each tick and adds resort actions and menu braking. [Run logic](../../src/run.js) handles lift exits, recovery, lunch, gates and timing. [The view](../../src/view.js) adds resort scenery, the crowd, panorama and photo controls.
+Snow Sim owns the game loop, piste and lift navigation, gates, interactions, crowd, menu, photos, records and rooms. It uses [the shared snow engine](https://github.com/nbonamy/3d-engine-snow) for physics at 120 Hz, ride controls, animation, snow rendering, camera and audio. The [3D renderer](https://github.com/nbonamy/3d) handles graphics. Keep generic unit tests in the package that implements the behaviour. Test the actual Serre Che courses, challenges, badges and browser flows here.
 
-Keep unit tests for shared mechanics in the snow engine. Test Serre Che rules and course interactions here, including rejoining Luc Alphand from each shortcut, boarding lifts, saving replays and riding with a partner.
+The ID `serre-che` keeps the Passport, album, saved settings, records, rooms and analytics in their existing namespaces. Preserve `rides` for Double threat, `aravet` for the stadium and `corneilles` for the hike. Keep historical ride stamps in backups. Only skis and snowboard count for progress.
 
-`npm ci` installs the snow engine and [generic renderer](https://github.com/nbonamy/3d) at the GitHub revisions pinned in both manifests. To work on the engines alongside the game, check them out at `../3d-engine-snow` and `../3d`, then run `npm run engine:local` after installing. This links both checkouts without changing the manifests. Run `npm ci` to restore the pins. Restart Vite after either switch.
+For linked development, keep local checkouts of `../3d-snow-sim`, `../3d-engine-snow` and `../3d`. Install the simulator’s dev dependencies, then run `npm run engine:local` from the game. Restart Vite after switching. Run `npm ci` to return to a packed simulator and both pinned engines. Check `node -p "require.resolve('@nbonamy/3d-snow-sim/game.js')"` to see which copy is active.
 
 Build with `npm run build -- --base=./`. Compare the `snow-engine` meta tag in `dist/index.html` across builds to verify that they use the same snow sources. After an engine update, run the [simulation and browser checks](#commands), including the loop, audio, records and multiplayer.

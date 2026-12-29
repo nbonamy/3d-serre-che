@@ -1,8 +1,9 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
-import { labels } from '../../src/serre/scenery.js'
-import { loadingSigns, liftPaths } from '../../src/serre/lift-signs.js'
+import { labels } from '@nbonamy/3d-snow-sim/explore/scenery.js'
+import { loadingSigns, liftPaths } from '@nbonamy/3d-snow-sim/explore/lift-signs.js'
 
 const g = network()
 

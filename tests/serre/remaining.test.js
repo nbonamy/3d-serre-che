@@ -1,13 +1,14 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog, network, terrain } from './data.js'
-import { start } from '../../src/run.js'
-import { openCourse } from '../../src/serre/course.js'
-import { depart, recordSnow } from '../../src/serre/ski-day.js'
-import { trainingLines } from '../../src/serre/stadium.js'
-import { badges, passport } from '../../src/serre/adventure/passport.js'
-import { remainingFor } from '../../src/serre/adventure/remaining.js'
-import { stars, treasures } from '../../src/serre/adventure/trail.js'
+import { start } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { depart, recordSnow } from '@nbonamy/3d-snow-sim/explore/ski-day.js'
+import { trainingLines } from '@nbonamy/3d-snow-sim/explore/stadium.js'
+import { badges, passport } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
+import { remainingFor } from '@nbonamy/3d-snow-sim/explore/adventure/remaining.js'
+import { stars, treasures } from '@nbonamy/3d-snow-sim/explore/adventure/trail.js'
 
 const open = (book, id) => remainingFor(badges.find(b => b.id === id), book, catalog)
 const items = (book, id) => open(book, id).groups.flatMap(group => group.items)

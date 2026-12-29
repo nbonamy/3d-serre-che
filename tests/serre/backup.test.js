@@ -1,7 +1,8 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { snapshot, exportFile, importFile, compare } from '../../src/serre/adventure/backup.js'
-import { passport } from '../../src/serre/adventure/passport.js'
+import { snapshot, exportFile, importFile, compare } from '@nbonamy/3d-snow-sim/explore/adventure/backup.js'
+import { passport } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
 
 function photo(id, value, blob = false) {
   const bytes = Uint8Array.of(255, 216, 255, 224, value, 255, 217)

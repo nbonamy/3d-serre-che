@@ -1,7 +1,8 @@
+import '../../src/setup.js'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { decode } from '../../src/tour/course.js'
-import { buildNetwork } from '../../src/serre/graph.js'
+import { decode } from '@nbonamy/3d-snow-sim/tour/course.js'
+import { buildNetwork } from '@nbonamy/3d-snow-sim/explore/graph.js'
 
 const asset = (path) => readFileSync(new URL('../../public/serre/' + path, import.meta.url))
 const json = (path) => JSON.parse(asset(path + '.json'))

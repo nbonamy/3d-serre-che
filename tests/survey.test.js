@@ -1,8 +1,9 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { decode } from '../src/tour/course.js'
+import { decode } from '@nbonamy/3d-snow-sim/tour/course.js'
 
 const asset = (path) => readFileSync(new URL('../public/serre/' + path, import.meta.url))
 const survey = JSON.parse(asset('survey.json'))

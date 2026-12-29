@@ -1,11 +1,12 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { terrain, network } from './data.js'
-import { openCourse } from '../../src/serre/course.js'
-import { selfie, caption } from '../../src/serre/adventure/lens.js'
-import { passport } from '../../src/serre/adventure/passport.js'
-import { start } from '../../src/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { selfie, caption } from '@nbonamy/3d-snow-sim/explore/adventure/lens.js'
+import { passport } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
+import { start } from '@nbonamy/3d-snow-sim/run.js'
 
 const g = network(), course = openCourse(g, terrain, 'hub/depart')
 test('the selfie camera can orbit every lift exit without going through snow', () => {

@@ -1,6 +1,6 @@
 // One star per edge. Its ID stays the same when the line or offset is refined.
 // Metres from the junction, then metres to skier's right. Blue stars need air.
-const trails = {
+export const trails = {
   briancon: [
     ['pelvoux', 64, 0], ['chauvet', 196, -6], ['chemin-high', 420, 10],
     ['bergers', 232, -3], ['chemin-traverse', 920, 3], ['chemin-low', 530, -5],
@@ -48,42 +48,12 @@ const trails = {
 }
 
 export const places = [
-  { sector: 'briancon', name: 'Briançon', spot: 'Last Post', point: ['bergers', 655, -21.5],
+  { sector: 'briancon', model: 'postOffice', name: 'Briançon', spot: 'Last Post', point: ['bergers', 655, -21.5],
     clue: 'A red letterbox waits on the left near the end of Bergers.' },
-  { sector: 'chantemerle', name: 'Chantemerle', spot: 'Snow Council', point: ['grand-alpe', 230, 24],
+  { sector: 'chantemerle', model: 'council', name: 'Chantemerle', spot: 'Snow Council', point: ['grand-alpe', 230, 24],
     clue: 'Halfway down Grand Alpe, look right for a gathering of top hats.' },
-  { sector: 'villeneuve', name: 'Villeneuve', spot: 'Crystal Gate', point: ['cucumelle-high', 455, -29.5],
+  { sector: 'villeneuve', model: 'crystal', name: 'Villeneuve', spot: 'Crystal Gate', point: ['cucumelle-high', 455, -29.5],
     clue: 'Below the col on Cucumelle, blue ice rises beyond the left poles.' },
-  { sector: 'monetier', name: 'Monêtier', spot: 'Polar Express', point: ['eychauda-high', 370, -23],
+  { sector: 'monetier', model: 'sleigh', name: 'Monêtier', spot: 'Polar Express', point: ['eychauda-high', 370, -23],
     clue: 'Above Bachas, look left on Eychauda for a sleigh parked in the snow.' },
 ]
-
-export const stars = places.flatMap(({ sector }) => trails[sector].map(point => ({
-  sector, point, id: point[0].includes('/') ? point[0] : sector + '/' + point[0],
-})))
-
-const cache = new WeakMap()
-const cell = (x, s) => Math.floor(x / 100) * 65536 + Math.floor(s / 100)
-const empty = []
-export function treasures(network) {
-  if (cache.has(network)) return cache.get(network)
-  const bins = new Map(), all = []
-  function add(sector, id, [, metre, offset, jump = false], secret) {
-    const edge = network.edges.get(id)
-    if (!edge) return // Isolated sectors in the validation harness
-    const { e, n, bearing } = edge.at(metre)
-    const x = e + offset * Math.cos(bearing), s = n - offset * Math.sin(bearing)
-    const p = { x, s, bearing, sector, id: secret ? sector : id, edge, metre, offset, jump, secret }
-    all.push(p)
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const key = cell(x + i * 100, s + j * 100)
-      if (!bins.has(key)) bins.set(key, [])
-      bins.get(key).push(p)
-    }
-  }
-  for (const { sector, id, point } of stars) add(sector, id, point)
-  for (const place of places) add(place.sector, place.sector + '/' + place.point[0], place.point, place)
-  const trail = { all, near: (x, s) => bins.get(cell(x, s)) ?? empty }
-  cache.set(network, trail)
-  return trail
-}

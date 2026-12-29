@@ -1,7 +1,8 @@
+import '../../src/setup.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advance, dt, start } from '../../src/run.js'
-import { openCourse } from '../../src/serre/course.js'
+import { advance, dt, start } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
 import { network, terrain } from './data.js'
 
 const course = openCourse(network(), terrain, 'monetier/yret-crest')

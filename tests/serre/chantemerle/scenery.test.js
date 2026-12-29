@@ -1,11 +1,12 @@
+import '../../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
-import { openCourse } from '../../../src/serre/course.js'
-import { localGround } from '../../../src/serre/decor.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { localGround } from '@nbonamy/3d-snow-sim/explore/decor.js'
 import { decorate } from '../../../src/serre/sectors/chantemerle/decor.js'
-import { terminal } from '../../../src/serre/terminals.js'
-import { spans } from '../../../src/tour/lifts.js'
+import { terminal } from '@nbonamy/3d-snow-sim/explore/terminals.js'
+import { spans } from '@nbonamy/3d-snow-sim/tour/lifts.js'
 import { network, terrain } from '../data.js'
 
 const graph = network(['chantemerle'])

@@ -1,9 +1,10 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
-import { start, advance } from '../../src/run.js'
-import { openCourse } from '../../src/serre/course.js'
-import { crowd, cast } from '../../src/serre/crowd.js'
+import { start, advance } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { crowd, cast } from '@nbonamy/3d-snow-sim/explore/crowd.js'
 import { network, terrain } from './data.js'
 import { driver, outbound } from './driver.js'
 

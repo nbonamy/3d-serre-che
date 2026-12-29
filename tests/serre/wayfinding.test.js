@@ -1,8 +1,9 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
-import { boards, nets } from '../../src/serre/wayfinding.js'
-import { labels } from '../../src/serre/scenery.js'
+import { boards, nets } from '@nbonamy/3d-snow-sim/explore/wayfinding.js'
+import { labels } from '@nbonamy/3d-snow-sim/explore/scenery.js'
 
 const g = network()
 const signs = boards(g, terrain.sample)

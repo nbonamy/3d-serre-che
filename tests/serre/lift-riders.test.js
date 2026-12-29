@@ -1,8 +1,9 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
-import { lifts } from '../../src/tour/lifts.js'
-import { installation } from '../../src/serre/terminals.js'
+import { lifts } from '@nbonamy/3d-snow-sim/tour/lifts.js'
+import { installation } from '@nbonamy/3d-snow-sim/explore/terminals.js'
 
 // A straight northbound line makes the chair's cable, direction and physical
 // identity observable without a test-only API in the renderer.

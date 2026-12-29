@@ -1,10 +1,11 @@
+import '../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { buildTour, decode } from '../src/tour/course.js'
-import { tour } from '../src/tour/index.js'
-import { directions } from '../src/directions.js'
+import { buildTour, decode } from '@nbonamy/3d-snow-sim/tour/course.js'
+import { tour } from '@nbonamy/3d-snow-sim/tour/index.js'
+import { directions } from '@nbonamy/3d-snow-sim/directions.js'
 
 function terrain(id) {
   const data = decode(gunzipSync(readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))))

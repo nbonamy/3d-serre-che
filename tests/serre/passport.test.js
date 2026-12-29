@@ -1,12 +1,13 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
-import { openCourse } from '../../src/serre/course.js'
-import { depart, recordSnow } from '../../src/serre/ski-day.js'
-import { start, advance } from '../../src/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { depart, recordSnow } from '@nbonamy/3d-snow-sim/explore/ski-day.js'
+import { start, advance } from '@nbonamy/3d-snow-sim/run.js'
 import { driver, outbound, inbound } from './driver.js'
-import { passport, badges } from '../../src/serre/adventure/passport.js'
-import { treasures } from '../../src/serre/adventure/trail.js'
+import { passport, badges } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
+import { treasures } from '@nbonamy/3d-snow-sim/explore/adventure/trail.js'
 
 const g = network(), trail = treasures(g)
 const course = openCourse(g, terrain, 'hub/depart')

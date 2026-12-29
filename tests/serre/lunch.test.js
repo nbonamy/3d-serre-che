@@ -1,9 +1,10 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain, survey } from './data.js'
-import { openCourse } from '../../src/serre/course.js'
-import { advance, start } from '../../src/run.js'
-import { itinerary } from '../../src/serre/routing.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { advance, start } from '@nbonamy/3d-snow-sim/run.js'
+import { itinerary } from '@nbonamy/3d-snow-sim/explore/routing.js'
 import { driver } from './driver.js'
 
 const g = network()

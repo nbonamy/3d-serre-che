@@ -1,11 +1,12 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { followCamera } from '@nbonamy/3d-engine-snow/camera.js'
-import { start, advance } from '../../src/run.js'
-import { openCourse } from '../../src/serre/course.js'
-import { cast } from '../../src/serre/crowd.js'
-import { walking } from '../../src/serre/hikers.js'
+import { start, advance } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { cast } from '@nbonamy/3d-snow-sim/explore/crowd.js'
+import { walking } from '@nbonamy/3d-snow-sim/explore/hikers.js'
 import { network, terrain } from './data.js'
 
 const g = network()

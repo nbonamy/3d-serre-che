@@ -8,7 +8,8 @@ export async function gameRequests(page, url, unexpected) {
   await page.route('**/*', route => {
     const request = route.request()
     const target = request.url()
-    if (target === client && request.method() === 'GET') return route.fallback()
+    // The linked simulator's dynamic import gets a query suffix in Vite dev.
+    if (request.method() === 'GET' && (target === client || target === client + '?import')) return route.fallback()
     if (target.includes('/api/') || (/^https?:/.test(target) && !target.startsWith(url))) {
       unexpected(target)
       return route.abort()

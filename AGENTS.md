@@ -1,20 +1,18 @@
-# Engine ownership
+# Serre Che
 
-- `@nbonamy/3d` provides the generic renderer.
-- `@nbonamy/3d-engine-snow` owns the shared ski physics, rider models and animation, snow surfaces, spray, weather, follow camera and ride sounds. Request changes from the snow engine maintainer and consume its public `.js` exports.
-- Serre Che owns its terrain data, piste network, lift interactions, scenery, crowd, navigation, Passport, multiplayer and game rules. Keep course inputs here. The game controls boarding, scoring and timing in `src/run.js` and assembles the resort scene in `src/view.js`.
+This repo owns Serre Chevalier content and integration. Keep changes on the current branch. Never publish a local simulator dependency.
 
-Serre Che tracks `origin/main`. Both games consume the snow package directly. Keep shared ski rules and their unit tests in the snow package. Test the resort courses, game rules, integration and browser flows here.
+Delegate every engine issue to the **3D Snow Sim** owner. Include a reproducible resort case and the expected behaviour. That owner coordinates any lower-level changes with the snow engine or renderer maintainer. Keep engine implementations and their unit tests in the owning packages. Verify the fix here on a real Serre Che route.
 
-# Local development
+- `src/area.js` defines the resort, map, activities and Passport. `src/resort.js` adds the scenery builders and the restaurant camera. `src/serre/sectors/` holds the four scenery kits and `public/serre/` holds the offline world. Preserve stable IDs, including `serre-che` for storage and rooms.
+- `@nbonamy/3d-snow-sim` owns the resort game, navigation, crowd, challenges, badges, screens, records and multiplayer.
+- `@nbonamy/3d-engine-snow` owns the ski physics, models, riding input, camera, surfaces, spray, weather and sounds.
+- `@nbonamy/3d` owns the generic renderer.
 
-Keep `@nbonamy/3d` and `@nbonamy/3d-engine-snow` pinned to full GitHub commit hashes over HTTPS in `package.json` and `package-lock.json`. From the game root, install and run the game with the pinned engines.
+## Local development
 
-```sh
-npm ci
-npm run dev
-```
+Keep the simulator at `../3d-snow-sim`. `npm ci` installs a packed copy of its current files. Keep the two lower engines pinned to full GitHub hashes over HTTPS in both manifests. Run `npm run dev` on 5198 or `npm run build -- --base=./` followed by `npm run preview` on 4198.
 
-- To develop against local checkouts of `../3d` and `../3d-engine-snow`, run `npm run engine:local` after installing. This changes only `node_modules`. Run `npm ci` to restore both pins. Restart Vite after switching.
-- Inspect the active paths with `node -p "require.resolve('@nbonamy/3d')"` and `node -p "require.resolve('@nbonamy/3d-engine-snow/run.js')"`.
-- Compare the `snow-engine` meta tag in production builds to verify the shared runtime. See the [integration checks](docs/serre/README.md#commands).
+Use `npm run engine:local` after installing to link all three siblings for live development. For linked development install the simulator's own dev dependencies in that repo. Leave other owners' checkouts untouched. Restart Vite after switching. `npm ci` restores packed installs.
+
+Run `npm test`, `npm run validate -- --full` and the [browser checks](docs/serre/README.md#commands). Node tools that read resort-specific simulator modules import `src/setup.js` first. Browser pages use `startGame` and `openBackup` instead. Mock analytics and block other external requests in tests. Never put deployment details in tracked files.

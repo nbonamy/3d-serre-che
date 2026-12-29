@@ -1,7 +1,8 @@
+import '../../../src/setup.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createModelBuilder } from '@nbonamy/3d'
-import { scenery } from '../../../src/serre/decor.js'
+import { scenery } from '@nbonamy/3d-snow-sim/explore/decor.js'
 import { network, terrain } from '../data.js'
 
 const graph = network(['monetier'])

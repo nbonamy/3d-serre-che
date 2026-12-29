@@ -1,14 +1,15 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { network, terrain } from './data.js'
-import { openCourse } from '../../src/serre/course.js'
-import { advance, start } from '../../src/run.js'
-import { directions } from '../../src/serre/routing.js'
-import { passport } from '../../src/serre/adventure/passport.js'
-import { logFor } from '../../src/serre/ski-day.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { advance, start } from '@nbonamy/3d-snow-sim/run.js'
+import { directions } from '@nbonamy/3d-snow-sim/explore/routing.js'
+import { passport } from '@nbonamy/3d-snow-sim/explore/adventure/passport.js'
+import { logFor } from '@nbonamy/3d-snow-sim/explore/ski-day.js'
 import { driver } from './driver.js'
-import { starts } from '../../src/serre/index.js'
-import { powderTracks, glade } from '../../src/serre/corneilles.js'
+import { starts } from '@nbonamy/3d-snow-sim/explore/index.js'
+import { powderTracks, glade } from '@nbonamy/3d-snow-sim/explore/hike.js'
 
 const g = network(),
   { hike } = g

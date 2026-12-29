@@ -1,10 +1,11 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { network } from './serre/data.js'
 import { inbound, outbound } from './serre/driver.js'
 import { traverse } from './serre/day.js'
-import { nextTurn, directions, hint, pisteGoals } from '../src/serre/routing.js'
-import { starts } from '../src/serre/index.js'
+import { nextTurn, directions, hint, pisteGoals } from '@nbonamy/3d-snow-sim/explore/routing.js'
+import { starts } from '@nbonamy/3d-snow-sim/explore/index.js'
 
 const g = network()
 test('one pin each way connects Prorel to Bachas through all four sectors', () => {

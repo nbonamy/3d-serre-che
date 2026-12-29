@@ -1,9 +1,10 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { browserRide } from './serre/browser.js'
 import { network } from './serre/data.js'
 import { driver } from './serre/driver.js'
-import { directions } from '../src/serre/routing.js'
+import { directions } from '@nbonamy/3d-snow-sim/explore/routing.js'
 
 const basic = process.argv.includes('--basic')
 const touch = process.argv.includes('--touch')
@@ -51,6 +52,7 @@ try {
   assert.equal(await page.getAttribute('body', 'data-mode'), basic ? 'basic' : 'hdr')
   assert.equal(col.label, basic ? 'Cucumelle' : 'Eychauda')
   assert.equal(col.lift, 'Hike to La Cucumelle')
+  if (!touch) assert.match(await page.textContent('#objective'), /E Lift.*hike.*lunch/i)
   await shot('01-col')
   if (touch) await checkPhone(320)
   await press('e')
@@ -64,7 +66,13 @@ try {
   await shot('02-summit')
   await press('l')
   await shot('03-map')
-  await press('Escape')
+  // Change the destination from Bachas to Aya while still above Rochamout.
+  await page.fill('#lift-search', 'Aya')
+  await page.click('#lift-list [data-lift="monetier/aya"]')
+  await tick()
+  assert.ok(await page.isVisible('#map-feedback'))
+  assert.match(await page.textContent('#map-feedback b'), /Aya/)
+  assert.equal(await page.textContent('#map-feedback small'), 'Follow the gold dashes to ' + hike.destination)
 
   // Leave the keys alone through the first bend. Guidance must never steer
   // the player or trigger a recovery without a second deliberate action.

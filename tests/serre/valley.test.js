@@ -1,10 +1,11 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
 import rows from '../../public/serre/valley.json' with { type: 'json' }
-import { settlements, townscape } from '../../src/serre/valley.js'
-import { labels } from '../../src/serre/scenery.js'
-import { signLayout } from '../../src/tour/signs.js'
+import { settlements, townscape } from '@nbonamy/3d-snow-sim/explore/valley.js'
+import { labels } from '@nbonamy/3d-snow-sim/explore/scenery.js'
+import { signLayout } from '@nbonamy/3d-snow-sim/tour/signs.js'
 import { network, terrain } from './data.js'
 
 const g = network()

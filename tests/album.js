@@ -8,6 +8,7 @@ const { page, url, errors, close, shot } = await browserRide(folder, safari ? we
 const click = selector => page.click(selector, { timeout: 5000 })
 async function openPhotoMode() {
   await page.goto(url + '?basic')
+  await page.waitForSelector('#slopes[open]')
   if (await page.isVisible('#welcome-map')) await click('#welcome-map')
   await click('#start')
   await page.waitForSelector('body[data-state=riding]')

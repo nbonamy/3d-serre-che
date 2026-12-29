@@ -1,9 +1,10 @@
+import '../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Heat, validSetup } from '../../src/duel.js'
-import { starts } from '../../src/serre/index.js'
-import { openCourse } from '../../src/serre/course.js'
-import { start } from '../../src/run.js'
+import { Heat, validSetup } from '@nbonamy/3d-snow-sim/duel.js'
+import { starts } from '@nbonamy/3d-snow-sim/explore/index.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
+import { start } from '@nbonamy/3d-snow-sim/run.js'
 import { network, terrain } from './data.js'
 
 const g = network()

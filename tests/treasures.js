@@ -1,7 +1,8 @@
+import '../src/setup.js'
 import assert from 'node:assert/strict'
 import { network } from './serre/data.js'
 import { browserRide } from './serre/browser.js'
-import { treasures } from '../src/serre/adventure/trail.js'
+import { treasures } from '@nbonamy/3d-snow-sim/explore/adventure/trail.js'
 import { teleportOnPiste } from './serre/map.js'
 
 const g = network()

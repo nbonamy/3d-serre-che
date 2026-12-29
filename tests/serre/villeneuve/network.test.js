@@ -1,7 +1,8 @@
+import '../../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, dt, start } from '../../../src/run.js'
-import { openCourse } from '../../../src/serre/course.js'
+import { advance, dt, start } from '@nbonamy/3d-snow-sim/run.js'
+import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
 import { catalog, network, survey, terrain } from '../data.js'
 
 const graph = network(['villeneuve'])
