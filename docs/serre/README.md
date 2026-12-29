@@ -1,6 +1,6 @@
 # Serre Chevalier sector guide
 
-The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. The skier, snowboard and snowmobile use the shared snow engine’s 120 Hz physics.
+The resort is one east/north world. Pick **Explore** and a start. Carve at junctions. **L** opens the resort map, **E** or the boarding button takes a nearby lift in one tick, **R** returns to the last start. **V** opens the [mountain panorama](skyline.md). On Fangeas, **E** also stops for [lunch at L’Échaillon](lunch.md). Use ↓ to brake or hold ↑ to leave a loading area. Skis and snowboard use the shared snow engine’s 120 Hz physics.
 
 In any run, press **C** while riding or pause with **P** or **Esc** and choose **Camera**. **Follow** starts just behind the rider. **Wide** pulls back for a broader view of the piste. **First person** looks down the line of travel. This browser remembers your choice. Lunch, the panorama and Photo mode use their own views and restore yours when you return.
 
@@ -19,7 +19,7 @@ Pick **Passport** on the start map or press **B** in Explore. Filter the collect
 - Under **Missing**, use the link on any badge to see what’s left or get a hint. **Four postcards → See missing sectors** suggests a photo spot in each sector you still need. Both selfies and scenery count, even across outings.
 - **Shooting stars** lists the blue stars you still need by piste, side facing downhill and approximate altitude. **Stargazer** lets you choose any 25 stars. **Constellation** requires all 100.
 - **Trail master** requires 100 continuous metres on each of the 82 official pistes. The same stretch on a black piste counts towards **Black diamond**. Both badges and **Lift collector** list what's left in each sector across all your outings.
-- **Triple threat** tracks 5 km each on skis, snowboard and snowmobile. Each distance carries over between outings. A completed ride shows **Done**.
+- **Double threat** tracks 5 km each on skis and snowboard. Existing stamps count automatically. Each distance carries over between outings. A completed ride shows **Done**.
 - **Grand tour** counts 30 continuous metres on a piste in each sector. **See missing sectors** shows the current attempt. Lifts and hikes keep the tour alive. Teleporting, rejoining the tracks or pressing **R** starts a new attempt.
 - **Last lift home** starts when you board Forêt. Catch the Serre Chevalier cable car within four minutes of riding time.
 - **Aravet ace** requires all twelve gates and the finish in one descent. Press **L**, select **Teleport → Pistes** and search for **Stade Aravet** to practise. Control your speed before each turn and carve through the seven-metre openings. Watch the count beside your altitude for missed gates. Your best finish stays in the passport.
@@ -165,7 +165,7 @@ node tests/corneilles.js
 node tests/corneilles.js --webkit --basic --touch
 node tests/side-hits.js
 node tests/side-hits.js --basic --board
-node tests/side-hits.js --basic --sled
+node tests/side-hits.js --basic --board
 node tests/crossings.js
 node tests/crossings.js --basic --board
 node tests/crossings.js --basic --all
@@ -195,7 +195,7 @@ Use `npm run smoke -- --local-engine` to test the resolution controls against a 
 
 Run the audio checks after building. They verify audible output through turns on Rouge Yret with skis and a snowboard. They also check that the mute key, sound button, Passport and pause menu silence and restore the game. The snow engine tests the mix and stereo panning.
 
-The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` or `--sled` to change equipment and `--basic` for the fallback renderer.
+The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` to snowboard and `--basic` for the fallback renderer.
 
 The Corneilles check hikes from the pass, misses the first turn and rejoins. It then starts again and skis all the way to Bachas, checking the switch to blue Rochamout before boarding. Add `?corneilles` to the [preview](http://127.0.0.1:4198/?corneilles) to preselect the Cucumelle chair.
 
@@ -207,7 +207,7 @@ The loop runs in a separate build on an ephemeral loopback port with read-only p
 
 The repeated loop checks Chromium’s retained JavaScript heap and backing storage at the same summit after each lap. It does not measure video memory. `--snow` switches weather and `--basic` forces the fallback renderer.
 
-`npm run endurance` runs the 120 Hz physics in Node without rendering. A driver steers, brakes and tucks, passes queues and takes specific lifts at their entrances. It starts one fresh day per ride at the Serre Chevalier summit and keeps the same world and rider until they return. Every half second it checks the nearby visitors for terrain contact, space around the player and the renderer’s rider limit. The check requires at least four simulated hours, every named piste on the live display, every lift, a safe landing at each exit, no recovery action, and every section observed across skis, board and snowmobile. Repeated descents count toward the skier’s distance. The length of a day is independent of the resort’s published piste kilometres.
+`npm run endurance` runs the 120 Hz physics in Node without rendering. A driver steers, brakes and tucks, passes queues and takes specific lifts at their entrances. It starts one fresh day per ride at the Serre Chevalier summit and keeps the same world and rider until they return. Every half second it checks the nearby visitors for terrain contact, space around the player and the renderer’s rider limit. The check requires at least four simulated hours, every named piste on the live display, every lift, a safe landing at each exit, no recovery action, and every section observed across skis and snowboard. Repeated descents count toward the skier’s distance. The length of a day is independent of the resort’s published piste kilometres.
 
 `npm run day` drives that full ski itinerary in Chromium on skis. Playwright advances the clock by 100 ms per frame, steers with real key events, pins each boarding area on the map and presses **E** at the station. It checks the live name and grade, grounded exits, cumulative time, renderer and retained JS memory. It also takes a photo in each sector, then reloads the game at the summit to check the four photos and passport badges. Allow tens of minutes depending on the GPU. Screenshots of every unique boarding and exit go to `.check/day/`. Use `--traverse` for the shorter two-pin circuit above, or `--basic` with either route.
 

@@ -194,7 +194,7 @@ test('Vallon des Corneilles descends continuously to blue Rochamout, then all ri
   }
   const route = directions(hike, hike.home).map(s => s.id)
   const edges = new Map([...g.edges, [hike.id, hike]])
-  for (const ride of ['skis', 'board', 'sled']) {
+  for (const ride of ['skis', 'board']) {
     const r = start('explore', course, ride)
     const steer = driver({ edges }, route)
     const earned = []

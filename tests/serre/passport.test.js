@@ -140,11 +140,11 @@ test('piste stamps need 100 continuous metres, including across sections of the 
   assert(book.data.blacks.has(black))
 })
 
-test('Triple threat banks 5 km separately per ride across outings, reloads and replays', () => {
+test('Double threat banks 5 km separately per ride across outings, reloads and replays', () => {
   const earned = []
   const notify = e => { if (e.type === 'badge') earned.push(e.id) }
   const first = passport({ notify })
-  for (const [type, metres] of [['skis', 5100], ['board', 2000], ['sled', 4999.5]]) {
+  for (const [type, metres] of [['skis', 5100], ['board', 2000]]) {
     const r = start('explore', course, type)
     first.track(r)
     r.travelled = metres
@@ -156,25 +156,40 @@ test('Triple threat banks 5 km separately per ride across outings, reloads and r
     r.travelled += 100
     first.track(r)
   }
-  assert.deepEqual(first.data.rideMetres, { skis: 5000, board: 2000, sled: 4999.5 })
+  assert.deepEqual(first.data.rideMetres, { skis: 5000, board: 2000 })
   assert.deepEqual([...first.data.rides], ['skis'])
   const saved = first.save()
   const book = passport({ saved, notify })
   const boarder = start('explore', course, 'board')
-  boarder.travelled = 3000
+  boarder.travelled = 2999.5
   book.track(boarder)
   book.merge(saved)
-  assert.equal(book.data.rideMetres.board, 5000)
+  assert.equal(book.data.rideMetres.board, 4999.5)
   assert(!book.earned('rides'))
-  const sled = start('explore', course, 'sled')
-  sled.travelled = 0.5
-  book.track(sled)
+  boarder.travelled += 0.5
+  book.track(boarder)
   assert(book.earned('rides'))
-  sled.travelled += 100
-  book.track(sled)
-  assert.equal(book.data.rideMetres.sled, 5000)
+  boarder.travelled += 100
+  book.track(boarder)
+  assert.equal(book.data.rideMetres.board, 5000)
   assert(passport({ saved: book.save(), notify }).earned('rides'))
   assert.equal(earned.filter(name => name === 'rides').length, 1)
+})
+
+test('the two-ride badge credits existing ski and board stamps without counting a retired ride', () => {
+  const cases = [
+    [{ rides: ['skis', 'board'] }, true],
+    [{ rideMetres: { skis: 5000, board: 5000, sled: 60 } }, true],
+    [{ rides: ['skis', 'board', 'sled'] }, true],
+    [{ rides: ['skis', 'sled'], rideMetres: { board: 4999.5 } }, false],
+    [{ rides: ['board'], rideMetres: { sled: 5000 } }, false],
+  ]
+  for (const [legacy, awarded] of cases) {
+    const book = passport({ saved: JSON.stringify(legacy), notify: () => assert.fail('Replayed an award') })
+    assert.equal(book.earned('rides'), awarded)
+    assert.equal(passport({ saved: book.save() }).earned('rides'), awarded)
+  }
+  assert(!passport().save().includes('sled'))
 })
 
 test('old passports retain completed badges and individual stamps without inventing mileage', () => {
@@ -186,7 +201,7 @@ test('old passports retain completed badges and individual stamps without invent
   book.track(r)
   book.merge(JSON.stringify({ rideMetres: { skis: -500, board: '5000', sled: null, bike: 9000 } }))
   const restored = passport({ saved: book.save() })
-  assert.deepEqual(restored.data.rideMetres, { skis: 50, board: 0, sled: 0 })
+  assert.deepEqual(restored.data.rideMetres, { skis: 50, board: 0 })
   assert.deepEqual([...restored.data.rides], ['board'])
   assert(restored.data.pistes.has(black) && restored.data.blacks.has(black))
   assert(restored.earned('first') && restored.earned('lunch'))
@@ -227,7 +242,7 @@ test('the tour requires real skiing in four sectors and the clock excludes short
 
 test('the passport is finite and awards only catalogued pistes, rides and lifts', () => {
   const book = passport()
-  for (const type of ['skis','board','sled']) {
+  for (const type of ['skis','board']) {
     const r = start('explore', course, type)
     book.track(r)
     for (const e of g.edges.values()) {
@@ -238,7 +253,7 @@ test('the passport is finite and awards only catalogued pistes, rides and lifts'
     }
     for (const id of g.lifts.keys()) { board(r, id); book.track(r) }
   }
-  for (const [id, count] of [['pistes',82],['lifts',58],['blacks',13],['rides',3]]) {
+  for (const [id, count] of [['pistes',82],['lifts',58],['blacks',13],['rides',2]]) {
     assert.equal(book.data[id].size, count)
     assert(book.earned(id))
   }
@@ -249,7 +264,7 @@ test('the passport is finite and awards only catalogued pistes, rides and lifts'
 test('powder and equipment carry across outings without combining separate tours', () => {
   const earned = []
   let saved
-  for (const ride of ['skis', 'board', 'sled', 'skis', 'board', 'sled']) {
+  for (const ride of ['skis', 'board', 'skis', 'board', 'skis', 'board']) {
     const r = start('explore', course, ride)
     const book = passport({ saved, notify: e => { if (e.type === 'badge') earned.push(e.id) } })
     const before = book.data.powder

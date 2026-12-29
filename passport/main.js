@@ -1,5 +1,5 @@
 import { currentPassport, exportFile, importFile, compare, applyImport } from '../src/serre/adventure/backup.js'
-import { rideNames } from '../src/serre/adventure/passport.js'
+import { rideNames } from '../src/rides.js'
 import { emblem } from '../src/serre/adventure/emblems.js'
 import { albumLimit } from '../src/serre/adventure/storage.js'
 

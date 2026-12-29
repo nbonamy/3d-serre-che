@@ -6,7 +6,7 @@ import { network, terrain } from './data.js'
 
 const course = openCourse(network(), terrain, 'monetier/yret-crest')
 
-for (const ride of ['skis', 'board', 'sled']) {
+for (const ride of ['skis', 'board']) {
   test('linked turns carry speed in the open snow below Yret on ' + ride, () => {
     const r = start('explore', course, ride)
     // A straight line cuts across the first bend, rejoins Rouge Yret,

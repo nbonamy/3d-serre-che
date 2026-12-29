@@ -1,3 +1,4 @@
+import { rideNames } from './rides.js'
 import { records as client } from './serre/records.js'
 import { eventFor, saveBest, validName, validTrail } from './arcade.js'
 import { destinations, courseFor } from './tour/index.js'
@@ -20,7 +21,7 @@ let visit
 export function openRecords(settings, finish, refresh, celebrate = false) {
   const event = eventFor(settings)
   const { slope, run, ride } = settings
-  const equipment = { board: 'Snowboard', skis: 'Skis', sled: 'Snowmobile' }[ride]
+  const equipment = rideNames[ride]
   const current = { finish, showSave, list, refresh }
   visit = current
   let scope = 'all',

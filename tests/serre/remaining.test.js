@@ -41,14 +41,14 @@ test('postcard stamps survive repeat photos, reloads and merges independently of
 
 test('missing collections exclude individual stamps, including legacy ride completions', () => {
   const book = passport({ saved: JSON.stringify({
-    rides: ['board'], rideMetres: { skis: 2134, sled: 4999.8 }, secrets: ['briancon', 'monetier'],
+    rides: ['board'], rideMetres: { skis: 4999.8, sled: 5000 }, secrets: ['briancon', 'monetier'],
     guests: ['santa', 'disco'], bumps: ['chantemerle/draye'], lifts: ['villeneuve/foret'],
     blacks: ['chantemerle/mur-chevalier'], pistes: ['chantemerle/mur-chevalier'],
   }) })
   assert.deepEqual(ids(book, 'friends'), ['yeti', 'rex'])
   assert.deepEqual(ids(book, 'hideouts'), ['chantemerle', 'villeneuve'])
-  assert.deepEqual(ids(book, 'rides'), ['skis', 'sled'])
-  assert.match(items(book, 'rides')[1].detail, /\b1 m left/)
+  assert.deepEqual(ids(book, 'rides'), ['skis'])
+  assert.match(items(book, 'rides')[0].detail, /\b1 m left/)
   for (const [id, count] of [['bumps', 15], ['pistes', 81], ['blacks', 12], ['lifts', 57]]) {
     assert.equal(ids(book, id).length, count)
     assert(!ids(book, id).some(key => book.data[id].has(key)))

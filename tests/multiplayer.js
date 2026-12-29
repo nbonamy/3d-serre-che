@@ -92,7 +92,7 @@ async function pair(staticCopy = false) {
     await guest.waitForSelector('body[data-room=guest]')
     await host.waitForSelector('#start:enabled')
     for (const selector of [
-      '#start', '#start-search', '[data-ride=sled]', '[data-run=freestyle]', '[data-weather=snow]', '#night',
+      '#start', '#start-search', '[data-ride=board]', '[data-run=freestyle]', '[data-weather=snow]', '#night',
     ])
       assert.ok(await guest.isDisabled(selector), selector)
     await choose('Plan de', 'aravet')
@@ -218,14 +218,14 @@ async function pair(staticCopy = false) {
     for (const log of await both(events))
       assert.equal(log.filter(entry => entry.mode).length, 3, 'Walking and recovery stay in the same outing')
     await host.click('#modes [data-run=race]')
-    await host.click('#rides [data-ride=sled]')
+    await host.click('#rides [data-ride=board]')
     await host.click('#weather [data-weather=snow]')
     await host.click('#night')
     await guest.waitForSelector('#night[aria-pressed=true]')
     assert.ok(await guest.isVisible('#weather [data-weather=snow][aria-pressed=true]'))
     await start()
     await both((page) =>
-      page.waitForSelector('body[data-slope=alphand][data-ride=sled][data-night=true][data-weather=snow][data-run=race]'),
+      page.waitForSelector('body[data-slope=alphand][data-ride=board][data-night=true][data-weather=snow][data-run=race]'),
     )
     await host.waitForFunction(() => window.readLine().time > 0.6)
     await host.keyboard.press('c')
@@ -239,7 +239,7 @@ async function pair(staticCopy = false) {
     await host.waitForSelector('body[data-room=host] #start:disabled')
     await host.click('#leave-lobby')
     await host.waitForSelector('body:not([data-room]) #multiplayer')
-    console.log('Alphand race, night, sled and return to solo passed')
+    console.log('Alphand race, night, board and return to solo passed')
   } catch (error) {
     await both(async (page, i) => {
       await shot(page, 'failure-' + i)

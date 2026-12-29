@@ -60,8 +60,8 @@ test('host selects the event, locks admission and waits for both course loads be
   guest.start()
   assert.equal(guest.phase, 'lobby')
   assert.deepEqual(host.settings, options)
-  host.choose({ ...options, ride: 'sled', night: true, ghost: { name: 'YOU' } })
-  assert.deepEqual(guest.settings, { ...options, ride: 'sled', night: true })
+  host.choose({ ...options, ride: 'skis', night: true, ghost: { name: 'YOU' } })
+  assert.deepEqual(guest.settings, { ...options, ride: 'skis', night: true })
   host.start()
   assert.equal(a.locked, true)
   ready(host)
@@ -78,7 +78,7 @@ test('host selects the event, locks admission and waits for both course loads be
   assert.equal(host.heat.tick, 6)
   assert.equal(guest.heat.tick, 6)
   assert.deepEqual(host.heat.other, guest.heat.me)
-  assert.equal(host.heat.me.ride, 'sled')
+  assert.equal(host.heat.me.ride, 'skis')
 })
 
 test('room controls are host-only except asking to pause, ignore stale and forged inputs', () => {

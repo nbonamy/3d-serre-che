@@ -42,10 +42,11 @@ try {
   const total = await page.locator('#badge-list article').count()
   assert.equal(total, badges.length)
   assert.ok(await page.locator('[data-badge=corneilles].missing').isVisible())
+  assert.deepEqual(await page.locator('#rides button').evaluateAll(nodes => nodes.map(b => b.dataset.ride)), ['board', 'skis'])
   const rides = page.locator('[data-badge=rides]')
   const progress = () => rides.locator('progress').evaluateAll(bars =>
     bars.map(bar => [bar.getAttribute('aria-label'), bar.value, bar.max]))
-  assert.deepEqual(await progress(), [['Skis', 0, 5000], ['Snowboard', 0, 5000], ['Snowmobile', 0, 5000]])
+  assert.deepEqual(await progress(), [['Skis', 0, 5000], ['Snowboard', 0, 5000]])
   for (const id of ['pistes', 'blacks']) assert.match(await page.textContent(`[data-badge=${id}] p`), /100 m/)
   const selectedBackground = () => page.locator('#badge-filter [aria-pressed=true]').evaluate(async button => {
     await Promise.all(button.getAnimations().map(animation => animation.finished))
@@ -253,20 +254,19 @@ try {
   await press('Escape')
   const [[, metres]] = await progress()
   assert.ok(metres > 300 && metres < 5000)
-  // A pre-distance snowboard stamp and partial snowmobile mileage can
-  // coexist with real progress from the run, including after a reload.
+  // The retired ride cannot substitute for either active stamp.
   await page.evaluate(() => {
     const key = 'serre-che.passport.v1'
     const saved = JSON.parse(localStorage.getItem(key))
-    saved.rides.push('board')
-    saved.rideMetres.sled = 4999.8
+    saved.rides.push('board', 'sled')
+    saved.rideMetres.sled = 5000
     saved.photos = ['chantemerle', 'briancon', 'villeneuve']
     saved.tour = 3
     localStorage.setItem(key, JSON.stringify(saved))
   })
   await launch()
   await click('#open-passport')
-  assert.deepEqual(await progress(), [['Skis', metres, 5000], ['Snowboard', 5000, 5000], ['Snowmobile', 4999, 5000]])
+  assert.deepEqual(await progress(), [['Skis', metres, 5000], ['Snowboard', 5000, 5000]])
   assert.match(await rides.innerText(), /Done/)
   assert(!await page.isVisible('[data-badge=rides].earned'))
   for (const width of [1180, 375, 320]) {
@@ -287,18 +287,23 @@ try {
   assert.equal((await missingIds()).length, 4)
   await click('#remaining-back')
   await click('[data-badge=rides] button')
-  assert.deepEqual(await missingIds(), ['skis', 'sled'])
-  assert.match(await page.innerText('#remaining-list [data-id=sled]'), /1 m left/)
+  assert.deepEqual(await missingIds(), ['skis'])
   await click('#remaining-back')
-  await press('Escape')
-  await page.clock.resume()
-  await page.setViewportSize({ width: 1180, height: 750 })
-  await click('[data-ride=sled]')
-  await click('#start')
-  await page.waitForSelector('body[data-state=riding]')
-  await page.waitForFunction(() => window.readLine().travelled > 1)
-  await press('b')
-  assert.deepEqual(await progress(), [['Skis', metres, 5000], ['Snowboard', 5000, 5000], ['Snowmobile', 5000, 5000]])
+  // Load a two-of-three Passport from before the migration, without
+  // requiring another run or a new photo.
+  await page.evaluate(() => {
+    const key = 'serre-che.passport.v1'
+    const saved = JSON.parse(localStorage.getItem(key))
+    saved.rides = ['skis', 'board']
+    saved.rideMetres = { skis: 5000, board: 5000, sled: 0 }
+    localStorage.setItem(key, JSON.stringify(saved))
+  })
+  await launch()
+  await click('#open-passport')
+  assert(await page.isVisible('[data-badge=rides].earned'))
+  assert.deepEqual(await progress(), [['Skis', 5000, 5000], ['Snowboard', 5000, 5000]])
+  assert.equal(await rides.locator('button').count(), 0)
+  assert.equal(await page.locator('[data-badge=postcards] progress').getAttribute('value'), '3')
   assert.deepEqual([...errors], [])
   console.log('Passport, badge announcements, ride progress, first visit, shutter, JPEG, album, persistence, deletion, phone, resume and clean Aravet passed')
 } finally { await close() }

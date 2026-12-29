@@ -84,7 +84,7 @@ test('traverses stay within two metres of their low point and bypass unrelated q
   }
 })
 
-test('each lift has a clear pen and a downhill departure for all three rides', () => {
+test('each lift has a clear pen and a downhill departure for both rides', () => {
   for (const ride of lifts) {
     assert.ok(ride.from.in.length && ride.rise > 0, ride.id)
     assert.equal(graph.boarding(...ride.points[0])?.id, ride.id)
@@ -94,7 +94,7 @@ test('each lift has a clear pen and a downhill departure for all three rides', (
       assert.equal(graph.boarding(e, n)?.id, ride.id, approach.id)
       assert.equal(course.boarding({ x: e, s: n }, ride.number), ride.exit, approach.id)
     }
-    for (const type of ['skis', 'board', 'sled']) {
+    for (const type of ['skis', 'board']) {
       const rider = start('race', course, type)
       const label = ride.id + ' on ' + type
       for (let i = 0; i < 2.5 / dt; i++) {

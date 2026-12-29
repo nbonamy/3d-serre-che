@@ -1,3 +1,4 @@
+import { rides } from './rides.js'
 import { createRun, move, dodge, reward, dt, mix } from '@nbonamy/3d-engine-snow/run.js'
 import { gateRadius } from './courses.js'
 
@@ -6,7 +7,6 @@ export {
   canPop,
   canTrick,
   coast,
-  coasting,
   hasRotation,
   landingPoints,
   multiplier,
@@ -19,6 +19,7 @@ export {
 export * from './courses.js'
 
 export function start(mode, slope, ride = 'board') {
+  if (!rides.includes(ride)) throw new RangeError('Unsupported ride')
   const r = createRun(mode, slope.direct ?? slope, ride)
   if (r.course.network) r.dining = false
   return r

@@ -6,7 +6,6 @@ import {
   advance,
   score,
   progress,
-  coasting,
   gatePenalty,
   gateSeconds,
   coast,
@@ -183,16 +182,12 @@ function updateStats() {
   const clear = canTrick(r)
   const { tucking, ready, spinHeld, grabHeld } = controls.status()
   grabButton.disabled = !clear && !r.grabbing && !grabHeld
-  const gasOff = coasting(r)
-  const tuckLabel = gasOff ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
   spinButton.hidden = !clear && !spinHeld
-  const stance = gasOff ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
+  const stance = r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
   const rotating = r.air && (r.spinInput || r.flipInput || hasRotation(r))
   $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
-  if (tucking) jumpButton.textContent = ready ? 'Release' : tuckLabel
-  else if (r.air) jumpButton.textContent = tuckLabel
-  else jumpButton.textContent = gasOff ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
+  jumpButton.textContent = tucking && ready ? 'Release' : tucking || r.air ? 'Tuck' : 'Jump'
   const move = $('#move')
   const park = r.mode === 'freestyle'
   const age = r.time - r.eventTime
@@ -426,7 +421,7 @@ picker.oncancel = (e) => {
   if (match || !draw) e.preventDefault()
 }
 function refresh() {
-  const { slope, run, weather, night, ride } = pending
+  const { slope, run, weather, night } = pending
   const explore = run === 'explore'
   if (explore) lastStart = slope
   mountain.update(slope)
@@ -442,15 +437,10 @@ function refresh() {
     const field = Object.keys(button.dataset)[0]
     button.setAttribute('aria-pressed', String(button.dataset[field] === pending[field]))
   }
-  $('#setup .keys .steer').textContent = ride === 'sled' ? 'Steer' : 'Carve'
-  $('#setup .keys i').textContent = ride === 'sled' ? 'Hop / throttle' : 'Jump / tuck'
   $('#setup .keys').classList.toggle('freestyle', run === 'freestyle')
-  $('#setup .touch').textContent =
-    run === 'freestyle'
-      ? 'Drag in air to rotate · Lift to land'
-      : ride === 'sled'
-        ? 'Drag to steer · Hold Gas to accelerate'
-        : 'Drag to carve · Hold Jump to tuck'
+  $('#setup .touch').textContent = run === 'freestyle'
+    ? 'Drag in air to rotate · Lift to land'
+    : 'Drag to carve · Hold Jump to tuck'
   $('#records span').textContent = pending.ghost ? 'Ghost · ' + pending.ghost.name : 'Records'
   const best = bestFor(eventFor(pending))
   $('#best-name').textContent = best ? ' · ' + best.name : ''
@@ -654,16 +644,6 @@ async function loadRun(session) {
     $('#distance').textContent = distance(slope.altitude ?? slope.finish)
     current = pending
     body.dataset.ride = equipment
-    const sled = equipment === 'sled'
-    $('main .steer').textContent = sled ? 'Steer' : 'Carve'
-    grabButton.textContent = sled ? 'Hands off' : 'Grab'
-    $('.grab-hint i').textContent = sled ? 'No-hander' : 'Grab'
-    $('main .keys i').textContent = sled
-      ? 'Tap to hop · Hold for throttle'
-      : 'Tap to hop · Hold to tuck · Release at the lip'
-    $('main .touch').textContent = sled
-      ? 'Drag to steer · Pull down to brake · Hold Gas to accelerate'
-      : 'Drag to carve · Pull down to brake · Hold Jump to tuck · Release at the lip'
     body.dataset.weather = weather
     body.dataset.night = String(night)
     $('#conditions').textContent =

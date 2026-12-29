@@ -1,3 +1,4 @@
+import { rides } from './rides.js'
 import { advance, coast, dt, gatePenalty, start } from './run.js'
 import { resultFor } from './arcade.js'
 import { destinations } from './tour/index.js'
@@ -7,7 +8,7 @@ export function validSetup(s) {
     !!s &&
     typeof s.slope === 'string' &&
     Object.hasOwn(destinations, s.slope) &&
-    ['board', 'skis', 'sled'].includes(s.ride) &&
+    rides.includes(s.ride) &&
     (destinations[s.slope].departure ? s.run === 'explore' : ['freeride', 'race', 'freestyle'].includes(s.run)) &&
     ['sunny', 'fog', 'snow'].includes(s.weather) &&
     typeof s.night === 'boolean'
@@ -88,7 +89,7 @@ function unpack(n) {
 }
 
 function lane(r, left) {
-  const side = (left ? -1 : 1) * (r.ride === 'sled' ? 1.17 : 0.94)
+  const side = left ? -0.94 : 0.94
   if (r.course.network) {
     r.lane = side
     r.course.place(r)

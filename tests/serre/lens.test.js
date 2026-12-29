@@ -10,7 +10,7 @@ import { start } from '../../src/run.js'
 const g = network(), course = openCourse(g, terrain, 'hub/depart')
 test('the selfie camera can orbit every lift exit without going through snow', () => {
   const camera = new PerspectiveCamera(46, 1.5, 0.2, 10000)
-  for (const ride of ['skis','board','sled']) {
+  for (const ride of ['skis','board']) {
     const r = start('explore', course, ride)
     for (const lift of g.lifts.values()) {
       course.place(r, lift.exit)

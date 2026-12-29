@@ -37,8 +37,8 @@ test('record prompts compare penalized times at leaderboard precision and requir
 })
 
 test('arcade boards separate slope, mode and equipment and include time penalties', () => {
-  assert.deepEqual(eventFor({ slope: 'alphand', run: 'race', ride: 'sled' }), {
-    board: 'alphand-race-sled',
+  assert.deepEqual(eventFor({ slope: 'alphand', run: 'race', ride: 'board' }), {
+    board: 'alphand-race-board',
     metric: 'time',
   })
   assert.equal(resultFor({ ...start(), time: 87.1236, next: 10, hits: 8 }), 91124)

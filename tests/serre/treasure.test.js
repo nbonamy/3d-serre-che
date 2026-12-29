@@ -90,7 +90,7 @@ test('the pooled stars disappear on pickup without leaving geometry on the previ
 
 test('all stars and hideouts can be reached from the piste on each ride', () => {
   const course = openCourse(g, terrain, 'hub/depart')
-  for (const ride of ['skis', 'board', 'sled']) {
+  for (const ride of ['skis', 'board']) {
     const book = passport()
     for (const p of trail.all) {
       // Start on the groomed centre line uphill. Only steer, brake and jump

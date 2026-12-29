@@ -17,7 +17,7 @@ const observed = new Set()
 
 function day(ride) {
   const r = start('explore', course, ride)
-  const basic = ride === 'sled'
+  const basic = ride === 'board'
   const visitors = cast(course, 2026)
   const book = passport()
   book.track(r)
@@ -120,9 +120,9 @@ function day(ride) {
   )
 }
 
-for (const ride of ['skis', 'board', 'sled']) day(ride)
+for (const ride of ['skis', 'board']) day(ride)
 assert.deepEqual(
   [...graph.edges.keys()].filter((id) => !observed.has(id)),
   [],
 )
-console.log('All', observed.size, 'ski sections observed across the three rides')
+console.log('All', observed.size, 'ski sections observed across both rides')

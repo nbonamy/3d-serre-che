@@ -8,7 +8,7 @@ import { sideHits } from '../src/serre/side-hits.js'
 const graph = network()
 const { bumps } = openCourse(graph, terrain, 'hub/depart')
 const basic = process.argv.includes('--basic')
-const ride = process.argv.includes('--board') ? 'board' : process.argv.includes('--sled') ? 'sled' : 'skis'
+const ride = process.argv.includes('--board') ? 'board' : 'skis'
 const folder = '.check/side-hits-' + ride + (basic ? '-basic' : '')
 const { page, url, read, controls, errors, shot, close } = await browserRide(folder)
 const tick = (ms = 100) => page.clock.fastForward(ms)

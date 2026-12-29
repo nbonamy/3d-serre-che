@@ -1,9 +1,9 @@
+import { rides } from '../../rides.js'
 import { aravetGates, aravetRun } from '../stadium.js'
 import { logFor, pisteMetres } from '../ski-day.js'
 import { sideHits } from '../side-hits.js'
 import { places, stars, treasures } from './trail.js'
 
-export const rideNames = { skis: 'Skis', board: 'Snowboard', sled: 'Snowmobile' }
 export const rideGoal = 5000
 
 export const guests = [
@@ -25,7 +25,8 @@ export const badges = [
   badge('lunch', 'À table !', 'Order lunch at L’Échaillon in Villeneuve.', 'lunch'),
   badge('tour', 'Grand tour', 'Ride 30 m in each sector in one outing. Lifts and hikes keep the tour going. Teleporting, rejoining or restarting ends it.', 'peaks', 4, d => d.tour),
   badge('sprint', 'Last lift home', 'Board Forêt, then catch the Serre Chevalier cable car within 4 minutes. No shortcuts.', 'clock'),
-  badge('rides', 'Triple threat', `Ride ${rideGoal / 1000} km on each.`, 'snow', 3, d => d.rides.size),
+  badge('rides', 'Double threat', `Ride ${rideGoal / 1000} km each on skis and snowboard.`, 'snow', rides.length,
+    d => rides.filter(ride => d.rides.has(ride)).length),
   badge('powder', 'Powder hound', 'Ride 5 km beyond the marked pistes.', 'pine', 5000, d => d.powder, 'm'),
   badge('corneilles', 'Vallon des Corneilles', 'Hike up La Cucumelle and ride down to Rochamout. You can rejoin the tracks.', 'boots'),
   badge('bumps', 'Side hits', 'Follow the tracks into powder. Carve back over each bump and land on the piste.', 'bank', banks.length, d => d.bumps.size),
@@ -50,14 +51,16 @@ const lists = ['stars', 'secrets', 'guests', 'photos', 'rides', 'pistes', 'black
 const highScores = { aravet: aravetGates, tour: 4, powder: 5000, vertical: 10000 }
 const known = {
   stars: stars.map(p => p.id), secrets: places.map(p => p.sector), photos: places.map(p => p.sector),
-  guests: guests.map(g => g.id), rides: Object.keys(rideNames), stamps: badges.map(b => b.id), bumps: banks,
+  // Keep old mileage and stamps readable in v1 backups. Only the two playable rides count.
+  rides: [...rides, 'sled'],
+  guests: guests.map(g => g.id), stamps: badges.map(b => b.id), bumps: banks,
 }
 
 // Only persist a bounded set of discoveries and personal bests. No rider,
 // simulation clock, position or multiplayer checkpoint goes into storage.
 export function passport({ saved, changed = () => {}, notify = () => {} } = {}) {
   const data = { aravet: 0, tour: 0, powder: 0, vertical: 0 }
-  data.rideMetres = Object.fromEntries(known.rides.map(ride => [ride, 0]))
+  data.rideMetres = Object.fromEntries(rides.map(ride => [ride, 0]))
   for (const key of lists) data[key] = new Set()
   const earned = new Set()
   let session, countdown
@@ -83,7 +86,7 @@ export function passport({ saved, changed = () => {}, notify = () => {} } = {}) 
     for (const ride of known.rides) {
       const metres = source.rideMetres?.[ride]
       if (!Number.isFinite(metres)) continue
-      data.rideMetres[ride] = Math.max(data.rideMetres[ride], Math.min(metres, rideGoal))
+      data.rideMetres[ride] = Math.max(data.rideMetres[ride] ?? 0, Math.min(metres, rideGoal))
       if (data.rideMetres[ride] === rideGoal) data.rides.add(ride)
     }
     evaluate(false)

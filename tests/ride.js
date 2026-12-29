@@ -332,7 +332,7 @@ async function touch(page) {
   for (const [start, weather, night, ride] of [
     [starts.prorel, 'snow', false, 'skis'],
     [starts.yret, 'fog', false, 'board'],
-    [starts.foret, 'sunny', true, 'sled'],
+    [starts.foret, 'sunny', true, 'skis'],
   ]) {
     await choose(page, start)
     await page.tap('#rides [data-ride=' + ride + ']')
@@ -411,7 +411,7 @@ async function touch(page) {
     assert.ok(await page.isVisible('#ski-day'))
     await page.tap('#slope')
   }
-  console.log('Touch drag, brake and restart in snow, fog and night with all three rides passed')
+  console.log('Touch drag, brake and restart in snow, fog and night with both rides passed')
 }
 
 async function park(page) {

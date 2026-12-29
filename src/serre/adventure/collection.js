@@ -1,4 +1,5 @@
-import { badges, passport, rideGoal, rideNames } from './passport.js'
+import { rideNames } from '../../rides.js'
+import { badges, passport, rideGoal } from './passport.js'
 import { places, stars } from './trail.js'
 import { album } from './photos.js'
 import { passportKey as key } from './storage.js'

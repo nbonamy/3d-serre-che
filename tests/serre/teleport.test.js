@@ -13,7 +13,7 @@ const { travel } = course
 test('map departures put all riders on the chosen lift exit or the named piste, facing along the run', () => {
   assert.equal(travel.lifts.length, g.lifts.size)
   assert.equal(travel.pistes.length, Object.keys(g.pistes).length)
-  for (const ride of ['skis', 'board', 'sled']) {
+  for (const ride of ['skis', 'board']) {
     const r = start('explore', course, ride)
     for (const item of [...travel.lifts, ...travel.pistes]) {
       advance(r, { teleport: item.teleport })
@@ -101,7 +101,7 @@ test('only registered map destinations are accepted', () => {
 })
 
 test('every piste landing keeps its name through the first tick in solo and both multiplayer lanes', () => {
-  const r = start('explore', course, 'sled')
+  const r = start('explore', course, 'skis')
   const runs = new Set()
   for (let teleport = 1; travel.destination(teleport); teleport++) {
     const { edge } = travel.destination(teleport)

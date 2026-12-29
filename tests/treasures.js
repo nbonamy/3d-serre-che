@@ -6,7 +6,7 @@ import { teleportOnPiste } from './serre/map.js'
 
 const g = network()
 const basic = process.argv.includes('--basic')
-const ride = process.argv.includes('--board') ? 'board' : process.argv.includes('--sled') ? 'sled' : 'skis'
+const ride = process.argv.includes('--board') ? 'board' : 'skis'
 const folder = '.check/treasures-' + ride + (basic ? '-basic' : '')
 const { page, url, read, controls, errors, shot, close } = await browserRide(folder)
 const tick = (ms = 100) => page.clock.fastForward(ms)

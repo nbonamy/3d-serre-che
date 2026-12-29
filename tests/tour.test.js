@@ -135,7 +135,7 @@ for (const settings of Object.values(tour)) {
     for (const [, s, , extra] of settings.cuts) {
       const side = Math.sign(extra)
       assert.ok(c.width(s, side) > c.width(s) + 3, 'closed shortcut at ' + s)
-      for (const ride of ['board', 'skis', 'sled']) {
+      for (const ride of ['board', 'skis']) {
         const r = start('freeride', c, ride)
         const x = c.centre(s) + side * (c.width(s) + 1.5)
         const heading = -side * 0.68
@@ -188,7 +188,7 @@ for (const settings of Object.values(tour)) {
           assert.ok(Math.abs(g.x - course.centre(g.s)) + 3.6 <= course.width(g.s), 'gate off trail at ' + g.s)
         }
       }
-      for (const ride of ['board', 'skis', 'sled']) {
+      for (const ride of ['board', 'skis']) {
         const r = start(mode, root, ride)
         const record = recorder()
         let popped = false
@@ -242,8 +242,8 @@ for (const settings of Object.values(tour)) {
         assert.ok(Number.isFinite(r.y))
       }
     }
-    test(id + ' ' + mode + ' can finish, coast and replay on all three rides', () => check(root))
-    if (root.fork) test(id + ' ' + mode + ' via the loop on all three rides', () => check(root.fork.loop))
+    test(id + ' ' + mode + ' can finish, coast and replay on both rides', () => check(root))
+    if (root.fork) test(id + ' ' + mode + ' via the loop on both rides', () => check(root.fork.loop))
   }
 }
 

@@ -25,6 +25,7 @@ test('only known multiplayer options reach the course loader', () => {
   assert.ok(validSetup(settings))
   for (const [k, v] of [
     ['ride', 'bike'],
+    ['ride', 'sled'],
     ['night', 'false'],
     ['weather', 'sun'],
     ['slope', 'constructor'],
@@ -33,9 +34,10 @@ test('only known multiplayer options reach the course loader', () => {
     assert.equal(validSetup({ ...settings, [k]: v }), false)
   }
   assert.equal(validSetup(null), false)
+  assert.throws(() => start('freeride', lane, 'sled'), /ride/)
 })
 
-for (const ride of ['board', 'skis', 'sled']) {
+for (const ride of ['board', 'skis']) {
   test(
     ride + ' starts side by side, predicts immediately and replays the same guest inputs on the host',
     () => {

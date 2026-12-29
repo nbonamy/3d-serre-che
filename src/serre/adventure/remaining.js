@@ -1,4 +1,5 @@
-import { guests, rideGoal, rideNames } from './passport.js'
+import { rideNames } from '../../rides.js'
+import { guests, rideGoal } from './passport.js'
 import { places, stars } from './trail.js'
 import { sideHits } from '../side-hits.js'
 import { logFor } from '../ski-day.js'

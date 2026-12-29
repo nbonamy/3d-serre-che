@@ -186,7 +186,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       const ahead = dx * Math.sin(pose.heading) + ds * Math.cos(pose.heading)
       const beside = dx * Math.cos(pose.heading) - ds * Math.sin(pose.heading)
       // Passing riders share snow but never collide or block the follow camera.
-      const close = ride === 'sled' ? 1.1 : 0.66
+      const close = 0.66
       const clear = ahead > close || Math.abs(beside) > close
       const visible = ahead > -3 && ahead < 180 && clear
       const rivalSpread = opponent.animate(scene, visible ? rival : null, t)

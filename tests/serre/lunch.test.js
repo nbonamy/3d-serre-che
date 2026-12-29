@@ -57,7 +57,7 @@ test('E serves lunch only at the terrace and resumes this run with a clear depar
 
 test('the quick lunch start coasts to the entrance and waits for explicit input', () => {
   const course = openCourse(g, terrain, 'villeneuve/restaurant-approach')
-  for (const ride of ['skis', 'board', 'sled']) {
+  for (const ride of ['skis', 'board']) {
     const r = start('explore', course, ride)
     for (let i = 0; i < 30 * 120; i++) advance(r, {})
     assert.ok(course.canDine(r), ride)

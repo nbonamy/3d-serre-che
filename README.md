@@ -1,6 +1,6 @@
 # 3D Serre Che
 
-Ski, snowboard or ride a snowmobile in Serre Chevalier. **Explore** lets you roam all four sectors for as long as you like. Press **E** at a station to take the lift instantly. **Freeride** times a single 4.3 km descent to Chantemerle via Luc Alphand. Choose **Race** for gates or **Freestyle** for tricks.
+Ski or snowboard in Serre Chevalier. **Explore** lets you roam all four sectors for as long as you like. Press **E** at a station to take the lift instantly. **Freeride** times a single 4.3 km descent to Chantemerle via Luc Alphand. Choose **Race** for gates or **Freestyle** for tricks.
 
 In **Explore**, follow other skiers through a junction, pass a snowboarder or catch a ski lesson on the nursery slopes. Start at **Serre Chevalier** and follow Eftanis onto Draye to see riders split toward Forêt and lower Draye. They give you space and cannot knock you over.
 

@@ -170,7 +170,7 @@ function coast(p, speed, ride, book, interrupt) {
 
 test('modest speed gives a small automatic hop on every return line, with no jump key', () => {
   for (const p of course.bumps) {
-    for (const [speed, ride] of [[10.5, 'skis'], [14, 'board'], [18, 'sled']]) {
+    for (const [speed, ride] of [[10.5, 'skis'], [14, 'board'], [18, 'skis']]) {
       const { jumps, air, gap, margin } = coast(p, speed, ride)
       const id = p.edge.id + ' ' + ride
       assert.equal(jumps, 1, id)

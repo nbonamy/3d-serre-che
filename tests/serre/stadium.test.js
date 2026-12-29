@@ -67,7 +67,7 @@ test('Aravet demands a new line on every turn with space for both flags', () => 
   }
 })
 
-test('Aravet rewards all twelve gates in one descent on skis, board and snowmobile', () => {
+test('Aravet rewards all twelve gates in one descent on skis and snowboard', () => {
   const course = openCourse(graph, terrain, 'villeneuve/stade-aravet')
   const gates = lanes.filter(m => m.edge.id === course.departure)
   function run(ride, limit, skip = -1, restart = false) {
@@ -88,7 +88,7 @@ test('Aravet rewards all twelve gates in one descent on skis, board and snowmobi
     }
     return book
   }
-  for (const ride of ['skis','board','sled']) {
+  for (const ride of ['skis','board']) {
     const clean = run(ride, 12)
     assert.equal(clean.data.aravet, 12, ride)
     assert(clean.earned('aravet'))
