@@ -1,6 +1,7 @@
 import { writeFileSync, readFileSync } from 'node:fs'
 import { network, survey, terrain } from '../../tests/serre/data.js'
 import { panorama } from '../../src/serre/projection.js'
+import { treasures } from '../../src/serre/adventure/trail.js'
 
 // The setup screen is available before the player downloads any terrain.
 const graph = network()
@@ -43,3 +44,10 @@ const overview = {
   alphand: classic.line.map(project),
 }
 writeFileSync(new URL('../../public/serre/overview.json', import.meta.url), JSON.stringify(overview) + '\n')
+
+// Passport clues are available on the start map, before the elevation grid loads.
+const hints = treasures(graph).all.map(({ id, edge, x, s }) => {
+  const metres = Math.round(terrain.sample(x, s) / 10) * 10
+  return '  ' + JSON.stringify(id) + ': ' + JSON.stringify([edge.sign[1], metres])
+})
+writeFileSync(new URL('../../src/serre/adventure/hints.json', import.meta.url), '{\n' + hints.join(',\n') + '\n}\n')

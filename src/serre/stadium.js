@@ -16,6 +16,7 @@ const aravet = [
   [182,-3.1], [209,3.9], [236,-3.4], [262,3.1], [285,-2.6], [310,2.8],
 ]
 export const aravetGates = aravet.length
+export const aravetTurns = aravet.map(([, offset]) => offset > 0 ? 'Right' : 'Left')
 
 export function trainingLines(network, ground, edges = network.edges.values()) {
   const result = []
@@ -61,8 +62,13 @@ export function trainingLines(network, ground, edges = network.edges.values()) {
 export function aravetRun(r) {
   const { network, ground } = r.course
   const lines = trainingLines(network, ground, [network.edges.get(r.line)])
-  const run = { hits: 0, total: aravetGates, split: -Infinity, missed: '', update }
   let x = r.x, s = r.s, next = 0
+  const cleared = new Set()
+  const run = {
+    cleared, total: aravetGates, split: -Infinity, missed: '', update,
+    get hits() { return cleared.size },
+    get passed() { return next },
+  }
   function update() {
     const gate = lines[next]
     if (!gate) return
@@ -80,7 +86,7 @@ export function aravetRun(r) {
         run.split = r.time
         run.missed = through ? '' : gate.kind === 'finish' ? 'Missed finish' : 'Missed gate ' + next
         if (through && gate.kind === 'finish') finish = run.hits
-        else if (through) run.hits++
+        else if (through) cleared.add(next)
       }
     }
     x = r.x

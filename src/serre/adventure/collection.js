@@ -4,12 +4,11 @@ import { album } from './photos.js'
 import { passportKey as key } from './storage.js'
 import { emblem, glyph } from './emblems.js'
 import { grades } from '../atlas.js'
-import { sideHits } from '../side-hits.js'
+import { inventory, remainingFor, remainingLabel } from './remaining.js'
 import './collection.css'
 
 const $ = s => document.querySelector(s)
 const number = n => Math.floor(n).toLocaleString('en-US')
-const remainingLabels = { blacks: 'black pistes', pistes: 'pistes', lifts: 'lifts', bumps: 'side hits' }
 
 function rewardText(event) {
   const { type, name, icon, jump, count, total } = event
@@ -106,17 +105,18 @@ export function collection(reset, chime) {
     chime()
   }
 
-  // The day map counts today's visits, including the extra practice pistes.
-  // These badges use the official inventory across all outings.
   async function remaining(badge, button) {
     const scroll = content.scrollTop
-    const cards = [...content.children]
+    const list = [...content.children]
     const header = document.createElement('div')
     header.id = 'remaining-head'
-    header.innerHTML = '<button id="remaining-back">‹ Badges</button><b></b>'
+    header.innerHTML = '<button id="remaining-back" aria-describedby="remaining-title">‹ Badges</button><b id="remaining-title"></b>'
+    const current = badge.id === 'tour' ? book.outing?.tour.size ?? 0 : badge.value(data)
+    const count = badge.goal > 1 && !badge.unit && badge.id !== 'aravet'
+    header.lastElementChild.textContent = badge.name + (count ? ' · ' + (badge.goal - current) + ' left' : '')
     const back = header.firstElementChild
     back.onclick = () => {
-      content.replaceChildren(...cards)
+      content.replaceChildren(...list)
       content.scrollTop = scroll
       button.focus({ preventScroll: true })
     }
@@ -125,41 +125,45 @@ export function collection(reset, chime) {
     content.replaceChildren(header, grid)
     content.scrollTop = 0
     back.focus({ preventScroll: true })
-    const { id } = badge
-    header.lastElementChild.textContent = badge.name + ' · ' + (badge.goal - data[id].size) + ' left'
     let catalog = book.outing?.r.course.network.catalog
-    if (!catalog) {
+    if (inventory[badge.id] && !catalog) {
       grid.textContent = 'Loading…'
       try { catalog = await (await fetch('serre/catalog.json')).json() }
       catch { grid.textContent = 'Couldn’t load the resort map.'; return }
       if (!grid.isConnected) return
       grid.textContent = ''
     }
-    const items = Object.entries(id === 'lifts' ? catalog.lifts : catalog.pistes)
-      .filter(([key, p]) => !data[id].has(key) &&
-        (id !== 'blacks' || p.colour === 'black') && (id !== 'bumps' || sideHits[key]))
-      .sort(([,a], [,b]) => a.name.localeCompare(b.name, 'fr'))
-    for (const [sector, title] of Object.entries(catalog.sectors)) {
-      const local = items.filter(([key]) => key.startsWith(sector + '/'))
-      if (!local.length) continue
+    const { groups, note } = remainingFor(badge, book, catalog)
+    if (note) {
+      const tip = document.createElement('p')
+      tip.textContent = note
+      grid.before(tip)
+    }
+    for (const { title, items } of groups) {
       const panel = document.createElement('article')
       panel.innerHTML = '<h3></h3><ul></ul>'
-      panel.firstElementChild.textContent = title + ' · ' + local.length
-      for (const [key, { name, colour }] of local) {
+      panel.firstElementChild.textContent = title
+      for (const { id, name, colour, detail, jump, icon } of items) {
         const row = document.createElement('li')
-        row.dataset.id = key
+        row.dataset.id = id
         if (colour) {
           row.style.setProperty('--grade', grades[colour])
-          row.setAttribute('aria-label', name + ' · ' + colour)
+          row.setAttribute('aria-label', [name, colour, detail].filter(Boolean).join(' · '))
+        } else if (jump != null) {
+          row.className = jump ? 'jump star' : 'star'
+          row.innerHTML = glyph('star')
+        } else if (icon) {
+          row.className = 'patch'
+          row.innerHTML = emblem(icon)
         }
-        row.textContent = name
-        if (id === 'bumps') {
-          const { side, altitude } = sideHits[key]
+        const label = document.createElement('div')
+        label.textContent = name
+        if (detail) {
           const clue = document.createElement('span')
-          clue.textContent = (side === 'left' ? 'Left' : 'Right') + ' · ' + number(altitude) + ' m'
-          row.append(clue)
-          row.setAttribute('aria-label', name + ' · ' + colour + ' · ' + clue.textContent)
+          clue.textContent = detail
+          label.append(clue)
         }
+        row.append(label)
         panel.lastElementChild.append(row)
       }
       grid.append(panel)
@@ -190,15 +194,17 @@ export function collection(reset, chime) {
       row.dataset.badge = b.id
       row.className = earned ? 'earned' : 'missing'
       const status = earned ? 'Earned' : 'Missing'
+      const best = !earned && ['tour', 'vertical', 'aravet'].includes(b.id)
       const progress = b.id === 'rides' ? rideProgress() :
         b.goal > 1 ? `<div class="goal"><progress max="${b.goal}" value="${have}" aria-label="${b.name}"></progress>
-        <span>${number(have)} / ${number(b.goal)} ${b.unit}</span></div>` : ''
+        <span>${best ? 'Best ' : ''}${number(have)} / ${number(b.goal)} ${b.unit}</span></div>` : ''
       row.innerHTML = `<div class="medal">${emblem(b.icon)}<span aria-label="${status}" role="img">${earned ? '✓' :
         '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>'}</span></div>
-        <div><h3>${b.name}</h3><p>${b.clue}</p>${progress}</div>`
-      if (!earned && remainingLabels[b.id]) {
+        <div><h3 id="badge-${b.id}">${b.name}</h3><p>${b.clue}</p>${progress}</div>`
+      if (!earned) {
         const button = document.createElement('button')
-        button.textContent = 'See remaining ' + remainingLabels[b.id] + ' ›'
+        button.setAttribute('aria-describedby', 'badge-' + b.id)
+        button.textContent = remainingLabel(b.id) + ' ›'
         button.onclick = () => remaining(b, button)
         row.lastElementChild.append(button)
       }

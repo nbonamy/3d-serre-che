@@ -188,7 +188,7 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
 .ride-goal.complete span:last-child {color:#047656;font-weight:750}
 .earned .goal progress::-webkit-progress-value,.goal.complete progress::-webkit-progress-value {background:#16826a}
 .earned .goal progress::-moz-progress-bar,.goal.complete progress::-moz-progress-bar {background:#16826a}
-#badge-list [data-badge=rides] > div:last-child {flex:1;min-width:0}
+#badge-list article > div:last-child {flex:1;min-width:0}
 #badge-list article button {
   background:none;
   color:#135994;
@@ -209,19 +209,24 @@ body:has(dialog[open]) #discovery, .cinematic #discovery {display:none}
   gap:14px;
   font-size:14px;
 }
-#remaining-back {background:#142f4b;border-radius:20px;padding:10px 16px;font-size:13px}
+#remaining-back {background:#142f4b;border-radius:20px;padding:10px 16px;font-size:13px;flex:none}
+#passport #remaining-head + p {margin:0 0 16px}
 #remaining-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:13px;align-items:start}
+#pages-content:has(#remaining-list article:only-child) {width:min(100%,600px);align-self:center}
+#remaining-list article:only-child li {font-size:15px;padding-block:12px}
 #remaining-list ul {list-style:none;padding:0;margin:12px 0 0}
-#remaining-list li {font-size:13px;font-weight:570;line-height:1.35;padding:6px 0;color:#34506a}
+#remaining-list li {display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650;line-height:1.35;padding:7px 0;color:#34506a}
 #remaining-list li+li {border-top:1px solid #eef2f6}
-#remaining-list li span {display:block;margin:2px 0 0 18px;font-size:12px;color:#526b80}
-#remaining-list li::before {
+#remaining-list li span {display:block;margin-top:3px;font-size:12px;font-weight:520;color:#526b80}
+#remaining-list .star svg {width:17px;flex:none;color:#b87005;fill:#ffd05c}
+#remaining-list .star.jump svg {color:#0657aa;fill:#47baff}
+#passport #remaining-list .pin-art {width:36px}
+#remaining-list li:not(.star,.patch)::before {
   content:'';
-  display:inline-block;
+  flex:none;
   height:9px;
   width:9px;
   border-radius:50%;
-  margin-right:9px;
   background:var(--grade,#95a9bb);
 }
 #passport-storage {padding:10px 18px;background:#fff2ce;color:#863815;text-align:center;font-size:12px}
