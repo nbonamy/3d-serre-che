@@ -72,8 +72,11 @@ async function test(agent) {
     await page.waitForSelector('#export:enabled')
     const first = await download(page)
     assert.deepEqual(first.photos, seed.photos.toReversed())
-    const extra = { ...seed, raw: JSON.stringify({ guests: ['santa', 'yeti'], stamps: ['portrait'] }),
-      photos: [photos[1], photos[2]] }
+    const extra = {
+      ...seed,
+      raw: JSON.stringify({ guests: ['santa', 'yeti'], stamps: ['portrait'], photoTargets: ['grand-alpe'] }),
+      photos: [photos[1], photos[2]],
+    }
     // Both resorts run the same importer. A file from another mountain must
     // leave every badge and photo here intact, even when some IDs coincide.
     await load(page, { ...extra, format: 'les-arcs-passport-and-photos/v1' })
@@ -85,7 +88,9 @@ async function test(agent) {
     assert.equal(await page.locator('#grid img').count(), 1)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     // A changed book must cancel the entire import, including all photos.
-    await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ stamps: ['lunch', 'snap'] })), passportKey)
+    await page.evaluate(key => localStorage.setItem(key, JSON.stringify({
+      stamps: ['lunch', 'snap'], photoTargets: ['clot-gauthier'],
+    })), passportKey)
     await page.click('#apply')
     await page.waitForSelector('#error:not(:empty)')
     assert.match(await page.textContent('#error'), /another|changed/)
@@ -96,6 +101,7 @@ async function test(agent) {
     const saved = await download(page)
     assert.deepEqual(saved.photos, photos.slice(0, 3).reverse())
     assert.deepEqual(JSON.parse(saved.raw).stamps, ['lunch', 'snap', 'portrait'])
+    assert.deepEqual(JSON.parse(saved.raw).photoTargets, ['clot-gauthier', 'grand-alpe'])
     await load(page, saved)
     await page.waitForFunction(() => document.querySelector('#status').textContent.includes('already'))
     assert.deepEqual(await download(page), saved)
@@ -112,7 +118,7 @@ async function test(agent) {
     assert.deepEqual(JSON.parse(copy.raw), JSON.parse(saved.raw))
     await fresh.goto(root)
     await fresh.click('#discover-passport')
-    for (const id of ['santa', 'yeti', 'lunch', 'snap', 'portrait']) {
+    for (const id of ['santa', 'yeti', 'lunch', 'snap', 'portrait', 'double-take']) {
       assert(await fresh.isVisible('[data-badge="' + id + '"].earned'), id)
     }
     await fresh.click('[data-page=photos]')

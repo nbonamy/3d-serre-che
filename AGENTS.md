@@ -11,8 +11,8 @@ Delegate every engine issue to the **3D Snow Sim** owner. Include a reproducible
 
 ## Local development
 
-Keep the simulator at `../3d-snow-sim`. `npm ci` installs a packed copy of its current files. Keep the two lower engines pinned to full GitHub hashes over HTTPS in both manifests. Run `npm run dev` on 5198 or `npm run build -- --base=./` followed by `npm run preview` on 4198.
+Keep Snow Sim and both engines pinned to full GitHub hashes over HTTPS in both manifests. Run `npm ci` for those versions, then `npm run dev` on 5198 or `npm run build -- --base=./` followed by `npm run preview` on 4198.
 
-Use `npm run engine:local` after installing to link all three siblings for live development. For linked development install the simulator's own dev dependencies in that repo. Leave other owners' checkouts untouched. Restart Vite after switching. `npm ci` restores packed installs.
+Use `npm run engine:local` after installing to link all three siblings for live development. For linked development the simulator needs its own dev dependencies. Leave other owners' checkouts untouched. Restart Vite after switching. `npm ci` restores all three pins.
 
 Run `npm test`, `npm run validate -- --full` and the [browser checks](docs/serre/README.md#commands). Node tools that read resort-specific simulator modules import `src/setup.js` first. Browser pages use `startGame` and `openBackup` instead. Mock analytics and block other external requests in tests. Never put deployment details in tracked files.

@@ -14,6 +14,8 @@ Press **C** while riding to cycle through **Follow**, **Wide** and **First perso
 
 In Explore, press **F** for **Photo mode**, **X** to switch between selfie and scenery, and **Space** to take a photo. Press **F** again to return to your riding view. Your passport and album stay in this browser between rides. Download favourite photos from **Passport → Photos**.
 
+For **Double take**, photograph the fallen skiers at Clot Gauthier and Grand Alpe from within 35 m. Start at [Clot Gauthier](https://serre-che.bonamy.fr/?start=villeneuve-clot-gauthier), take the red run on the left, then keep right at the fork. Follow the skier in navy at about 70 km/h.
+
 Open the resort map with **L** or the upper-left button. Zoom with the wheel, pinch or **+** and **−**. Drag to pan and press **0** to see the whole resort.
 
 - **Route** sets directions to a lift base, piste start or L’Échaillon. Follow the white line on the minimap.
@@ -29,7 +31,7 @@ For a [24 km round trip](docs/serre/README.md#crossing-all-four-sectors), start 
 
 ## Play locally
 
-Place the local `3d-snow-sim` checkout next to this repository. Use Node.js 22.12+ and a browser with WebGL 2. HDR uses WebGPU when available and falls back to WebGL 2 automatically. Add `?webgl2` to force WebGL 2 or `?basic` for lighter graphics.
+Use Node.js 22.12+ and a browser with WebGL 2. HDR uses WebGPU when available and falls back to WebGL 2 automatically. Add `?webgl2` to force WebGL 2 or `?basic` for lighter graphics.
 
 ```sh
 npm ci
@@ -42,6 +44,6 @@ In **Freestyle**, hold Shift on the approach to grab as soon as you're high enou
 
 Run `npm test` for the simulation and data checks. Run `npm run build -- --base=./` and `npm run preview` to play the [production build](http://127.0.0.1:4198/).
 
-The [resort data](src/area.js) runs on the local Snow Sim package, the [3D renderer](https://github.com/nbonamy/3d) and the [shared snow engine](docs/serre/README.md#shared-snow-engine). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
+The [resort data](src/area.js) runs on [Snow Sim](https://github.com/nbonamy/3d-snow-sim), the [3D renderer](https://github.com/nbonamy/3d) and the [shared snow engine](docs/serre/README.md#shared-snow-engine). See [map credits](public/serre/credits.html) and [Luc Alphand terrain notes](tools/tour/README.md).
 
 [Resort data, shared crossings and integration checks](docs/serre/README.md)

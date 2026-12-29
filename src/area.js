@@ -2,7 +2,7 @@ import starts from './serre/starts.json' with { type: 'json' }
 import peaks from './serre/peaks.json' with { type: 'json' }
 import hints from './serre/adventure/hints.json' with { type: 'json' }
 import { places, trails } from './serre/adventure/trail.js'
-import { badges } from './serre/adventure/badges.js'
+import { badges, photoTargets } from './serre/adventure/badges.js'
 import { hike } from './serre/corneilles.js'
 import { restaurant } from './serre/restaurant.js'
 import { installations, liftHints } from './serre/lifts.js'
@@ -23,7 +23,7 @@ export default {
   project: panorama, texture: new URL('./tour/data/serre.webp', import.meta.url).href,
   prominent, villages, peaks, installations, liftHints, traffic,
   restaurant, hike, sideHits, stadium,
-  places, trails, hints, badges,
+  places, trails, hints, badges, photoTargets,
   sprint: {
     first: { id: 'villeneuve/foret', name: 'Forêt', detail: 'Board in Villeneuve to start the clock.' },
     last: { id: 'chantemerle/serre-chevalier', name: 'Serre Chevalier', detail: 'Board the cable car at Serre Ratier.' },

@@ -40,6 +40,22 @@ test('postcard stamps survive repeat photos, reloads and merges independently of
   assert.ok(!next.earned('tour'))
 })
 
+test('Double take keeps the two falls separate from sector photos across outings', () => {
+  const book = passport()
+  book.shoot('villeneuve', false)
+  book.shoot('chantemerle', true)
+  assert.deepEqual(ids(book, 'double-take'), ['clot-gauthier', 'grand-alpe'])
+  for (let shot = 0; shot < 2; shot++) book.shoot('villeneuve', false, false, ['clot-gauthier'])
+  const next = passport({ saved: book.save() })
+  assert.deepEqual(ids(next, 'double-take'), ['grand-alpe'])
+  assert.ok(!next.earned('double-take'))
+  next.merge(JSON.stringify({ photoTargets: ['grand-alpe'] }))
+  assert.ok(next.earned('double-take'))
+  assert.deepEqual(ids(next, 'double-take'), [])
+  assert.ok(next.earned('portrait'))
+  assert.ok(!next.earned('snap'))
+})
+
 test('missing collections exclude individual stamps, including legacy ride completions', () => {
   const book = passport({ saved: JSON.stringify({
     rides: ['board'], rideMetres: { skis: 4999.8, sled: 5000 }, secrets: ['briancon', 'monetier'],

@@ -2,15 +2,19 @@ import '../../../src/setup.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createModelBuilder } from '@nbonamy/3d'
+import { PerspectiveCamera } from 'three'
+import { photoSubjects } from '@nbonamy/3d-snow-sim/explore/adventure/lens.js'
 import { openCourse } from '@nbonamy/3d-snow-sim/explore/course.js'
 import { localGround } from '@nbonamy/3d-snow-sim/explore/decor.js'
 import { decorate } from '../../../src/serre/sectors/chantemerle/decor.js'
+import { photoTargets } from '../../../src/serre/adventure/badges.js'
 import { terminal } from '@nbonamy/3d-snow-sim/explore/terminals.js'
 import { spans } from '@nbonamy/3d-snow-sim/tour/lifts.js'
 import { network, terrain } from '../data.js'
 
 const graph = network(['chantemerle'])
-const { lifts, ground, depth } = openCourse(graph, terrain, 'hub/depart')
+const course = openCourse(graph, terrain, 'hub/depart')
+const { lifts, ground, depth } = course
 const sites = graph.sites.filter(site => site.owner === 'chantemerle')
 const yaw = site => (180 - site.front) * Math.PI / 180
 
@@ -55,10 +59,29 @@ function model(site, night) {
   return b.finish().geometry
 }
 
+test('Double take recognises the fallen skier from Grand Serre and the opposite bank', () => {
+  const site = sites.find(s => s.model === 'skiAssist')
+  const [e, n] = site.at
+  const geometry = model(site, false).rotateY(yaw(site)).translate(e, ground(e, n), -n)
+  const camera = new PerspectiveCamera(54, 1.6, 0.1, 2000)
+  const edge = graph.edges.get('chantemerle/grand-serre')
+  for (const point of [edge.at(348), edge.at(356), edge.at(364), edge.at(372), edge.at(380), { e, n: n - 14 }]) {
+    const { e: x, n: s } = point
+    camera.position.set(x, ground(x, s) + 2.5, -s)
+    camera.lookAt(e, ground(e, n) + 0.3, -n)
+    camera.updateMatrixWorld()
+    const subjects = photoSubjects({ course, x, s }, camera, { tiles: [geometry] })
+    assert.deepEqual(subjects.targets, ['grand-alpe'], `from ${x}, ${s}`)
+  }
+  geometry.dispose()
+})
+
 test('the fallen skier and three helpers are in the hollow between Grand Alpe and Grand Serre', () => {
   const group = sites.filter(site => site.model === 'skiAssist')
   assert.equal(group.length, 1)
   const [site] = group, [e, n] = site.at
+  const [x, s] = photoTargets['grand-alpe'].at
+  assert.ok(Math.hypot(x - e, s - n) < 0.8, 'photo target stays on the prone skier')
   // The upper pocket below the shaded bank, just uphill from the Grand Serre bend.
   assert.ok(Math.abs(ground(e, n) - 2213) < 1)
   for (const k of [-1, 1]) assert.ok(ground(e, n + k * 8) > ground(e, n))

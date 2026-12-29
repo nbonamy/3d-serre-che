@@ -8,6 +8,8 @@ In any run, press **C** while riding or pause with **P** or **Esc** and choose *
 
 Explore shares the snow with skiers and snowboarders in all four sectors. Watch for friends waiting at the edge, classes in bright bibs and faster riders passing on open stretches. Freeride, Race and Freestyle stay clear. Visitors never change your physics, route, piste label, scores or lift prompts.
 
+From the **Clot Gauthier** chair in Villeneuve, turn left onto the red run. Keep right where the two red branches split. Around 2,280 m, look for a skier in a navy jacket, teal trousers and a cream helmet. She matches your speed up to 72 km/h. Ease off the tuck to stay behind her. She [loses both skis](../../src/serre/sectors/villeneuve/clot-gauthier.js) in a cloud of powder near 2,175 m, about 100 m before the branches meet. Take another lap or press **R** to see it again.
+
 The [traffic schedules](../../src/serre/traffic.js) follow named ski edges and short learning slopes. Use the same graph and terrain when adding a piste. For a practice slope that continues beyond a surface lift’s first exit edge, add its continuation in `traffic.continuation`. Keep transfer lanes and boarding pens clear.
 
 The simulator’s crowd renderer picks up to 15 nearby riders in HDR and nine in Basic. Press **Backquote** while riding to toggle the frame rate display. The closest moving riders leave tracks and spray. Solo rides get a fresh seed when the scene loads. Multiplayer uses the shared simulation tick and a common seed. Each browser handles visibility and passing locally, so the room sends no extra rider data.
@@ -17,6 +19,7 @@ The simulator’s crowd renderer picks up to 15 nearby riders in HDR and nine in
 Pick **Passport** on the start map or press **B** in Explore. Filter the collection to see earned or missing badges. The Secrets page tracks 25 stars per sector and offers a clue for each hidden place. Ski through gold stars, jump through blue ones and look for the four special visitors in the crowd. Try Eftanis from the Serre Chevalier cable car for your first star. When approaching a blue star, line up with it and tap **Space** at **Jump now!** The countdown adjusts to your speed.
 
 - Under **Missing**, use the link on any badge to see what’s left or get a hint. **Four postcards → See missing sectors** suggests a photo spot in each sector you still need. Both selfies and scenery count, even across outings.
+- **Double take** needs two photos. Keep each fallen skier in frame from within 35 m. On **Clot Gauthier**, take the shot as she falls or while she’s sitting in the snow. In **Chantemerle**, look for crossed skis between **Grand Alpe** and **Grand Serre** at 2,213 m. You can take the photos on different days.
 - **Shooting stars** lists the blue stars you still need by piste, side facing downhill and approximate altitude. **Stargazer** lets you choose any 25 stars. **Constellation** requires all 100.
 - **Trail master** requires 100 continuous metres on each of the 82 official pistes. The same stretch on a black piste counts towards **Black diamond**. Both badges and **Lift collector** list what's left in each sector across all your outings.
 - **Double threat** tracks 5 km each on skis and snowboard. Existing stamps count automatically. Each distance carries over between outings. A completed ride shows **Done**.
@@ -140,7 +143,7 @@ The following extract illustrates the actual foundation schema.
 
 ## Commands
 
-Place `3d-snow-sim` beside this checkout. `npm ci` packs that local package and installs the pinned rendering and snow engines. Repeat after changing simulator code or use linked development below.
+`npm ci` installs the pinned versions of [Snow Sim](https://github.com/nbonamy/3d-snow-sim), the renderer and the snow engine. A standalone checkout is enough to build and play.
 
 ```sh
 npm ci
@@ -162,6 +165,8 @@ npm run adventures:test
 npm run adventures:test -- --basic
 npm run adventures:test -- --webkit
 node tests/album.js
+node tests/double-take.js
+node tests/double-take.js --webkit --basic --board
 node tests/treasures.js
 node tests/corneilles.js
 node tests/corneilles.js --webkit --basic --touch
@@ -197,6 +202,8 @@ Use `npm run smoke -- --local-engine` to test the resolution controls against a 
 Run the audio checks after building. They verify audible output through turns on Rouge Yret with skis and a snowboard. They also check that the mute key, sound button, Passport and pause menu silence and restore the game. The snow engine tests the mix and stereo panning.
 
 The treasure check uses map clicks to start uphill from each discovery. It steers and brakes with the arrow keys, taps **Space** 200 ms after each jump cue and checks all 100 stars, four hidden places and their badges after a reload. Add `--board` to snowboard and `--basic` for the fallback renderer.
+
+The Double take check follows the skier down Clot Gauthier and photographs both scenes in separate outings. It checks that an early shot and a shot facing away leave the badge unchanged, then verifies the missing location, notification and saved badge.
 
 The Corneilles check hikes from the pass, misses the first turn and rejoins. It then starts again and skis all the way to Bachas, checking the switch to blue Rochamout before boarding. Add `?corneilles` to the [preview](http://127.0.0.1:4198/?corneilles) to preselect the Cucumelle chair.
 
@@ -234,6 +241,6 @@ Snow Sim owns the game loop, piste and lift navigation, gates, interactions, cro
 
 The ID `serre-che` keeps the Passport, album, saved settings, records, rooms and analytics in their existing namespaces. Preserve `rides` for Double threat, `aravet` for the stadium and `corneilles` for the hike. Keep historical ride stamps in backups. Only skis and snowboard count for progress.
 
-For linked development, keep local checkouts of `../3d-snow-sim`, `../3d-engine-snow` and `../3d`. Install the simulator’s dev dependencies, then run `npm run engine:local` from the game. Restart Vite after switching. Run `npm ci` to return to a packed simulator and both pinned engines. Check `node -p "require.resolve('@nbonamy/3d-snow-sim/game.js')"` to see which copy is active.
+For linked development, keep local checkouts of `../3d-snow-sim`, `../3d-engine-snow` and `../3d`. Install the simulator’s dev dependencies, then run `npm run engine:local` from the game. Restart Vite after switching. Run `npm ci` to restore all three pinned versions. Check `node -p "require.resolve('@nbonamy/3d-snow-sim/game.js')"` to see which copy is active.
 
 Build with `npm run build -- --base=./`. Compare the `snow-engine` meta tag in `dist/index.html` across builds to verify that they use the same snow sources. After an engine update, run the [simulation and browser checks](#commands), including the loop, audio, records and multiplayer.

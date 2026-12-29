@@ -24,7 +24,7 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "@nbonamy/3d": "git+https://github.com/nbonamy/3d.git#61253369e44eceece749866843704f3fc2696406",
     "@nbonamy/3d-engine-snow": "git+https://github.com/nbonamy/3d-engine-snow.git#d9e4825f9b8fce743f80db81d4b938246da37fdf",
-    "@nbonamy/3d-snow-sim": "file:../3d-snow-sim",
+    "@nbonamy/3d-snow-sim": "git+https://github.com/nbonamy/3d-snow-sim.git#a264540a7f2719c129a4aafa791c98b979636f92",
     "three": "0.187.0",
     "ws": "8.23.4"
   },
